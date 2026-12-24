@@ -24,7 +24,7 @@ a{color:var(--azione)}small{font-size:13.5px}.sr{position:absolute;width:1px;hei
 .voce{font:450 20px/1.42 var(--voce);text-wrap:pretty}.nota{color:var(--tenue);font-size:15px}.grande-testo{font-size:18px;line-height:1.45;text-wrap:pretty}
 
 /* ── impianto: due schermi e un cardine ── */
-.app{height:100dvh;position:relative;overflow:hidden}
+.app{height:100dvh;position:relative;overflow:hidden;overflow:clip}
 .schermo{position:absolute;inset:0}
 .pannello{position:absolute;inset:0 0 0 auto;width:var(--pannello);background:var(--carta);display:flex;flex-direction:column;transition:transform .7s var(--uscita),width .5s var(--uscita);box-shadow:-10px 0 40px #0b142426}
 .senza-pannello .pannello{transform:translateX(104%);visibility:hidden;transition:transform .7s var(--uscita),visibility 0s .7s}

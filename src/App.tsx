@@ -26,7 +26,7 @@ export function App() {
   useEffect(() => { const d = document.documentElement; d.dataset.tema = scuro ? 'scuro' : 'chiaro'; d.dataset.stagione = String(stagione); d.dataset.meteo = meteo; d.dataset.ora = momento; d.classList.toggle('calmo', s.calmo); for (const [k, x] of Object.entries(css)) d.style.setProperty(k, x); document.querySelector('meta[name=theme-color]')?.setAttribute('content', css['--insegna']) }, [css, scuro, stagione, momento, meteo, s.calmo])
   // la musica può partire solo dopo un gesto
   useEffect(() => { if (!s.audio || !s.iniziato) return; const f = () => musica(true); addEventListener('pointerdown', f, { once: true }); return () => removeEventListener('pointerdown', f) }, [s.audio, s.iniziato])
-  useEffect(() => { document.querySelector('nav .si')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [v.sez, telefono])
+  useEffect(() => { const b = document.querySelector<HTMLElement>('nav .si'), n = b?.parentElement; n?.scrollTo({ left: b!.offsetLeft - (n.clientWidth - b!.offsetWidth) / 2, behavior: s.calmo ? 'auto' : 'smooth' }) }, [v.sez, telefono, s.iniziato, s.calmo]) // solo la barra: mai la pagina
   useEffect(() => { pan.current?.scrollTo(0, 0) }, [v.sez, v.luogo, v.pkmn, v.sfida])
   useEffect(() => { const f = () => { const h = location.hash.slice(1) as Sezione; if (SEZ.some(x => x[0] === h)) useVista.getState().vai({ sez: h }) }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const apri = (k: Sezione) => { suona.tic(); v.vai({ sez: k, ...(v.sez === k ? { luogo: null, pkmn: null, sfida: null } : k === 'luoghi' ? { luogo: null } : {}) }); history.replaceState(null, '', '#' + k) }
@@ -42,7 +42,7 @@ export function App() {
       {!s.iniziato && <Inizio />}
       <aside className="pannello" aria-hidden={nascosto} inert={nascosto}>
         {telefono ? <div className="cardine" onPointerDown={cardine} role="separator" aria-label="Trascina per ridimensionare"><i /></div> : <button className="allarga" onClick={() => setPieno(!pieno)}>{pieno ? 'Restringi' : 'Allarga'}</button>}
-        <nav aria-label="Sezioni">{SEZ.map(([k, n]) => <button key={k} className={v.sez === k ? 'si' : ''} aria-current={v.sez === k ? 'page' : undefined} onClick={e => { e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); apri(k) }}>{n}</button>)}</nav>
+        <nav aria-label="Sezioni">{SEZ.map(([k, n]) => <button key={k} className={v.sez === k ? 'si' : ''} aria-current={v.sez === k ? 'page' : undefined} onClick={() => apri(k)}>{n}</button>)}</nav>
         <Aria /><div className="contenuto" ref={pan} key={v.sez}>{s.iniziato && <Sez />}</div>
       </aside>
       <Cinema />

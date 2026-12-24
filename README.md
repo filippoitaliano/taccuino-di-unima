@@ -36,7 +36,7 @@ npm test         # include il controllo automatico degli spoiler
 
 ## Rilascio
 
-- **Sito, su Render.** `render.yaml` descrive il servizio: a ogni push su `main` Render rifà i controlli (`npm run test:sito`), costruisce e pubblica. La prima volta si collega dal pannello di Render con *New*, *Blueprint*, scegliendo questo repository. L'indirizzo è pubblico, ma chiede ai motori di ricerca di non elencarlo.
+- **Sito, su Render.** `render.yaml` descrive il sito `animaletti`, nel progetto Animaletti: a ogni push su `main` Render rifà i controlli (`npm run test:sito`), costruisce e pubblica. La prima volta si collega dal pannello di Render con *New*, *Blueprint*, scegliendo questo repository. L'indirizzo è pubblico, ma chiede ai motori di ricerca di non elencarlo.
 - **File per il 3DS, su GitHub Actions.** `.github/workflows/mod-3ds.yml` parte quando cambia la mod, oppure a mano. Prova il modulo, poi compila tutto e lascia `scheda-SD` da scaricare.
 
 La diretta dal 3DS non passa da Render: serve `npm run gioca` in casa. I salvataggi del sito e quelli di `localhost` sono separati, si spostano con «Scarica tutto».

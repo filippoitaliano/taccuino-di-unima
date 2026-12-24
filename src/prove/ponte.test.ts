@@ -14,7 +14,8 @@ import { VUOTO } from '../lib/stato'
 const dove = (p: string) => new URL(p, import.meta.url).pathname, FINE: (() => void)[] = []; afterAll(() => FINE.forEach(f => f()))
 type Ponte = ReturnType<typeof avviaPonte>
 /** Aspetta che la diretta dica una cosa. */
-const finche = (p: Ponte, ok: (d: Diretta) => boolean, ms = 6000) => new Promise<Diretta>((si, no) => { let d = leggiOnda(p.onda()); if (ok(d)) return si(d); const via = p.ascolta((o: Onda) => { d = leggiOnda(o, d); if (ok(d)) { clearTimeout(t); via(); si(d) } }), t = setTimeout(() => { via(); no(Error('non è arrivato: ' + JSON.stringify({ ...d, partita: d.partita && { m: d.partita.medaglie, ps: d.partita.squadra.map(x => x.ps) } }))) }, ms) })
+let nota = () => '' // Che cosa dice il finto DS, se una prova fallisce.
+const finche = (p: Ponte, ok: (d: Diretta) => boolean, ms = 6000) => new Promise<Diretta>((si, no) => { let d = leggiOnda(p.onda()); if (ok(d)) return si(d); const via = p.ascolta((o: Onda) => { d = leggiOnda(o, d); if (ok(d)) { clearTimeout(t); via(); si(d) } }), t = setTimeout(() => { via(); no(Error('non è arrivato: ' + nota() + ' ' + JSON.stringify({ ...d, partita: d.partita && { m: d.partita.medaglie, ps: d.partita.squadra.map(x => x.ps) } }))) }, ms) })
 
 describe('ponte e diretta, con un 3DS finto', () => {
   it('segue una partita dal titolo alla medaglia, e si accorge quando il 3DS tace', async () => {
@@ -50,10 +51,12 @@ describe('dalla cartuccia al taccuino', () => {
 const gcc = (() => { try { const d = mkdtempSync(join(tmpdir(), 'banco-')); FINE.push(() => rmSync(d, { recursive: true, force: true })); execFileSync('gcc', ['-m32', '-g', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-int-to-pointer-cast', '-fsanitize=undefined', '-fno-sanitize-recover', dove('../../mod3ds/prove/banco.c'), '-o', join(d, 'banco')], { stdio: 'pipe' }); for (const n of ['bianco', 'finito']) writeFileSync(join(d, n + '.sav'), gunzipSync(readFileSync(dove(`./campioni/${n}.sav.gz`)))); return d } catch (e) { if (process.env.BANCO) throw e; return null } })()
 describe.skipIf(!gcc)('il vero modulo del 3DS su una memoria finta', () => {
   let b: ChildProcessWithoutNullStreams, fuori = ''; const di = (t: string) => b.stdin.write(t + '\n'), chiedi = async (t: string, r: RegExp) => { fuori = ''; di(t); for (let i = 0; i < 100; i++) { const x = fuori.match(r); if (x) return x; await new Promise(s => setTimeout(s, 20)) } throw Error('muto: ' + fuori) }
-  const accendi = (...a: string[]) => { b = spawn(join(gcc!, 'banco'), [...a, '127.0.0.1', '52604']); b.stdout.on('data', x => { fuori += x }); b.stderr.on('data', x => { fuori += x }); FINE.push(() => b.kill()) }
+  // Uno alla volta: due finti DS sulla stessa porta si darebbero fastidio, e il secondo morirebbe in silenzio.
+  const spento = () => new Promise<void>(ok => { if (!b || b.exitCode !== null || b.signalCode) return ok(); b.once('exit', () => ok()); b.stdin.end('fine\n') })
+  let ora = '0xFFFFF000'; const accendi = async (...a: string[]) => { await spento(); fuori = ''; const q = b = spawn(join(gcc!, 'banco'), [...a, '127.0.0.1', '52604', ora]); nota = () => `[banco: uscita ${q.exitCode ?? q.signalCode ?? 'no'}, ${fuori.trim() || 'muto'}]`; q.stdout.on('data', x => { fuori += x }); q.stderr.on('data', x => { fuori += x }); q.on('exit', c => { if (c) console.error(`il banco si è fermato (${c}): ${fuori}`) }); FINE.push(() => q.kill()) }
   const hex = (n: number) => '0x' + (n >>> 0).toString(16)
   it('italiano: trova la partita, manda tutto, segue mappa, lotta, medaglie e ritorno al titolo, senza mai scrivere', async () => {
-    const B = 0x0221bacc, p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); accendi('IRAI', hex(B), join(gcc!, 'bianco.sav')); const a = await finche(p, d => d.stato === 'gioco'); expect([a.partita!.nome, a.partita!.lingua, a.partita!.squadra.map(x => x.id), a.lotta]).toEqual(['Zoè', 4, [499, 507, 520, 529, 551, 636], null])
+    const B = 0x0221bacc, p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); await accendi('IRAI', hex(B), join(gcc!, 'bianco.sav')); const a = await finche(p, d => d.stato === 'gioco'); expect([a.partita!.nome, a.partita!.lingua, a.partita!.squadra.map(x => x.id), a.lotta]).toEqual(['Zoè', 4, [499, 507, 520, 529, 551, 636], null])
     const [, i1] = await chiedi('impronta', /impronta (\w+)/); await new Promise(r => setTimeout(r, 600)); expect((await chiedi('impronta', /impronta (\w+)/))[1]).toBe(i1)
     di(`mezza ${hex(B + 0x33d60)} ${hex(62)}`); expect((await finche(p, d => d.mappa === 62)).luogo).toBe('nimbasa-city')
     // una lotta vera: per ogni lato i puntatori, e dietro ognuno la creatura con il suo legame alla squadra
@@ -64,6 +67,9 @@ describe.skipIf(!gcc)('il vero modulo del 3DS su una memoria finta', () => {
     di(`carica ${join(gcc!, 'finito.sav')} ${hex(B)}`); await finche(p, d => !!d.partita?.finito); di(`vuota ${hex(B)}`); await finche(p, d => d.stato === 'titolo'); di(`carica ${join(gcc!, 'bianco.sav')} ${hex(B)}`); await finche(p, d => d.stato === 'gioco')
     const c = await chiedi('conta', /mandati (\d+) massimo (\d+)/); expect(+c[2]).toBeLessThanOrEqual(972); di('fine'); p.chiudi()
   }, 25000)
-  it('se la partita non è dove dice la tabella, la cerca', async () => { const p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); accendi('IRAI', '0x0221c844', join(gcc!, 'bianco.sav')); expect((await finche(p, d => d.stato === 'gioco')).partita!.nome).toBe('Zoè'); expect((await chiedi('conta', /base (\w+)/))[1]).toBe('221c844'); di('fine'); p.chiudi() }, 15000)
-  it('con un altro gioco sta fermo e non tiene accesa la rete', async () => { accendi('ADAI', '0x0221bacc', join(gcc!, 'bianco.sav')); await new Promise(r => setTimeout(r, 300)); expect(fuori).toMatch('gioco 0 voluta 0 riprova 0'); expect((await chiedi('conta', /mandati (\d+)/))[1]).toBe('0'); di('fine') })
+  it('se la partita non è dove dice la tabella, la cerca', async () => { const p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); await accendi('IRAI', '0x0221c844', join(gcc!, 'bianco.sav')); expect((await finche(p, d => d.stato === 'gioco')).partita!.nome).toBe('Zoè'); expect((await chiedi('conta', /base (\w+)/))[1]).toBe('221c844'); di('fine'); p.chiudi() }, 15000)
+  it.each(['0', '0x7FFFF000', '0x80001000'])('parte subito con l’orologio a %s', async o => {
+    const p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); ora = o; try { await accendi('IRAI', '0x0221bacc', join(gcc!, 'bianco.sav')); expect((await finche(p, d => d.stato === 'gioco', 3000)).partita!.nome).toBe('Zoè') } finally { ora = '0xFFFFF000'; p.chiudi() }
+  }, 8000)
+  it('con un altro gioco sta fermo e non tiene accesa la rete', async () => { await accendi('ADAI', '0x0221bacc', join(gcc!, 'bianco.sav')); await new Promise(r => setTimeout(r, 300)); expect(fuori).toMatch('gioco 0 voluta 0 riprova 0'); expect((await chiedi('conta', /mandati (\d+)/))[1]).toBe('0'); di('fine') })
 })

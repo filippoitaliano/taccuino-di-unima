@@ -230,6 +230,8 @@ static void init(DswShared *shared, const DswServices *services)
 	g_s = services;
 	g_gioco = leggiGioco();
 	if(g_gioco == 0) return;                               // Un altro gioco: non facciamo niente.
+	g_attesa = services->getMs();                          // L'orologio non parte per forza da zero.
+	g_annuncio = g_attesa - ANNUNCIO_MS;                   // Il primo annuncio, subito.
 	services->udpListen(PORTA, sentito);
 	shared->reserved = 0x5455;                             // "UT": chi ospita il nucleo riprova da solo, vedi la patch.
 	shared->localWanted = 1;                               // Tiene accesa la rete.

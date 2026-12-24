@@ -16,7 +16,12 @@ char __run_start__[4], __run_end__[4];
 
 static int g_sock; static DswUdpFunc g_func; static struct in_addr g_ponteIp; static uint16_t g_porta = PORTA; static int g_rete = 1; static unsigned g_mandati, g_piuGrande;
 static const uint8_t *ip(void) { static const uint8_t x[4] = {127, 0, 0, 2}; return g_rete ? x : NULL; }
-static uint32_t ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint32_t)(t.tv_sec * 1000u + t.tv_nsec / 1000000) + 0xFFFFF000u; } // Parte vicino al giro del contatore.
+static uint32_t g_ora0 = 0xFFFFF000u; // Da dove parte l'orologio: di norma poco prima che il contatore ricominci da zero.
+static uint32_t ms(void)
+{
+	static struct timespec z; struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); if(z.tv_sec == 0) z = t; // Dal primo sguardo, non dall'accensione del computer.
+	return (uint32_t)((t.tv_sec - z.tv_sec) * 1000 + (t.tv_nsec - z.tv_nsec) / 1000000) + g_ora0;
+}
 static uint32_t udp(const uint8_t dst[4], uint16_t port, const void *data, uint32_t size)
 {
 	if(size > 972) abort();
@@ -43,7 +48,7 @@ int main(int n, char **v)
 	const uint32_t base = strtoul(v[2], 0, 0);
 	if(strcmp(v[3], "-")) carica(v[3], base);
 	memset((void*)(base + LOTTA), 0, 0x70);
-	inet_aton(n > 4 ? v[4] : "127.0.0.1", &g_ponteIp); if(n > 5) g_porta = (uint16_t)atoi(v[5]); // Una porta sua: quella vera può essere del taccuino aperto.
+	inet_aton(n > 4 ? v[4] : "127.0.0.1", &g_ponteIp); if(n > 5) g_porta = (uint16_t)atoi(v[5]); if(n > 6) g_ora0 = strtoul(v[6], 0, 0); // Una porta sua: quella vera può essere del taccuino aperto.
 	g_sock = socket(AF_INET, SOCK_DGRAM, 0); fcntl(g_sock, F_SETFL, O_NONBLOCK); fcntl(0, F_SETFL, O_NONBLOCK);
 	static const DswServices s = {ip, ip, udp, ascolta, ms, 972}; static DswShared sh;
 	g_module.init(&sh, &s);

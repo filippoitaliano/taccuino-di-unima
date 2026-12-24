@@ -110,7 +110,7 @@ const dex = species.map(s => {
     id: +id, n: spNames.get(id), t: ty.map(r => +r.type_id - 1), s: base,
     a: [...new Set([okAb('1'), okAb('2')].filter(Boolean))], h: okAb('3'),
     u: unova.get(id) ?? null, c: +s.capture_rate, f: +s.evolves_from_species_id || null, e: e ? evoText(e) : null,
-    g: +s.gender_rate, ht: +pokemon.get(id).height, w: +pokemon.get(id).weight, l: s.is_legendary === '1' || s.is_mythical === '1' ? 1 : 0,
+    g: +s.gender_rate, cr: +s.growth_rate_id, ht: +pokemon.get(id).height, w: +pokemon.get(id).weight, l: s.is_legendary === '1' || s.is_mythical === '1' ? 1 : 0,
   }
 })
 
@@ -163,10 +163,15 @@ for (const [k, team] of Object.entries(JSON.parse(fs.readFileSync(path.join(impo
 // ── oggetti: numero usato dal gioco di quinta generazione → nome italiano ──
 const nomiOgg = names('item_names', 'item_id'), oggetti = Object.fromEntries(csv('item_game_indices').filter(x => +x.generation_id === GEN && +x.game_index > 0 && nomiOgg.has(x.item_id)).map(x => [+x.game_index, nomiOgg.get(x.item_id)]).sort((a, b) => a[0] - b[0]))
 
+// ── tavole per leggere i Pokémon della cartuccia: esperienza, nature, abilità ──
+const ST = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 }, nomiNat = names('nature_names', 'nature_id'), nomiAb = names('ability_names', 'ability_id'), exp = {}
+for (const r of csv('experience')) (exp[r.growth_rate_id] ??= [])[+r.level - 1] = +r.experience
+const tavole = { exp, nature: csv('natures').sort((a, b) => a.game_index - b.game_index).map(n => [nomiNat.get(n.id), ST[n.increased_stat_id], ST[n.decreased_stat_id]]), abilita: Object.fromEntries([...nomiAb].filter(([id]) => +id <= 164)) }
+
 const movesOut = Object.fromEntries([...used].map(m => [m, moves.get(m)]))
 const tm = Object.fromEntries([...machine].map(([m, n]) => [n, +m]).sort((a, b) => a[0] - b[0]))
 fs.mkdirSync(out, { recursive: true })
-for (const [f, v] of Object.entries({ dex, moves: movesOut, learn, encounters, chart, tm, bosses, items: oggetti })) {
+for (const [f, v] of Object.entries({ dex, moves: movesOut, learn, encounters, chart, tm, bosses, items: oggetti, tavole })) {
   const s = Array.isArray(v) && typeof v[0] === 'object' ? '[\n' + v.map(x => JSON.stringify(x)).join(',\n') + '\n]' : JSON.stringify(v)
   fs.writeFileSync(path.join(out, f + '.json'), s); console.log(f, (s.length / 1024).toFixed(0) + ' KB')
 }

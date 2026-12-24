@@ -7,7 +7,7 @@ import { gunzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
 import { avviaPonte, guardaOra, scartoDi } from '../../ponte/ponte'
 import { fintoDs } from '../../ponte/finto3ds.mjs'
-import { fondi, leggiOnda, novita, type Diretta } from '../lib/diretta'
+import { aggiungiLente, fondi, leggiOnda, NIENTE_LENTO, novita, type Diretta } from '../lib/diretta'
 import type { Onda } from '../lib/pezzi'
 import { VUOTO } from '../lib/stato'
 
@@ -30,6 +30,7 @@ describe('ponte e diretta, con un 3DS finto', () => {
   it('segue la borsa e l’orologio della console', async () => {
     const p = avviaPonte({ porta: 52606, indirizzo: '127.0.0.1' }); await p.pronto; const ds = fintoDs({ porta: 52606, passo: 3 }); FINE.push(() => { ds.chiudi(); p.chiudi() })
     const a = await finche(p, d => d.stato === 'gioco' && d.scarto !== null); expect([a.scarto, a.partita!.borsa[0]]).toEqual([0, [4, 12]]); ds.oggetto(4, 11); await finche(p, d => d.partita?.borsa[0][1] === 11)
+    for (let i = 0; i < 200 && !p.lente().scatole; i++) await new Promise(r => setTimeout(r, 30)); expect(aggiungiLente(NIENTE_LENTO, p.lente())).toMatchObject({ inizio: '2026-10-31T15:20', pensione: { uovo: true }, box: { nomi: { 0: 'Amici' }, dentro: { length: 9 } } })
     ds.orologio(new Date(Date.now() + 5 * 3600e3)); ds.mandaViva(); const b = await finche(p, d => !!d.scarto); expect(Math.abs(b.scarto! - 5 * 3600e3)).toBeLessThan(3000)
   })
   it('capisce l’ora del 3DS anche se ha dormito con il coperchio chiuso', () => {
@@ -53,7 +54,7 @@ describe('ponte e diretta, con un 3DS finto', () => {
 })
 describe('dalla cartuccia al taccuino', () => {
   const p = async () => { const { apriSav, leggiPartita } = await import('../lib/gen5'); return leggiPartita(apriSav(new Uint8Array(gunzipSync(readFileSync(dove('./campioni/bianco.sav.gz')))))) }
-  it('riempie un taccuino nuovo', async () => { const n = fondi(VUOTO, await p()); expect([n.iniziato, n.nome, n.starter, n.squadra.map(x => x.id)]).toEqual([true, 'Zoè', 'fuoco', [499, 507, 520, 529, 551]]); expect(Object.keys(n.visti)).toHaveLength(15) }) // l'uovo resta una sorpresa
+  it('riempie un taccuino nuovo', async () => { const n = fondi(VUOTO, await p()); expect([n.iniziato, n.nome, n.starter, n.squadra.map(x => x.id)]).toEqual([true, 'Zoè', 'fuoco', [499, 507, 520, 529, 551]]); expect(Object.keys(n.visti)).toHaveLength(new Set([...(await p()).visti, ...(await p()).presi]).size) }) // l'uovo resta una sorpresa
   it('aggiunge soltanto, e quando non c’è niente di nuovo non scrive', async () => { const x = await p(), n = { ...fondi({ ...VUOTO, iniziato: true, nome: 'Io', m: 25, presi: { 150: 1 }, visti: { 150: 1 } }, x) }; expect([n.m, n.nome, n.presi[150], n.presi[494]]).toEqual([25, 'Io', 1, 1]); expect(novita(n, x)).toEqual({}); expect(Object.keys(novita(n, { ...x, presi: [...x.presi, 509] }))).toEqual(['presi']) })
   it('se la porta è già presa lo dice, e non resta appeso', async () => {
     const a = avviaPonte({ porta: 52605, indirizzo: '127.0.0.1' }), detto: string[] = []; expect(await a.pronto).toBe(true); FINE.push(a.chiudi)
@@ -66,7 +67,7 @@ describe.skipIf(!gcc)('il vero modulo del 3DS su una memoria finta', () => {
   let b: ChildProcessWithoutNullStreams, fuori = ''; const di = (t: string) => b.stdin.write(t + '\n'), chiedi = async (t: string, r: RegExp) => { fuori = ''; di(t); for (let i = 0; i < 100; i++) { const x = fuori.match(r); if (x) return x; await new Promise(s => setTimeout(s, 20)) } throw Error('muto: ' + fuori) }
   // Uno alla volta: due finti DS sulla stessa porta si darebbero fastidio, e il secondo morirebbe in silenzio.
   const spento = () => new Promise<void>(ok => { if (!b || b.exitCode !== null || b.signalCode) return ok(); b.once('exit', () => ok()); b.stdin.end('fine\n') })
-  let ora = '0xFFFFF000'; const accendi = async (...a: string[]) => { await spento(); fuori = ''; const q = b = spawn(join(gcc!, 'banco'), [...a, '127.0.0.1', '52604', ora]); nota = () => `[banco: uscita ${q.exitCode ?? q.signalCode ?? 'no'}, ${fuori.trim() || 'muto'}]`; q.stdout.on('data', x => { fuori += x }); q.stderr.on('data', x => { fuori += x }); q.on('exit', c => { if (c) console.error(`il banco si è fermato (${c}): ${fuori}`) }); FINE.push(() => q.kill()) }
+  let ora = '0xFFFFF000'; const accendi = async (...a: string[]) => { await spento(); fuori = ''; const q = b = spawn(join(gcc!, 'banco'), [...a, '127.0.0.1', '52604', ora]); nota = () => `[banco: uscita ${q.exitCode ?? q.signalCode ?? 'no'}, ${fuori.trim() || 'muto'}]`; q.stdin.on('error', () => {}); q.stdout.on('data', x => { fuori += x }); q.stderr.on('data', x => { fuori += x }); q.on('exit', c => { if (c) console.error(`il banco si è fermato (${c}): ${fuori}`) }); FINE.push(() => q.kill()) }
   const hex = (n: number) => '0x' + (n >>> 0).toString(16)
   it('italiano: trova la partita, manda tutto, segue mappa, lotta, medaglie e ritorno al titolo, senza mai scrivere', async () => {
     const B = 0x0221bacc, p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); await accendi('IRAI', hex(B), join(gcc!, 'bianco.sav')); const a = await finche(p, d => d.stato === 'gioco'); expect([a.partita!.nome, a.partita!.lingua, a.partita!.squadra.map(x => x.id), a.lotta]).toEqual(['Zoè', 4, [499, 507, 520, 529, 551, 636], null])

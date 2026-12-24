@@ -8,7 +8,7 @@ export type Evento =
   | { k: 'colpo'; mio: boolean; i: number; j: number; mossa: number; d: number; ps: number; eff: number }
   | { k: 'ko'; mio: boolean; i: number }
   | { k: 'fine'; vince: boolean | null; restano: number }
-const velocita = (c: Combattente) => statistiche(specie(c.id), c.liv, c.iv)[5]
+const velocita = (c: Combattente) => (c.st ?? statistiche(specie(c.id), c.liv, typeof c.iv === 'number' ? c.iv : undefined))[5]
 /** Chi mandare contro l'avversario in campo, visti i PS rimasti a entrambi. */
 export function scelto(mia: Combattente[], ps: number[], n: Combattente, psN: number) {
   let best = -1, voto = -Infinity

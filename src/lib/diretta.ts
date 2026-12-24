@@ -5,9 +5,9 @@ import { FERMATE } from '../data/fermate'
 import { SFIDE } from '../data/sfide'
 import { raccolti } from './borsa'
 import { DEX, specie } from './dati'
-import { DIM, leggiPartita, type Partita5 } from './gen5'
+import { DIM, leggiBox, leggiInizio, leggiPartita, leggiPensione, type Deposito, type Partita5, type Pensione } from './gen5'
 import { fermataDi, luogoDiMappa } from './mappe'
-import { PEZZI, type NomePezzo, type Onda, type StatoOnda } from './pezzi'
+import { LENTI, PEZZI, type Lente, type NomeLento, type NomePezzo, type Onda, type StatoOnda } from './pezzi'
 import { VUOTO, type Salvataggio } from './stato'
 
 export interface InCampo { id: number; ps: number; psMax: number; liv: number }
@@ -36,6 +36,15 @@ export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
     if (lotta) p.squadra = p.squadra.map(c => { const x = lotta.mio.find(y => y.id === c.id && y.psMax === c.psMax && y.liv === c.liv); return x ? { ...c, ps: x.ps } : c })
     return { ...base, partita: p, mappa, luogo: luogoDiMappa(mappa), lotta }
   } catch { return { ...base, stato: 'titolo' } }
+}
+
+/** Ciò che arriva con calma: Box, Pensione, data d'inizio. */
+export interface Lento { box: Deposito | null; pensione: Pensione | null; inizio: string | null }
+export const NIENTE_LENTO: Lento = { box: null, pensione: null, inizio: null }
+export const useLento = create<Lento>(() => NIENTE_LENTO)
+export function aggiungiLente(prima: Lento, l: Lente): Lento {
+  const d = new Uint8Array(DIM), ho = (k: NomeLento) => { const x = l[k]; if (!x) return false; const b = byte(x); if (b.length !== LENTI[k].lun) return false; d.set(b, LENTI[k].ini); return true }
+  return { box: ho('scatole') ? leggiBox(d) : prima.box, pensione: ho('pensione') ? leggiPensione(d) : prima.pensione, inizio: ho('avventura') ? leggiInizio(d) : prima.inizio }
 }
 
 // ── dalla cartuccia al taccuino ──
@@ -71,5 +80,6 @@ export async function collega() {
   if (filo || typeof EventSource === 'undefined' || !/^https?:$/.test(location.protocol)) return
   const via = new AbortController(); try { const r = await fetch('./diretta', { signal: via.signal, headers: { Accept: 'text/event-stream' } }), si = r.ok && !!r.headers.get('content-type')?.startsWith('text/event-stream'); via.abort(); if (!si || filo) return } catch { return }
   filo = new EventSource('./diretta'); filo.onmessage = e => { try { useDiretta.setState(leggiOnda(JSON.parse(e.data as string) as Onda, useDiretta.getState()), true) } catch { /* un messaggio storto non ferma la diretta */ } }
+  filo.addEventListener('lente', e => { try { useLento.setState(aggiungiLente(useLento.getState(), JSON.parse((e as MessageEvent<string>).data) as Lente)) } catch { /* si riproverà al prossimo giro */ } })
   filo.onerror = () => { const d = useDiretta.getState(); if (d.stato !== 'cerco') useDiretta.setState({ ...d, stato: d.partita ? 'perso' : 'cerco', lotta: null }) }
 }

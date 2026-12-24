@@ -30,11 +30,11 @@ def gira(ms):
     global massimo
     for _ in range(ms // 16): ora[0] += 16; massimo = max(massimo, chiama(run))
 gira(3000); assert pacchi and all(p[0] == b'\xff' * 4 and p[2][:5] == b'TUN1\x01' for p in pacchi); pacchi.clear()
-u.mem_write(BUF, b'TUN1\x81\x01' + bytes(14)); u.mem_write(IP + 8, bytes([192, 168, 1, 20])); chiama(ascolto[0], IP + 8, BUF, 20); gira(3000)
-visto = bytearray(0x24000); coperto = 0; vive = [p[20:] for _, _, p in pacchi if p[4] == 3]; assert vive and all(len(v) == 224 and v[212:220] == OROLOGIO and v[220:] == bytes(4) for v in vive)
+u.mem_write(BUF, b'TUN1\x81\x01' + bytes(14)); u.mem_write(IP + 8, bytes([192, 168, 1, 20])); chiama(ascolto[0], IP + 8, BUF, 20); gira(7000); u.mem_write(BUF + 5, b'\0'); chiama(ascolto[0], IP + 8, BUF, 20); gira(7000)
+visto = bytearray(0x24000); coperto = 0; vive = [p[20:] for _, _, p in pacchi if p[4] == 3]; assert vive and all(len(v) == 224 and v[212:220] == OROLOGIO and v[221:] == bytes(3) for v in vive)
 for d, porta, p in pacchi:
     assert d == bytes([192, 168, 1, 20]) and porta == 52533 and p[:4] == b'TUN1' and p[5] == 1 and p[8:12] == b'IRAI' and len(p) <= 972
     if p[4] == 2: a = struct.unpack('<I', p[12:16])[0]; visto[a:a + len(p) - 20] = p[20:]; coperto += len(p) - 20
-for a, n in ((0x18400, 0x9C0), (0x18E00, 0x534), (0x19400, 0x68), (0x19500, 0x9C), (0x21200, 0xEC), (0x20100, 0x3EC), (0x21600, 0x4D4)): assert visto[a:a + n] == sav[a:a + n], hex(a)
+for a, n in ((0, 0x18400), (0x1D900, 0x5C), (0x20E00, 0x1CC), (0x18400, 0x9C0), (0x18E00, 0x534), (0x19400, 0x68), (0x19500, 0x9C), (0x21200, 0xEC), (0x20100, 0x3EC), (0x21600, 0x4D4)): assert visto[a:a + n] == sav[a:a + n], hex(a)
 assert not scritte and not storte, (scritte[:3], storte[:3])
 print(f'ARM: {len(binario)} byte, {len(pacchi)} pacchetti giusti, nessuna scrittura nel gioco, nessun accesso storto, al massimo {massimo} istruzioni per giro')

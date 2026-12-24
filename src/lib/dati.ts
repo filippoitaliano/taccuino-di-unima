@@ -6,7 +6,7 @@ import tmJ from '../data/gen/tm.json'
 import { LUOGHI, luogo } from '../data/luoghi'
 import { FERMATE, ULTIMA } from '../data/fermate'
 
-export interface Specie { id: number; n: string; t: number[]; s: number[]; a: string[]; h: string | null; u: number | null; c: number; f: number | null; e: string | null; g: number; ht: number; w: number; l: number }
+export interface Specie { id: number; n: string; t: number[]; s: number[]; a: string[]; h: string | null; u: number | null; c: number; f: number | null; e: string | null; g: number; /** curva di crescita */ cr: number; ht: number; w: number; l: number }
 export type Mossa = [string, number, number, number, number, number] // nome, tipo, classe (1 stato, 2 fisica, 3 speciale), potenza, precisione, PP
 export const TIPI = ['Normale', 'Lotta', 'Volante', 'Veleno', 'Terra', 'Roccia', 'Coleottero', 'Spettro', 'Acciaio', 'Fuoco', 'Acqua', 'Erba', 'Elettro', 'Psico', 'Ghiaccio', 'Drago', 'Buio']
 export const STAT = ['PS', 'Attacco', 'Difesa', 'Att. Sp.', 'Dif. Sp.', 'Velocità']

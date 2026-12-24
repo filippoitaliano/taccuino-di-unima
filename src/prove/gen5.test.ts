@@ -1,7 +1,7 @@
 import { gunzipSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { apriSav, creatura, DIM, leggiPartita } from '../lib/gen5'
+import { apriSav, bandierina, creatura, DIM, leggiBox, leggiInizio, leggiPartita, leggiPensione, statVere, type Creatura } from '../lib/gen5'
 import { PEZZI } from '../lib/pezzi'
 import { fermataDi, luogoDiMappa, quanteMedaglie } from '../lib/mappe'
 import { FERMATE, medaglieA } from '../data/fermate'
@@ -16,6 +16,14 @@ describe('partite di Pokémon Bianco', () => {
     expect(p).toMatchObject({ gioco: 'bianco', nome: v.nome, tid: v.tid, lingua: v.lingua, ore: v.ore, minuti: v.minuti, soldi: v.soldi, medaglie: v.medaglie, mappa: v.mappa, x: v.x, y: v.y, finito: v.finito, visti: v.visti, presi: v.presi, intera: true })
     expect(p.squadra.map(c => [c.id, c.nome, c.liv, c.ps, c.psMax, c.mosse, c.uovo, c.cromatico, c.forma, c.sesso, c.stato])).toEqual(v.squadra.map((c: Record<string, never>) => [c.id, c.nome, c.liv, c.ps, c.psMax, c.mosse, c.uovo, c.cromatico, c.forma, ['m', 'f', null][c.sesso], STATI[c.stato]]))
     expect(p.squadra.map(c => [c.tiene, c.natura, ...c.pp])).toEqual(v.squadra.map((c: { tiene: number; natura: number; pp: number[]; mosse: number[] }) => [c.tiene, c.natura, ...c.pp.slice(0, c.mosse.length)])); expect(p.borsa).toEqual(v.borsa)
+  })
+  it('Box, Pensione, album delle medaglie e carta d’identità tornano con PKHeX', () => {
+    const d = apriSav(sav('bianco')), v = vero('bianco'), p = leggiPartita(d), b = leggiBox(d), q = leggiPensione(d), carta = (c: Creatura) => ({ id: c.id, nome: c.nome, liv: c.liv, exp: c.exp, natura: c.natura, abilita: c.abilita, iv: c.iv, ev: c.ev, ball: c.ball, incontro: c.incontro, cromatico: c.cromatico, forma: c.forma, sesso: c.sesso === 'm' ? 0 : c.sesso === 'f' ? 1 : 2, amicizia: c.amicizia, allenatore: c.allenatore })
+    const senza = ({ pokerus: _, ...x }: Record<string, unknown>) => { void _; return x }
+    expect(p.squadra.map(c => [carta(c), c.st])).toEqual(v.carte.map((x: { c: Record<string, unknown>; st: number[] }) => [senza(x.c), x.st])); expect(p.squadra[0].pokerus).toBe(1)
+    expect(p.squadra.map(statVere)).toEqual(p.squadra.map(c => c.st)) // la formula dà le stesse statistiche del gioco
+    expect(b.dentro.map(c => [c.box, c.posto, carta(c)])).toEqual(v.box.map((x: { box: number; posto: number; c: Record<string, unknown> }) => [x.box, x.posto, senza(x.c)])); expect([b.nomi[0], b.nomi[1], b.sfondi[0], b.aperti, b.attuale]).toEqual(['Amici', 'Box 2', 3, 8, 1])
+    expect(q).toMatchObject({ uovo: true, ospiti: [{ exp: 2500, c: { id: 509 } }] }); expect(q.ospiti[0].liv).toBeGreaterThan(20); expect(p.album).toEqual(v.album); expect(leggiInizio(d)).toBe('2026-10-31T15:20'); expect([bandierina(p.eventi, 2400), bandierina(leggiPartita(apriSav(sav('finito'))).eventi, 2400)]).toEqual([false, true])
   })
   it('se la prima copia è rovinata usa la riserva, se lo sono tutte e due si ferma', () => {
     const d = sav('bianco'); d.copyWithin(DIM, 0, DIM); d[PEZZI.squadra.ini + 40] ^= 255; expect(leggiPartita(apriSav(d)).squadra).toHaveLength(6); d[DIM + PEZZI.persona.ini + 6] ^= 1; expect(() => apriSav(d)).toThrow(/rovinato/)

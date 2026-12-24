@@ -4,12 +4,13 @@ import { DEX, IMPARA, MOSSE, daQuando, specie, evolveIn, type Specie } from './d
 const T = tabella as number[][]
 export const efficacia = (att: number, dif: number[]) => dif.reduce((e, d) => e * T[att][d], 1)
 export function statistiche(s: Specie, liv: number, iv = 15) { return s.s.map((b, i) => i === 0 ? Math.floor(((2 * b + iv) * liv) / 100) + liv + 10 : Math.floor(((2 * b + iv) * liv) / 100) + 5) }
-export interface Combattente { id: number; liv: number; mosse: number[]; iv?: number }
+export interface Combattente { id: number; liv: number; mosse: number[]; iv?: number | number[]; /** statistiche vere, se si conoscono */ st?: number[] }
+const sue = (c: Combattente) => c.st ?? statistiche(specie(c.id), c.liv, typeof c.iv === 'number' ? c.iv : undefined)
 const FLUTTUA = new Set(DEX.filter(d => d.a.length === 1 && d.a[0] === 'Levitazione').map(d => d.id))
 /** Danno medio in percentuale dei PS del bersaglio. */
 export function danno(a: Combattente, b: Combattente, mossa: number): number {
   const m = MOSSE[mossa]; if (!m || m[2] === 1) return 0
-  const A = specie(a.id), B = specie(b.id), sa = statistiche(A, a.liv, a.iv), sb = statistiche(B, b.liv, b.iv)
+  const A = specie(a.id), B = specie(b.id), sa = sue(a), sb = sue(b)
   if (m[1] === 4 && FLUTTUA.has(b.id)) return 0
   let pot = m[3]
   if (m[0] === 'Sfuriate' || m[0] === 'Missilspillo') pot *= 3

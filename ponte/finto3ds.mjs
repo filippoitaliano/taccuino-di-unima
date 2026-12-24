@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 
 const PORTA = +(process.env.PORTA ?? 52533), CARICO = 896, DIM_VIVA = 224
-export const PARTI = [[0x18400, 0x9c0], [0x19400, 0x68], [0x18e00, 0x534], [0x19500, 0x9c], [0x21200, 0xec], [0x20100, 0x3ec], [0x21600, 0x4d4]]
+export const PARTI = [[0x18400, 0x9c0], [0x19400, 0x68], [0x18e00, 0x534], [0x19500, 0x9c], [0x21200, 0xec], [0x20100, 0x3ec], [0x21600, 0x4d4], [0x1d900, 0x5c], [0x20e00, 0x1cc], [0, 0x18400]]
 export function fintoDs({ porta = PORTA, ponte = '127.0.0.1', passo = 12 } = {}) {
   const ram = gunzipSync(readFileSync(new URL('../src/prove/campioni/bianco.sav.gz', import.meta.url))).subarray(0, 0x24000), sock = createSocket('udp4'), viva = Buffer.alloc(DIM_VIVA); let aperta = true, seq = 0, coda = [], muto = false
   const manda = (tipo, a, corpo = Buffer.alloc(0)) => { if (muto) return; const t = Buffer.alloc(20); t.write('TUN1', 0, 'latin1'); t[4] = tipo; t[5] = aperta ? 1 : 0; t.writeUInt16LE(seq++ & 0xffff, 6); t.write('IRAI', 8, 'latin1'); t.writeUInt32LE(a, 12); sock.send(Buffer.concat([t, corpo]), porta, ponte, () => {}) }

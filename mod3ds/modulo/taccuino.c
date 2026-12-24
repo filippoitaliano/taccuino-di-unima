@@ -30,6 +30,21 @@ static const Fetta FETTE[] = {
 	{0x20100, CARICO}, {0x20100 + CARICO, 0x3EC - CARICO}, {0x21600, CARICO}, {0x21600 + CARICO, 0x4D4 - CARICO},
 };
 #define N_FETTE (sizeof(FETTE) / sizeof(FETTE[0]))
+// Pezzi grossi o che cambiano di rado: si guardano a turno con gli altri, una fetta a testa, e si ripetono con calma.
+#define BOX_LUN  0x18400u
+#define N_BOX    ((BOX_LUN + CARICO - 1) / CARICO)
+#define N_LENTE  (N_BOX + 2)
+#define N_TUTTE  (N_FETTE + N_LENTE)
+#define RIPASSO_LENTO_MS 120000u
+static Fetta fetta(uint32_t i)
+{
+	if(i < N_FETTE) return FETTE[i];
+	i -= N_FETTE;
+	if(i == 0) return (Fetta){0x1D900, 0x5C};              // Quando e' cominciata l'avventura.
+	if(i == 1) return (Fetta){0x20E00, 0x1CC};             // La Pensione.
+	const uint32_t a = (i - 2) * CARICO;                   // I Box.
+	return (Fetta){a, BOX_LUN - a < CARICO ? BOX_LUN - a : CARICO};
+}
 
 // Dove sta il salvataggio nella memoria: dipende dalla lingua. Se non e' qui lo si cerca.
 typedef struct { char lingua; uint32_t bianco, nero; } Casa;
@@ -54,8 +69,8 @@ static const DswServices *g_s;
 static uint32_t g_gioco, g_base, g_cerca, g_attesa;       // g_attesa: prossima verifica della base.
 static uint32_t g_orologio, g_avvio;                      // Dove l'SDK tiene data e ora dell'accensione, e quando siamo partiti.
 static uint8_t g_ponte[4];
-static uint32_t g_haPonte, g_sentito, g_annuncio, g_ultimo, g_giro;
-static uint32_t g_somme[N_FETTE], g_quando[N_FETTE];
+static uint32_t g_haPonte, g_sentito, g_annuncio, g_ultimo, g_giro, g_giroLento, g_turno;
+static uint32_t g_somme[N_TUTTE], g_quando[N_TUTTE];
 static uint32_t g_sommaViva, g_quandoViva, g_provaViva;
 static uint16_t g_seq;
 static uint32_t g_pacco[(sizeof(Testa) + CARICO) / 4];    // Allineato: si copia a parole.
@@ -135,7 +150,7 @@ static void trovaBase(uint32_t ora)
 
 static void rimandaTutto(void)
 {
-	for(uint32_t i = 0; i < N_FETTE; i++) g_quando[i] = 0;
+	for(uint32_t i = 0; i < N_TUTTE; i++) g_quando[i] = 0;
 	g_quandoViva = 0;
 }
 
@@ -202,15 +217,18 @@ static int mandaViva(uint32_t ora)
 // Una fetta per volta: la copia, e se e' cambiata la spedisce.
 static void mandaFetta(uint32_t ora)
 {
-	const uint32_t i = g_giro;
-	g_giro = (g_giro + 1) % N_FETTE;
-	const uint32_t parole = FETTE[i].lun / 4;
-	const uint32_t *const da = (const uint32_t*)(uintptr_t)(g_base + FETTE[i].ini);
+	uint32_t i;
+	g_turno ^= 1;
+	if(g_turno) { i = g_giro; g_giro = (g_giro + 1) % N_FETTE; }
+	else { i = N_FETTE + g_giroLento; g_giroLento = (g_giroLento + 1) % N_LENTE; }
+	const Fetta f = fetta(i);
+	const uint32_t parole = f.lun / 4;
+	const uint32_t *const da = (const uint32_t*)(uintptr_t)(g_base + f.ini);
 	uint32_t *const in = g_pacco + sizeof(Testa) / 4;
 	for(uint32_t k = 0; k < parole; k++) in[k] = da[k];
 	const uint32_t s = sommaDi(in, parole);
-	if(s == g_somme[i] && g_quando[i] != 0 && ora - g_quando[i] < RIPASSO_MS) return;
-	if(!manda(g_ponte, PEZZO, FETTE[i].ini, FETTE[i].lun)) return;
+	if(s == g_somme[i] && g_quando[i] != 0 && ora - g_quando[i] < (i < N_FETTE ? RIPASSO_MS : RIPASSO_LENTO_MS)) return;
+	if(!manda(g_ponte, PEZZO, f.ini, f.lun)) return;
 	g_somme[i]  = s;
 	g_quando[i] = ora | 1;
 	g_ultimo    = ora;

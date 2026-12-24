@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { VOCI } from '../data/enciclopedia'
 import { FERMATE } from '../data/fermate'
 import { FOGLI, LEGGENDE } from '../data/leggende'
 import { LUOGHI } from '../data/luoghi'
@@ -35,8 +36,8 @@ function Rivivi() {
 }
 function Arrivo({ m }: { m: number }) {
   const f = FERMATE[m], vai = useVista(v => v.vai), starter = useStato(s => s.m), salvo = useSalva(x => x.lista.some(s => s.genere === 'tappa' && s.dati.m === m && Date.now() - s.quando < 6e5))
-  const luoghi = LUOGHI.filter(l => l.m === m).length, leg = LEGGENDE.filter(l => l.m === m).length, pk = DEX.filter(d => daQuando(d.id) === m).length
-  const voci = [luoghi && `${luoghi} ${luoghi > 1 ? 'luoghi' : 'luogo'} sul plastico`, pk && `${pk} Pokémon nel Pokédex`, leg && `${leg} ${leg > 1 ? 'leggende' : 'leggenda'} da ascoltare`].filter(Boolean)
+  const luoghi = LUOGHI.filter(l => l.m === m).length, leg = LEGGENDE.filter(l => l.m === m).length, pk = DEX.filter(d => daQuando(d.id) === m).length, st = VOCI.filter(v => v.m === m).length
+  const voci = [luoghi && `${luoghi} ${luoghi > 1 ? 'luoghi' : 'luogo'} sul plastico`, pk && `${pk} Pokémon nel Pokédex`, leg && `${leg} ${leg > 1 ? 'leggende' : 'leggenda'} da ascoltare`, st && `${st} ${st > 1 ? 'stelle' : 'stella'} nell’enciclopedia`].filter(Boolean)
   return <div className="arrivo">{f.medaglia && <div className="stampa"><Timbro nome={f.medaglia} tipo={TIPO_MEDAGLIA[f.medaglia]} /></div>}<h2>{f.medaglia ? 'Medaglia ' + f.medaglia : f.nome}</h2><p className="voce">{f.eco}</p>
     {voci.length > 0 && <p className="nuovi">Si aprono {voci.join(', ')}.</p>}<p className={'salvo' + (salvo ? '' : ' no')}>{salvo ? 'Salvato in automatico' : 'Il browser non mi lascia salvare: scarica un file dalla pagina Salvataggi'}</p><button className="primario grande" autoFocus onClick={() => { suona.tic(); vai({ cinema: null, sez: 'viaggio' }); ilMondo()?.vai(FERMATE[starter].luogo, { dist: 46 }) }}>Riprendi il viaggio</button></div>
 }

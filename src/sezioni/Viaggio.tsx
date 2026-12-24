@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FERMATE, ULTIMA } from '../data/fermate'
 import { FOGLI, LEGGENDE } from '../data/leggende'
+import { VOCI } from '../data/enciclopedia'
 import { SFIDE } from '../data/sfide'
 import { avanza, scatta, useSalva } from '../lib/salvataggi'
 import { quando, salvaOra } from './Salvataggi'
@@ -23,7 +24,7 @@ export function arriva(m: number) {
 }
 export function Viaggio() {
   const s = useStato(), { stagione, momento, meteo, ora } = useTempo(), vai = useVista(v => v.vai), dal3ds = useVista(v => v.dal3ds), [cambia, setCambia] = useState(false), fisso = s.momento !== null || s.stagione !== null || s.meteo !== null, m = s.m, f = FERMATE[m], p = FERMATE[m + 1], ultimo = useSalva(x => x.lista[0])
-  const sf = sfidaAttiva(m, s.starter), nuove = LEGGENDE.filter(l => l.m <= m && !l.nascosta && !s.letti.includes(l.id)), fogli = FOGLI.filter(x => luogo(x.l).m <= m && !s.trovati.includes(x.id)).length
+  const sf = sfidaAttiva(m, s.starter), stelle = VOCI.filter(v => v.m <= m && !s.voci.includes(v.id)).sort((x, y) => y.m - x.m), nuove = LEGGENDE.filter(l => l.m <= m && !l.nascosta && !s.letti.includes(l.id)), fogli = FOGLI.filter(x => luogo(x.l).m <= m && !s.trovati.includes(x.id)).length
   const oggi: string[] = []
   if (ora.getDay() === 5 && m >= 27) oggi.push('È venerdì: nei sotterranei del Cantiere dei Sogni c’è una Musharna speciale.')
   if (ora.getDay() === 5 && m >= 22) oggi.push('Venerdì sera i motociclisti si ritrovano sul Ponte Propulsione.')
@@ -51,7 +52,7 @@ export function Viaggio() {
       <h2>Medaglie</h2>
       <div className="timbri">{FERMATE.filter(x => x.medaglia).map(x => <Timbro key={x.medaglia} nome={x.medaglia!} tipo={TIPO_MEDAGLIA[x.medaglia!]} preso={FERMATE.indexOf(x) <= m} />)}</div>
       {s.squadra.length > 0 && <><h2>Con te</h2><div className="compagni">{s.squadra.map((x, i) => <button key={i} onClick={() => vai({ sez: 'pokedex', pkmn: x.id })} aria-label="Apri scheda"><Ritratto id={x.id} modo="vivo" /><span>Lv. {x.liv}</span></button>)}</div></>}
-      {(nuove.length > 0 || fogli > 0) && <><h2>Da scoprire</h2><ul className="puntini">{nuove.slice(0, 3).map(l => <li key={l.id}><button className="testo" onClick={() => vai({ cinema: { tipo: 'leggenda', id: l.id } })}>{l.titolo}</button> {l.sotto}</li>)}{fogli > 0 && <li>{fogli === 1 ? 'Un foglio luminoso è nascosto' : fogli + ' fogli luminosi sono nascosti'} sul plastico, nelle zone già aperte. Avvicinati e toccali.</li>}</ul></>}
+      {(nuove.length > 0 || fogli > 0 || stelle.length > 0) && <><h2>Da scoprire</h2><ul className="puntini">{stelle.slice(0, 3).map(v => <li key={v.id}><button className="testo" onClick={() => vai({ sez: 'enciclopedia', voce: v.id })}>{v.t}</button> {v.s}</li>)}{nuove.slice(0, 3).map(l => <li key={l.id}><button className="testo" onClick={() => vai({ cinema: { tipo: 'leggenda', id: l.id } })}>{l.titolo}</button> {l.sotto}</li>)}{fogli > 0 && <li>{fogli === 1 ? 'Un foglio luminoso è nascosto' : fogli + ' fogli luminosi sono nascosti'} sul plastico, nelle zone già aperte. Avvicinati e toccali.</li>}</ul></>}
       <div className="ultimo"><p>{ultimo ? <>Ultimo salvataggio: <b>{quando(ultimo.quando)}</b></> : 'Non hai ancora salvato.'}</p><div className="scelte strette"><button onClick={() => salvaOra()}>Salva adesso</button><button className="testo" onClick={() => vai({ sez: 'salvataggi' })}>Tutti i salvataggi</button></div></div>
       <p className="nota">Taccuino di {s.nome}. {LUOGHI.filter(l => l.m <= m).length} luoghi aperti su {LUOGHI.length}.</p>
     </section>

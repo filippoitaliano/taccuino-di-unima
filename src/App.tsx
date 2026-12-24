@@ -14,6 +14,7 @@ import { Pokedex } from './sezioni/Pokedex'
 import { Squadra } from './sezioni/Squadra'
 import { Sfide } from './sezioni/Sfide'
 import { Leggende } from './sezioni/Leggende'
+import { Enciclopedia } from './sezioni/Enciclopedia'
 import { Strumenti } from './sezioni/Strumenti'
 import { Salvataggi, salvaOra } from './sezioni/Salvataggi'
 import { Dal3ds, Filo, StrisciaViva } from './sezioni/Dal3ds'
@@ -22,8 +23,8 @@ import { CartaAperta } from './ui/Carta'
 import { AvvisoBreve } from './ui/AvvisoBreve'
 import { scatta, useSalva } from './lib/salvataggi'
 
-const Vivo = lazy(() => import('./ui/Vivo'))
-const SEZ: [Sezione, string, () => React.ReactNode][] = [['viaggio', 'Viaggio', Viaggio], ['luoghi', 'Luoghi', Luoghi], ['pokedex', 'Pokédex', Pokedex], ['squadra', 'Squadra', Squadra], ['sfide', 'Sfide', Sfide], ['leggende', 'Leggende', Leggende], ['strumenti', 'Strumenti', Strumenti], ['diretta', 'Dal 3DS', Dal3ds], ['salvataggi', 'Salvataggi', Salvataggi], ['opzioni', 'Opzioni', Opzioni]]
+const Vivo = lazy(() => import('./ui/Vivo')), Planetario = lazy(() => import('./ui/Planetario'))
+const SEZ: [Sezione, string, () => React.ReactNode][] = [['viaggio', 'Viaggio', Viaggio], ['luoghi', 'Luoghi', Luoghi], ['pokedex', 'Pokédex', Pokedex], ['squadra', 'Squadra', Squadra], ['sfide', 'Sfide', Sfide], ['leggende', 'Leggende', Leggende], ['enciclopedia', 'Enciclopedia', Enciclopedia], ['strumenti', 'Strumenti', Strumenti], ['diretta', 'Dal 3DS', Dal3ds], ['salvataggi', 'Salvataggi', Salvataggi], ['opzioni', 'Opzioni', Opzioni]]
 export function App() {
   const s = useStato(), v = useVista(), { stagione, momento, meteo } = useTempo(), pan = useRef<HTMLDivElement>(null), [largo, setLargo] = useState(innerWidth), [alt, setAlt] = useState(54), [pieno, setPieno] = useState(false)
   const { scuro, css } = tavolozza(stagione, momento, meteo, s.tema), telefono = largo < 900, Sez = SEZ.find(x => x[0] === v.sez)![2]
@@ -32,11 +33,11 @@ export function App() {
   // la musica può partire solo dopo un gesto
   useEffect(() => { if (!s.audio || !s.iniziato) return; const f = () => musica(true); addEventListener('pointerdown', f, { once: true }); return () => removeEventListener('pointerdown', f) }, [s.audio, s.iniziato])
   useEffect(() => { const b = document.querySelector<HTMLElement>('nav .si'), n = b?.parentElement; n?.scrollTo({ left: b!.offsetLeft - (n.clientWidth - b!.offsetWidth) / 2, behavior: s.calmo ? 'auto' : 'smooth' }) }, [v.sez, telefono, s.iniziato, s.calmo]) // solo la barra: mai la pagina
-  useEffect(() => { pan.current?.scrollTo(0, 0) }, [v.sez, v.luogo, v.pkmn, v.sfida])
+  useEffect(() => { pan.current?.scrollTo(0, 0) }, [v.sez, v.luogo, v.pkmn, v.sfida, v.voce])
   useEffect(() => { const f = () => { const h = location.hash.slice(1) as Sezione; if (SEZ.some(x => x[0] === h)) useVista.getState().vai({ sez: h }) }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => { if (s.iniziato && !useSalva.getState().lista.length) scatta('tappa') }, [s.iniziato]) // chi gioca già da prima trova subito una prima istantanea
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && useStato.getState().iniziato) { e.preventDefault(); salvaOra() } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
-  const apri = (k: Sezione) => { suona.tic(); v.vai({ sez: k, ...(v.sez === k ? { luogo: null, pkmn: null, sfida: null } : k === 'luoghi' ? { luogo: null } : {}) }); history.replaceState(null, '', '#' + k) }
+  const apri = (k: Sezione) => { suona.tic(); v.vai({ sez: k, ...(v.sez === k ? { luogo: null, pkmn: null, sfida: null, voce: null } : k === 'luoghi' ? { luogo: null } : {}) }); history.replaceState(null, '', '#' + k) }
   const larghezza = pieno ? Math.min(980, largo * 0.68) : Math.min(560, largo * 0.44), nascosto = !s.iniziato || !!v.cinema
   const cardine = (e: React.PointerEvent) => { const el = e.currentTarget; el.setPointerCapture(e.pointerId); const mv = (q: PointerEvent) => setAlt(Math.min(90, Math.max(22, 100 - (q.clientY / innerHeight) * 100))), su = () => { el.removeEventListener('pointermove', mv as EventListener); el.removeEventListener('pointerup', su) }; el.addEventListener('pointermove', mv as EventListener); el.addEventListener('pointerup', su) }
   return (
@@ -54,6 +55,7 @@ export function App() {
       </aside>
       <Filo /><Cinema /><CartaAperta />
       <AvvisoBreve />
+      {v.planetario && <Suspense fallback={<div className="dalvivo" />}><Planetario /></Suspense>}
       {v.vivo && <Suspense fallback={<div className="dalvivo" />}><Vivo scelta={v.vivo} key={JSON.stringify(v.vivo)} /></Suspense>}
     </div>
   )

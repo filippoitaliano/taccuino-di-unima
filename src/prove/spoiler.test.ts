@@ -3,6 +3,8 @@ import { FERMATE, ULTIMA } from '../data/fermate'
 import { LUOGHI } from '../data/luoghi'
 import { SFIDE, squadraDi } from '../data/sfide'
 import { FOGLI, LEGGENDE } from '../data/leggende'
+import { ISPIRAZIONI } from '../data/ispirazioni'
+import { CATEGORIE, VOCI } from '../data/enciclopedia'
 import { CONSIGLI } from '../data/squadre'
 import { catturabili, DEX, UNICI, UNIMA, ZONE_INCONTRO, daQuando, doveSi, specie, visibile } from '../lib/dati'
 import { PERMESSI } from './permessi'
@@ -14,6 +16,8 @@ const testi: { dove: string; m: number; t: string; squadra?: number[] }[] = [
   ...LUOGHI.flatMap(l => [{ dove: l.id, m: l.m, t: l.d }, ...l.p.map(p => ({ dove: l.id, m: Math.max(l.m, p[0]), t: p[2] }))]),
   ...SFIDE.map(s => ({ dove: 'sfida ' + s.id, m: s.m, t: [s.ruolo, s.sala, ...s.piano, s.sefuoco, s.seerba, s.seacqua].join(' '), squadra: squadraDi(s.id).map(x => x[0]) })),
   ...LEGGENDE.flatMap(l => [{ dove: 'leggenda ' + l.id, m: l.m, t: l.titolo + ' ' + l.sotto }, ...l.passi.map(p => ({ dove: 'leggenda ' + l.id, m: l.m, t: p.t }))]),
+  ...VOCI.map(v => ({ dove: 'voce ' + v.id, m: v.m, t: [v.t, v.s, ...v.p, ...(v.f ?? []).flat()].join(' ') })),
+  ...Object.entries(ISPIRAZIONI).map(([id, x]) => ({ dove: 'ispirazione ' + id, m: Math.min(27, daQuando(+id)), t: x.join(' ') })),
   ...FOGLI.map(f => ({ dove: 'foglio ' + f.id, m: m_(f.l), t: f.t })),
 ]
 const cita = (t: string, n: string) => new RegExp(`(^|[^\\p{L}\\d])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(t)
@@ -27,6 +31,12 @@ describe('niente spoiler', () => {
     for (const s of SFIDE) { expect(ids).toContain(s.luogo); for (const [p] of squadraDi(s.id)) expect(specie(p)).toBeTruthy() }
     for (const z of ZONE_INCONTRO) expect(ids).toContain(z.loc)
     for (const u of UNICI) expect(ids).toContain(u[1])
+  })
+  it('l’enciclopedia sta in piedi: voci uniche, rimandi veri, stelle raggiungibili', () => {
+    const v = new Map(VOCI.map(x => [x.id, x])), luoghi = new Set(LUOGHI.map(l => l.id)); expect(v.size).toBe(VOCI.length)
+    for (const x of VOCI) { for (const r of x.v ?? []) expect(v.has(r) && r !== x.id, `${x.id} → ${r}`).toBe(true); if (x.l) { expect(luoghi, x.id).toContain(x.l); expect(m_(x.l), x.id).toBeLessThanOrEqual(x.m) } }
+    expect(VOCI.flatMap(x => (x.pk ?? []).filter(p => !visibile(p, x.m)).map(p => `${x.id}@${x.m}: ${specie(p).n}@${daQuando(p)}`)).filter(x => !PERMESSI.includes(x))).toEqual([])
+    for (const c of Object.keys(CATEGORIE)) expect(VOCI.filter(x => x.c === c).length).toBeGreaterThanOrEqual(5); expect(Object.keys(ISPIRAZIONI)).toHaveLength(156); for (const d of UNIMA) expect(ISPIRAZIONI[d.id], d.n).toHaveLength(2)
   })
   it('nessun testo nomina un luogo non ancora raggiunto', () => {
     const colpe = testi.flatMap(x => LUOGHI.filter(l => l.m > x.m + 1 && !/^Percorso/.test(l.n) && cita(x.t, l.n)).map(l => `${x.dove}@${x.m}: ${l.n}@${l.m}`))

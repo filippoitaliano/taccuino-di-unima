@@ -11,14 +11,15 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 - **Il cielo**: ora, stagione e tempo colorano tutta l'app, dalle pagine alla musica. Sono 112 atmosfere, seguono l'orologio oppure si scelgono dalla finestrella in alto.
 - **Viaggio**: 31 fermate, dalla prima scelta al ritorno alla Lega, disegnate come una linea della metropolitana.
 - **Luoghi**: oggetti, persone, segreti e incontri con percentuali per stagione.
-- **Pokédex** con valori di quinta generazione, evoluzioni, mosse, debolezze.
+- **Pokédex** con valori di quinta generazione, evoluzioni, mosse, debolezze, e per ognuno dei 156 di Unima da dove vengono il nome e l'idea.
 - **Squadra**: costruttore, buchi di copertura, scontri simulati contro la prossima sfida, squadre già pensate per ogni iniziale.
 - **Sfide**: capipalestra, rivali e Lega, con un piano per ognuno.
 - **Leggende**: 20 racconti in volo sul plastico, 5 dei quali nascosti.
+- **Enciclopedia**: 88 voci in sette costellazioni, da accendere leggendole, anche in un planetario 3D da girare con il dito. Più un dizionario di mosse, abilità, nature, strumenti e gruppi uova, i posti migliori dove allenarsi e una ricerca su tutto.
 - **Strumenti**: calcolatore di cattura, tabella dei tipi, cose da raccogliere, stagioni, «Indovina chi».
 - Musica e suoni d'ambiente generati dal vivo, uso senza rete.
 - **Salvataggi:** automatici a ogni fermata e medaglia, a mano quando vuoi (pulsante sulla mappa o Ctrl+S), da caricare, annullare, scaricare e riaprire altrove.
-- **Dal 3DS** (sperimentale): la partita vera in diretta sul taccuino, attraverso il Wi-Fi di casa. Oppure si apre il file .sav.
+- **Dal 3DS** (sperimentale): la partita vera in diretta sul taccuino, attraverso il Wi-Fi di casa. Oppure si apre il file .sav. Dentro ci trovi le carte dei tuoi compagni, i Box, il medagliere e un diario che si scrive da solo.
 
 ## Avvio
 
@@ -58,6 +59,8 @@ La sezione «Dal 3DS» mostra luogo, squadra con i PS veri e avversario in lotta
 
 Con la borsa e l’orologio della console consiglia anche la Ball giusta, le cure, le MT da insegnare, chi manca nella zona e la strada più breve, in volo se qualcuno conosce Volo. Il meteo del gioco non viene letto: il cielo del taccuino è un’atmosfera, tranne la sabbia del deserto.
 
+Dalla partita arrivano anche i compagni uno per uno (natura, talento, punti base, dove vi siete conosciuti), i Box del PC, la Pensione e gli incontri unici già fatti. Il diario annota catture, evoluzioni e medaglie, e «Rivivi il viaggio» le ripercorre sul plastico. In «Sfide» si vede chi portare tra tutti i Pokémon che hai, e la lotta in corso si può guardare dal vivo in 3D.
+
 - **Con il file .sav**, da subito: si apre in «Salvataggi» o in «Dal 3DS». Viene letto nel browser e resta sul dispositivo.
 - **In diretta**: serve un modulo sulla scheda SD e il computer acceso con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Sul 3DS vero non è ancora stato provato.
 
@@ -79,12 +82,12 @@ I file in `src/data/gen` nascono dai CSV del progetto [PokeAPI](https://github.c
 node scripts/build-data.mjs <cartella-dei-csv>
 ```
 
-Coordinate, consigli e racconti sono scritti a mano nei file di `src/data`.
+Coordinate, consigli, racconti ed enciclopedia sono scritti a mano nei file di `src/data`. Le origini dei nomi in `ispirazioni.ts` sono quelle più condivise tra gli appassionati, non dichiarazioni ufficiali.
 
 ## Immagini e diritti
 
 Progetto amatoriale, senza scopo di lucro e non affiliato a Nintendo, Game Freak, Creatures o The Pokémon Company, a cui appartengono Pokémon e i relativi nomi.
 
-Il repository **non contiene immagini, musiche o testi del gioco**. Plastico, sigilli, colonna sonora e racconti sono originali. Chi usa l'app può scegliere di far caricare al proprio browser gli sprite pubblicati da PokeAPI, oppure aggiungere immagini proprie, che restano sul dispositivo.
+Il repository **non contiene immagini, musiche o testi del gioco**. Plastico, sigilli, colonna sonora e racconti sono originali. Chi usa l'app può scegliere di far caricare al proprio browser sprite, versi e frasi del Pokédex pubblicati da PokeAPI, oppure aggiungere immagini proprie, che restano sul dispositivo.
 
 Caratteri: Archivo e Alegreya, licenza SIL Open Font License. Librerie: three.js, React, zustand, d3-contour, gifuct-js, tutte con licenze aperte (MIT o ISC).

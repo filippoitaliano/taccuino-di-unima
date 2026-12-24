@@ -56,7 +56,7 @@ npm install      # solo la prima volta
 npm run gioca
 ```
 
-Apri `http://localhost:5173`, sezione **Dal 3DS**, e accendi il gioco. Il collegamento parte pochi secondi dopo l'avvio. Mentre si collega il gioco può rallentare, al massimo per un quarto di minuto. Poi premi **Segui questa partita**.
+Apri `http://localhost:5173`, sezione **Dal 3DS**, e accendi il gioco. Il collegamento parte pochi secondi dopo l'avvio. Mentre si collega il gioco può rallentare, al massimo per un quarto di minuto. Poi premi **Segui questa partita**. Box e Pensione arrivano con calma, un pezzo alla volta: per vederli tutti può servire qualche minuto.
 
 Per avere il taccuino sul telefono, apri dal telefono l'indirizzo scritto in fondo alla pagina.
 
@@ -78,7 +78,7 @@ Windows e macOS possono chiedere se permettere a Node di ricevere connessioni: r
 
 ## Che cosa manda, e a chi
 
-Squadra, borsa, ora e data della console, dati dell'allenatore (nome, ID, ore di gioco), posizione, medaglie, soldi, Pokédex, eventi della storia e lotta in corso. Tutto resta nella rete di casa, senza cifratura. Il modulo legge soltanto: non scrive né nella memoria del gioco né nel salvataggio.
+Squadra, borsa, ora e data della console, dati dell'allenatore (nome, ID, ore di gioco), posizione, medaglie, soldi, Pokédex, eventi della storia, lotta in corso, Box del PC, Pensione e inizio dell'avventura. Tutto resta nella rete di casa, senza cifratura. Il modulo legge soltanto: non scrive né nella memoria del gioco né nel salvataggio.
 
 ## Che cosa è stato provato
 

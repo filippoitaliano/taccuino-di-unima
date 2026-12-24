@@ -5,6 +5,7 @@ import { LUOGHI } from '../data/luoghi'
 import { useStato, useVista } from '../lib/stato'
 import { DEX, daQuando } from '../lib/dati'
 import { suona } from '../lib/suoni'
+import { useSalva } from '../lib/salvataggi'
 import { ilMondo } from './Scena'
 import { Timbro, TIPO_MEDAGLIA } from './base'
 
@@ -23,11 +24,11 @@ function Racconto({ id }: { id: string }) {
     <div className="passi"><button className="chiaro" onClick={() => vai({ cinema: null })}>Chiudi</button><span>{l.passi.map((_, k) => <i key={k} className={k <= i ? 'si' : ''} />)}</span><span className="destra">{i > 0 && <button className="chiaro" onClick={() => setI(i - 1)}>Indietro</button>}<button className="primario" autoFocus onClick={avanti}>{ult ? 'Fine' : 'Continua'}</button></span></div></div>
 }
 function Arrivo({ m }: { m: number }) {
-  const f = FERMATE[m], vai = useVista(v => v.vai), starter = useStato(s => s.m)
+  const f = FERMATE[m], vai = useVista(v => v.vai), starter = useStato(s => s.m), salvo = useSalva(x => x.lista.some(s => s.genere === 'tappa' && s.dati.m === m && Date.now() - s.quando < 6e5))
   const luoghi = LUOGHI.filter(l => l.m === m).length, leg = LEGGENDE.filter(l => l.m === m).length, pk = DEX.filter(d => daQuando(d.id) === m).length
   const voci = [luoghi && `${luoghi} ${luoghi > 1 ? 'luoghi' : 'luogo'} sul plastico`, pk && `${pk} Pokémon nel Pokédex`, leg && `${leg} ${leg > 1 ? 'leggende' : 'leggenda'} da ascoltare`].filter(Boolean)
   return <div className="arrivo">{f.medaglia && <div className="stampa"><Timbro nome={f.medaglia} tipo={TIPO_MEDAGLIA[f.medaglia]} /></div>}<h2>{f.medaglia ? 'Medaglia ' + f.medaglia : f.nome}</h2><p className="voce">{f.eco}</p>
-    {voci.length > 0 && <p className="nuovi">Si aprono {voci.join(', ')}.</p>}<button className="primario grande" autoFocus onClick={() => { suona.tic(); vai({ cinema: null, sez: 'viaggio' }); ilMondo()?.vai(FERMATE[starter].luogo, { dist: 46 }) }}>Riprendi il viaggio</button></div>
+    {voci.length > 0 && <p className="nuovi">Si aprono {voci.join(', ')}.</p>}<p className={'salvo' + (salvo ? '' : ' no')}>{salvo ? 'Salvato in automatico' : 'Il browser non mi lascia salvare: scarica un file dalla pagina Salvataggi'}</p><button className="primario grande" autoFocus onClick={() => { suona.tic(); vai({ cinema: null, sez: 'viaggio' }); ilMondo()?.vai(FERMATE[starter].luogo, { dist: 46 }) }}>Riprendi il viaggio</button></div>
 }
 function Trovato({ id }: { id: string }) {
   const f = FOGLI.find(x => x.id === id)!, vai = useVista(v => v.vai), n = useStato(s => s.trovati.length)

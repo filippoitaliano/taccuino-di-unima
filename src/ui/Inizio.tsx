@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { FERMATE, ULTIMA } from '../data/fermate'
+import { SFIDE } from '../data/sfide'
 import { useStato, useVista } from '../lib/stato'
 import { musica, suona } from '../lib/suoni'
 import { provaRete } from '../lib/immagini'
+import { nuovoId, scatta, useSalva } from '../lib/salvataggi'
+import { Riprendi } from '../sezioni/Salvataggi'
 import { Ritratto, Tipo } from './base'
 import { specie } from '../lib/dati'
 import { ilMondo } from './Scena'
@@ -24,20 +27,21 @@ export function Intervista({ fine, da }: { fine: (m: number) => void; da?: numbe
 function Fatto({ m, fine }: { m: number; fine: (m: number) => void }) { useEffect(() => { fine(m) }, []); return null }
 
 export function Inizio() {
-  const [passo, setPasso] = useState(0), [nome, setNome] = useState(''), s = useStato(), [rete, setRete] = useState<'no' | 'prova' | 'si' | 'ko'>('no'), [m, setM] = useState(0)
+  const [passo, setPasso] = useState(0), [nome, setNome] = useState(''), s = useStato(), [rete, setRete] = useState<'no' | 'prova' | 'si' | 'ko'>('no'), [m, setM] = useState(0), salvati = useSalva(x => x.lista.length)
   const pronto = () => {
     const id = STARTER.find(x => x[0] === s.starter)![1]
-    s.set({ iniziato: true, m, nome: nome.trim() || 'Viandante', presi: { ...s.presi, [id]: 1 }, visti: { ...s.visti, [id]: 1 } })
+    s.set({ partita: nuovoId(), iniziato: true, m, vinte: SFIDE.filter(x => x.fine <= m).map(x => x.id), nome: nome.trim() || 'Viandante', presi: { ...s.presi, [id]: 1 }, visti: { ...s.visti, [id]: 1 } }); scatta('tappa')
     suona.fermata(); useVista.getState().vai({ sez: 'viaggio' })
     setTimeout(() => ilMondo()?.vai(FERMATE[m].luogo, { dist: 46, dur: 3.4 }), 60)
   }
   return (
     <div className={'inizio passo' + passo}>
       {passo === 0 && <div className="copertina"><h1>Taccuino<br />di Unima</h1><p>Il compagno di viaggio per chi gioca a Pokémon Bianco. Cresce con te, e non ti dice mai niente prima del tempo.</p>
-        <div className="scelte"><button className="primario grande" onClick={() => { musica(true); s.set({ audio: true }); ilMondo()?.tuono('nuvema-town'); setPasso(1) }}>Comincia con la musica</button><button className="grande" onClick={() => { ilMondo()?.tuono('nuvema-town'); setPasso(1) }}>Comincia in silenzio</button></div></div>}
+        <div className="scelte"><button className="primario grande" onClick={() => { musica(true); s.set({ audio: true }); ilMondo()?.tuono('nuvema-town'); setPasso(1) }}>Comincia con la musica</button><button className="grande" onClick={() => { ilMondo()?.tuono('nuvema-town'); setPasso(1) }}>Comincia in silenzio</button></div><button className="testo riprendi" onClick={() => { suona.tic(); setPasso(9) }}>{salvati ? 'Riprendi un salvataggio' : 'Ho già un salvataggio'}</button></div>}
       {passo > 0 && <div className="foglio">
         {passo === 1 && <form className="domanda" onSubmit={e => { e.preventDefault(); suona.apri(); setPasso(2) }}><h2>Come ti chiami?</h2><p>Lo scrivo in copertina. Resta su questo dispositivo.</p><input id="nome" value={nome} maxLength={14} autoFocus autoComplete="off" placeholder="Il tuo nome" onChange={e => setNome(e.target.value)} /><div className="scelte"><button className="primario">Avanti</button></div></form>}
         {passo === 2 && <div className="domanda"><h2>Chi è il tuo primo compagno, {nome.trim() || 'viandante'}?</h2><div className="starter">{STARTER.map(([k, id]) => <button key={k} className={s.starter === k ? 'si' : ''} aria-pressed={s.starter === k} onClick={() => { suona.tic(); s.set({ starter: k }) }}><Ritratto id={id} modo="tavola" /><b>{specie(id).n}</b><Tipo t={specie(id).t[0]} /></button>)}</div><div className="scelte"><button className="primario" onClick={() => { suona.apri(); setPasso(3) }}>Andiamo</button></div></div>}
+        {passo === 9 && <Riprendi indietro={() => setPasso(0)} />}
         {passo === 3 && <Intervista fine={x => { setM(x); setPasso(4) }} />}
         {passo === 4 && <div className="domanda"><h2>Vuoi vedere gli sprite?</h2><p>Di suo il taccuino usa sigilli disegnati apposta, uno diverso per ogni specie. Se vuoi, il tuo browser può caricare gli sprite del gioco in diretta dall’archivio pubblico PokeAPI. Nell’app non c’è nessuna copia.</p>
           {rete === 'ko' && <p role="alert">Da qui l’archivio non si raggiunge. Per ora uso i sigilli, puoi riprovare dalle opzioni.</p>}

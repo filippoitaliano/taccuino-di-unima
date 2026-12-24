@@ -17,6 +17,16 @@ export async function salvaMia(k: string, f: Blob | null) {
   await new Promise<void>((ok, no) => { const r = f ? s.put(f, k) : s.delete(k); r.onsuccess = () => ok(); r.onerror = () => no(r.error) })
   if (memo.has(k)) URL.revokeObjectURL(memo.get(k)!); if (f) memo.set(k, URL.createObjectURL(f)); else memo.delete(k); ascolto.forEach(x => x())
 }
+const inTesto = (b: Blob) => new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = () => no(f.error); f.readAsDataURL(b) })
+/** Le immagini proprie, pronte per finire in un file di salvataggio. */
+export async function tutteMie(): Promise<Record<string, string>> {
+  try { const d = await apri(), s = d.transaction('i').objectStore('i'), v: [string, Blob][] = []; await new Promise<void>((ok, no) => { const c = s.openCursor(); c.onerror = () => no(c.error); c.onsuccess = () => { const q = c.result; if (q) { v.push([String(q.key), q.value as Blob]); q.continue() } else ok() } }); return Object.fromEntries(await Promise.all(v.map(async ([k, b]) => [k, await inTesto(b)]))) } catch { return {} }
+}
+/** Rimette le immagini di un file, solo dove non ce n'è già una. Restituisce quante. */
+export async function rimettiMie(r: Record<string, string>) {
+  let n = 0; for (const [k, t] of Object.entries(r)) if (!(await trovaMia(k))) try { const [testa, corpo] = t.split(','), b = atob(corpo), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); await salvaMia(k, new Blob([u], { type: /data:([^;]+)/.exec(testa)![1] })); n++ } catch { /* immagine illeggibile: si salta */ }
+  return n
+}
 let caricate: Promise<void> | null = null
 const carica = () => (caricate ??= (async () => { try { const d = await apri(), s = d.transaction('i').objectStore('i'); await new Promise<void>((ok, no) => { const c = s.openCursor(); c.onerror = () => no(c.error); c.onsuccess = () => { const q = c.result; if (q) { memo.set(String(q.key), URL.createObjectURL(q.value as Blob)); q.continue() } else { ascolto.forEach(x => x()); ok() } } }) } catch { /* senza archivio si resta ai sigilli */ } })())
 /** Come useMia, ma per la scena 3D: aspetta l'archivio e restituisce l'indirizzo dell'immagine propria, se c'è. */

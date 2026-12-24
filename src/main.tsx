@@ -4,6 +4,7 @@ import '@fontsource-variable/alegreya/index.css'
 import './stile.css'
 import './cielo.css'
 import './vivo.css'
+import './salvataggi.css'
 import { App } from './App'
 createRoot(document.getElementById('app')!).render(<App />)
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}) })

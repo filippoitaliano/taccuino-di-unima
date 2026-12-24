@@ -16,7 +16,8 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 - **Sfide**: capipalestra, rivali e Lega, con un piano per ognuno.
 - **Leggende**: 20 racconti in volo sul plastico, 5 dei quali nascosti.
 - **Strumenti**: calcolatore di cattura, tabella dei tipi, cose da raccogliere, stagioni, «Indovina chi».
-- Musica e suoni d'ambiente generati dal vivo, uso senza rete, salvataggio esportabile.
+- Musica e suoni d'ambiente generati dal vivo, uso senza rete.
+- **Salvataggi:** automatici a ogni fermata e medaglia, a mano quando vuoi (pulsante sulla mappa o Ctrl+S), da caricare, annullare, scaricare e riaprire altrove.
 
 ## Avvio
 
@@ -32,6 +33,14 @@ npm test         # include il controllo automatico degli spoiler
 ## Niente spoiler, sul serio
 
 Ogni contenuto ha una fermata minima. `src/prove/spoiler.test.ts` rilegge tutti i testi e fallisce se uno nomina un luogo o un Pokémon che si scopre più avanti. Le poche eccezioni volute stanno in `src/prove/permessi.ts`.
+
+## Salvataggi
+
+Ogni fermata raggiunta lascia un salvataggio automatico; gli altri li fai tu, con un nome se vuoi. Caricarne uno riporta indietro il viaggio (fermata, Pokédex, squadra, sfide, fogli) e lascia stare le preferenze. Prima di caricare, correggere la fermata o ricominciare, il taccuino mette da parte una copia della partita in corso.
+
+I salvataggi restano nel browser in cui li fai. «Scarica tutto» crea un file `.json` con l'intero elenco e le immagini aggiunte da te: si riapre su un altro dispositivo dalla copertina («Ho già un salvataggio») o dalla pagina Salvataggi. Importare aggiunge all'elenco e non tocca la partita in corso; se un salvataggio importato va più avanti di te, il suo nome resta coperto finché non lo carichi.
+
+La logica è in `src/lib/salvataggi.ts`, le prove in `src/prove/salvataggi.test.ts`.
 
 ## Come si vede bene
 

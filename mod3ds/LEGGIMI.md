@@ -78,7 +78,7 @@ Windows e macOS possono chiedere se permettere a Node di ricevere connessioni: r
 
 ## Che cosa manda, e a chi
 
-Squadra, dati dell'allenatore (nome, ID, ore di gioco), posizione, medaglie, soldi, Pokédex, eventi della storia e lotta in corso. Tutto resta nella rete di casa, senza cifratura. Il modulo legge soltanto: non scrive né nella memoria del gioco né nel salvataggio.
+Squadra, borsa, ora e data della console, dati dell'allenatore (nome, ID, ore di gioco), posizione, medaglie, soldi, Pokédex, eventi della storia e lotta in corso. Tutto resta nella rete di casa, senza cifratura. Il modulo legge soltanto: non scrive né nella memoria del gioco né nel salvataggio.
 
 ## Che cosa è stato provato
 

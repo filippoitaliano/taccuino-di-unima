@@ -7,17 +7,28 @@ import type { Plugin } from 'vite'
 import { PEZZI, type NomePezzo, type Onda, type StatoOnda } from '../src/lib/pezzi.ts'
 
 export const PORTA = 52533
-const TESTA = 20, CARICO = 896, CIAO = 1, PEZZO = 2, VIVA = 3, ECCOMI = 0x81, DIM_VIVA = 212
+const TESTA = 20, CARICO = 896, CIAO = 1, PEZZO = 2, VIVA = 3, ECCOMI = 0x81, DIM_VIVA = 224
 const NOMI = Object.keys(PEZZI) as NomePezzo[]
+/** L'orologio della console: data e ora all'accensione (BCD, come le scrive il DS) più il tempo passato. Con il coperchio chiuso il conto si ferma. */
+export interface Orologio { avvio: string; scarto: number; certo: boolean }
+export function guardaOra(b: Buffer, prima: Orologio | null, adesso = Date.now()): Orologio | null {
+  const n = (x: number) => (x >> 4) * 10 + (x & 15), [a, me, g, , h, mi, s] = [...b.subarray(0, 7)].map((x, i) => n(i === 4 ? x & 0x3f : x)); if (me < 1 || me > 12 || g < 1 || g > 31 || h > 23 || mi > 59 || s > 59 || a > 99) return prima
+  const avvio = b.toString('hex', 0, 8), mezzi = b.readUInt32LE(8), scarto = new Date(2000 + a, me - 1, g, h, mi, s).getTime() + mezzi * 30000 - adesso, certo = mezzi < 6
+  // Il conto può solo restare indietro, se il 3DS ha dormito: vale la misura più avanti.
+  return prima?.avvio === avvio ? { avvio, scarto: Math.max(prima.scarto, scarto), certo: prima.certo || certo } : { avvio, scarto, certo }
+}
+/** Quanto fidarsi: visto dall'accensione, o avanti rispetto al computer, è giusto. Se invece è indietro forse ha solo dormito, e vale l'ora del computer. */
+export const scartoDi = (o: Orologio) => (Math.abs(o.scarto) < 90000 || (!o.certo && o.scarto < 0) ? 0 : Math.round(o.scarto / 1000) * 1000)
+
 interface Opzioni { porta?: number; indirizzo?: string; battito?: number; silenzio?: number; avvisa?: (t: string) => void }
 
 export function avviaPonte({ porta = PORTA, indirizzo = '0.0.0.0', battito = 4000, silenzio = 9000, avvisa = () => {} }: Opzioni = {}) {
   const sock = createSocket({ type: 'udp4', reuseAddr: false }), ascolto = new Set<(o: Onda) => void>(), fili = new Set<ServerResponse>()
-  let dove: { ip: string; porta: number } | null = null, sentito = 0, stato: StatoOnda = 'cerco', gioco = '', viva: string | null = null, tempo: NodeJS.Timeout | null = null, webPorta = 0
+  let dove: { ip: string; porta: number } | null = null, sentito = 0, stato: StatoOnda = 'cerco', gioco = '', viva: string | null = null, ora: Orologio | null = null, tempo: NodeJS.Timeout | null = null, webPorta = 0
   let dati = new Map<NomePezzo, Buffer>(), fette = new Set<number>()
   const attese = NOMI.reduce((n, k) => n + Math.ceil(PEZZI[k].lun / CARICO), 0), intero = () => fette.size === attese
   const indirizzi = () => Object.values(networkInterfaces()).flat().filter(x => x && x.family === 'IPv4' && !x.internal && !x.address.startsWith('169.254.')).map(x => `http://${x!.address}:${webPorta}`)
-  const onda = (): Onda => ({ stato: stato === 'gioco' && !intero() ? 'titolo' : stato, gioco, pezzi: intero() ? (Object.fromEntries(NOMI.map(k => [k, dati.get(k)!.toString('base64')])) as Onda['pezzi']) : null, viva, indirizzi: webPorta ? indirizzi() : [] })
+  const onda = (): Onda => ({ stato: stato === 'gioco' && !intero() ? 'titolo' : stato, gioco, pezzi: intero() ? (Object.fromEntries(NOMI.map(k => [k, dati.get(k)!.toString('base64')])) as Onda['pezzi']) : null, viva, scarto: ora && scartoDi(ora), indirizzi: webPorta ? indirizzi() : [] })
   const di = () => { if (tempo) return; tempo = setTimeout(() => { tempo = null; const o = onda(), t = `data: ${JSON.stringify(o)}\n\n`; for (const f of ascolto) f(o); for (const r of fili) r.write(t) }, 90) }
   const cambia = (s: StatoOnda) => { if (s !== stato) { stato = s; avvisa({ cerco: 'Aspetto il 3DS…', titolo: 'Il 3DS è in rete: apri la partita.', gioco: 'Partita in diretta.', perso: 'Il 3DS non risponde più.', occupato: '' }[s]); di() } }
   const dimentica = () => { dati = new Map(); fette = new Set(); viva = null }
@@ -32,7 +43,7 @@ export function avviaPonte({ porta = PORTA, indirizzo = '0.0.0.0', battito = 400
       const k = NOMI.find(n => a >= PEZZI[n].ini && a + corpo.length <= PEZZI[n].ini + PEZZI[n].lun); if (!k || (a - PEZZI[k].ini) % CARICO) return
       const b = dati.get(k) ?? Buffer.alloc(PEZZI[k].lun), prima = b.subarray(a - PEZZI[k].ini, a - PEZZI[k].ini + corpo.length); dati.set(k, b)
       if (fette.has(a) && prima.equals(corpo)) { cambia('gioco'); return } corpo.copy(b, a - PEZZI[k].ini); fette.add(a); di()
-    } else if (tipo === VIVA && corpo.length === DIM_VIVA) { const v = corpo.toString('base64'); if (v !== viva) { viva = v; di() } }
+    } else if (tipo === VIVA && corpo.length === DIM_VIVA) { ora = guardaOra(corpo.subarray(212), ora); const v = corpo.toString('base64'); if (v !== viva) { viva = v; di() } }
     cambia('gioco')
   })
   sock.on('error', e => { cambia('occupato'); avvisa((e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? 'Il ponte è già aperto in un’altra finestra: chiudi quella e riprova.' : 'Il ponte non parte: ' + e.message); try { sock.close() } catch { /* già chiuso */ } })

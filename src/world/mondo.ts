@@ -203,6 +203,28 @@ export class Mondo {
     this.volo = { t: 0, dur: o.dur ?? Math.min(3.2, 1.1 + d * 0.022), da: this.ctl.target.clone(), a, cda: this.cam.position.clone(), ca, fine: o.fine }
   }
   zoom(k: number) { const v = this.cam.position.clone().sub(this.ctl.target); const L = THREE.MathUtils.clamp(v.length() * k, 16, 135); this.volo = { t: 0, dur: 0.45, da: this.ctl.target.clone(), a: this.ctl.target.clone(), cda: this.cam.position.clone(), ca: this.ctl.target.clone().add(v.setLength(L)) } }
+  /** Disegna la strada da fare: un'onda di carta che corre sui percorsi, e un arco con l'aeroplanino se conviene volare. */
+  private via: { g: THREE.Group; perle: THREE.InstancedMesh; p: THREE.Vector3[]; aereo: THREE.Group | null; curva: THREE.QuadraticBezierCurve3 | null; vive: number } | null = null
+  traccia(passi: string[] | null, da: string | null = null) {
+    if (this.via) { this.scena.remove(this.via.g); this.via.g.traverse(o => { if (o instanceof THREE.Mesh || o instanceof THREE.Line) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }); this.via.perle.dispose(); this.via = null } if (!passi?.length) return
+    const su = (id: string, h = 0.6) => { const l = luogo(id); return inScena(l.x, l.y, Math.max(0.1, quota(l.x, l.y)) + h) }, p = [su(passi[0])], g = new THREE.Group()
+    for (let i = 1; i < passi.length; i++) { const a = LUOGHI.findIndex(l => l.id === passi[i - 1]), b = LUOGHI.findIndex(l => l.id === passi[i]), tratto = this.punti.p.filter(x => (x.a === a && x.b === b) || (x.a === b && x.b === a)).sort((x, y) => (x.a === a ? x.d - y.d : y.d - x.d)); for (const x of tratto) p.push(new THREE.Vector3().setFromMatrixPosition(x.m).setY(x.m.elements[13] + 0.42)); p.push(su(passi[i])) }
+    const perle = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 10, 7), new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false }), p.length); perle.frustumCulled = false; g.add(perle); let aereo: THREE.Group | null = null, curva: THREE.QuadraticBezierCurve3 | null = null
+    if (da) {
+      const A = su(da, 1), B = su(passi[0], 1), L = A.distanceTo(B); curva = new THREE.QuadraticBezierCurve3(A, A.clone().lerp(B, 0.5).setY(9 + L * 0.34), B)
+      const filo = new THREE.Mesh(new THREE.TubeGeometry(curva, 60, 0.13, 6), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, toneMapped: false })); aereo = new THREE.Group()
+      const ali = new THREE.BufferGeometry(); ali.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 2.1, -1.35, 0.25, -1.1, 0, 0, -0.75, 0, 0, 2.1, 0, 0, -0.75, 1.35, 0.25, -1.1, 0, 0, 2.1, 0, -0.75, -1, 0, 0, -0.75], 3)); ali.computeVertexNormals()
+      aereo.add(new THREE.Mesh(ali, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.35, side: THREE.DoubleSide, flatShading: true }))); g.add(filo, aereo)
+    }
+    this.scena.add(g); this.via = { g, perle, p, aereo, curva, vive: 26 }; const tutti = curva ? [...p, ...curva.getPoints(8)] : p, box = new THREE.Box3().setFromPoints(tutti), s = box.getSize(new THREE.Vector3()), a = box.getCenter(new THREE.Vector3()).setY(1).add(new THREE.Vector3(0, 0, s.z * 0.07)), dist = THREE.MathUtils.clamp(Math.max(s.x / Math.min(1.5, this.cam.aspect), s.z * 1.15) * 1.75 + 24, 40, 125), ca = a.clone().add(new THREE.Vector3(0, Math.cos(0.72), Math.sin(0.72)).multiplyScalar(dist))
+    if (this.calmo) { this.ctl.target.copy(a); this.cam.position.copy(ca); this.volo = null } else this.volo = { t: 0, dur: 2.1, da: this.ctl.target.clone(), a, cda: this.cam.position.clone(), ca }
+  }
+  private corri(dt: number, t: number) {
+    const v = this.via; if (!v) return; v.vive -= dt; if (v.vive <= 0) { this.traccia(null); return }
+    const n = v.p.length, sfuma = Math.min(1, v.vive / 1.2), nato = 26 - v.vive, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), grande = THREE.MathUtils.clamp(this.cam.position.distanceTo(this.ctl.target) / 62, 0.8, 1.7)
+    v.p.forEach((p, i) => { const onda = this.calmo ? 0.4 : Math.pow(Math.max(0, Math.sin(t * 5.2 - i * 0.42)), 3), k = Math.max(0.0001, (0.62 + onda * 0.85) * sfuma * grande * (this.calmo ? 1 : THREE.MathUtils.clamp(nato * 34 - i, 0, 1))); v.perle.setMatrixAt(i, m.compose(p, q, s.setScalar(i === n - 1 ? k * 1.9 : k))) }); v.perle.instanceMatrix.needsUpdate = true
+    if (v.aereo && v.curva) { const u = this.calmo ? 0.5 : (nato / 3.4) % 1, qui = v.curva.getPoint(u), poi = v.curva.getPoint(Math.min(1, u + 0.02)); v.aereo.position.copy(qui); if (u < 0.98) v.aereo.lookAt(poi); v.aereo.rotateZ(Math.sin(t * 2.6) * 0.22); v.aereo.scale.setScalar(grande * 1.25 * sfuma * Math.min(1, u * 9, (1 - u) * 9 + 0.05)) }
+  }
   tuono(id = 'nuvema-town') { // saetta di carta: usata al titolo e nei momenti chiave
     if (this.calmo) return
     const l = luogo(id), p = inScena(l.x, l.y, 0), pt = [p.clone().setY(34)]; let x = p.x + 4, z = p.z
@@ -261,7 +283,7 @@ export class Mondo {
     const sc = THREE.MathUtils.clamp(this.cam.position.distanceTo(this.segna.position) / 46, 0.7, 2.2), alta = this.titolo ? 0.0001 : sc
     this.segna.position.y = this.casa.y + 3.2 * sc + Math.sin(t * 2.4) * 0.3; this.segna.scale.setScalar(alta); this.segna.rotation.y = t * 0.8
     const pu = (t * 0.55) % 1; this.anello.position.copy(this.casa).y += 0.12; this.anello.scale.setScalar(this.titolo ? 0.0001 : (0.6 + pu * 2.6) * sc); (this.anello.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - pu)
-    this.fogli.forEach((x, i) => { x.o.rotation.y = t * 1.1 + i; x.o.position.y += Math.sin(t * 2 + i) * 0.0025; x.o.scale.setScalar(sc * 0.9) })
+    this.corri(dt, t); this.fogli.forEach((x, i) => { x.o.rotation.y = t * 1.1 + i; x.o.position.y += Math.sin(t * 2 + i) * 0.0025; x.o.scale.setScalar(sc * 0.9) })
 
     // particelle attorno al punto guardato
     const ap = this.aria.geometry.attributes.position as THREE.BufferAttribute, st = this.stato.stagione, mt = this.stato.meteo, piove = mt === 'pioggia' || mt === 'temporale', vy = piove ? 34 : mt === 'neve' ? 3.2 : mt === 'sabbia' ? 0.5 : [1.1, -0.25, 1.7, 1.5][st], vx = piove ? 3 : mt === 'sabbia' ? 21 : mt === 'neve' ? 1 : st === 2 ? 1.5 : 0.4

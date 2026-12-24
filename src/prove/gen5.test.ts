@@ -15,6 +15,7 @@ describe('partite di Pokémon Bianco', () => {
     const p = leggiPartita(apriSav(sav(n))), v = vero(n); expect(v.valid).toBe(true)
     expect(p).toMatchObject({ gioco: 'bianco', nome: v.nome, tid: v.tid, lingua: v.lingua, ore: v.ore, minuti: v.minuti, soldi: v.soldi, medaglie: v.medaglie, mappa: v.mappa, x: v.x, y: v.y, finito: v.finito, visti: v.visti, presi: v.presi, intera: true })
     expect(p.squadra.map(c => [c.id, c.nome, c.liv, c.ps, c.psMax, c.mosse, c.uovo, c.cromatico, c.forma, c.sesso, c.stato])).toEqual(v.squadra.map((c: Record<string, never>) => [c.id, c.nome, c.liv, c.ps, c.psMax, c.mosse, c.uovo, c.cromatico, c.forma, ['m', 'f', null][c.sesso], STATI[c.stato]]))
+    expect(p.squadra.map(c => [c.tiene, c.natura, ...c.pp])).toEqual(v.squadra.map((c: { tiene: number; natura: number; pp: number[]; mosse: number[] }) => [c.tiene, c.natura, ...c.pp.slice(0, c.mosse.length)])); expect(p.borsa).toEqual(v.borsa)
   })
   it('se la prima copia è rovinata usa la riserva, se lo sono tutte e due si ferma', () => {
     const d = sav('bianco'); d.copyWithin(DIM, 0, DIM); d[PEZZI.squadra.ini + 40] ^= 255; expect(leggiPartita(apriSav(d)).squadra).toHaveLength(6); d[DIM + PEZZI.persona.ini + 6] ^= 1; expect(() => apriSav(d)).toThrow(/rovinato/)

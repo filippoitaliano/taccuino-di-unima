@@ -56,6 +56,8 @@ La logica è in `src/lib/salvataggi.ts`, le prove in `src/prove/salvataggi.test.
 
 La sezione «Dal 3DS» mostra luogo, squadra con i PS veri e avversario in lotta, e fa avanzare il viaggio quando vinci una medaglia. Aggiunge soltanto: non toglie mai niente dal taccuino, e prima di seguire una partita ne salva una copia.
 
+Con la borsa e l’orologio della console consiglia anche la Ball giusta, le cure, le MT da insegnare, chi manca nella zona e la strada più breve, in volo se qualcuno conosce Volo. Il meteo del gioco non viene letto: il cielo del taccuino è un’atmosfera, tranne la sabbia del deserto.
+
 - **Con il file .sav**, da subito: si apre in «Salvataggi» o in «Dal 3DS». Viene letto nel browser e resta sul dispositivo.
 - **In diretta**: serve un modulo sulla scheda SD e il computer acceso con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Sul 3DS vero non è ancora stato provato.
 

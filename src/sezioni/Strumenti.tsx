@@ -6,11 +6,12 @@ import { LUOGHI, luogo } from '../data/luoghi'
 import { STAGIONI } from '../lib/tempo'
 import { suona } from '../lib/suoni'
 import { Barra, Ritratto, Tipo, Titolo } from '../ui/base'
+import { LaBorsa } from './Borsa'
 
-const VOCI = [['cattura', 'Cattura'], ['tipi', 'Tipi'], ['raccolta', 'Da raccogliere'], ['stagioni', 'Stagioni'], ['indovina', 'Indovina chi']] as const
+const VOCI = [['borsa', 'Borsa'], ['cattura', 'Cattura'], ['tipi', 'Tipi'], ['raccolta', 'Da raccogliere'], ['stagioni', 'Stagioni'], ['indovina', 'Indovina chi']] as const
 export function Strumenti() {
-  const [v, setV] = useState<(typeof VOCI)[number][0]>('cattura')
-  return <section className="sez"><Titolo>Strumenti</Titolo><div className="schede" role="tablist">{VOCI.map(([k, n]) => <button key={k} role="tab" aria-selected={v === k} onClick={() => setV(k)}>{n}</button>)}</div>{v === 'cattura' ? <Cattura /> : v === 'tipi' ? <Tipi /> : v === 'raccolta' ? <Raccolta /> : v === 'stagioni' ? <Stagioni /> : <Indovina />}</section>
+  const [v, setV] = useState<(typeof VOCI)[number][0]>(() => (useStato.getState().borsa.length ? 'borsa' : 'cattura'))
+  return <section className="sez"><Titolo>Strumenti</Titolo><div className="schede" role="tablist">{VOCI.map(([k, n]) => <button key={k} role="tab" aria-selected={v === k} onClick={() => setV(k)}>{n}</button>)}</div>{v === 'borsa' ? <LaBorsa /> : v === 'cattura' ? <Cattura /> : v === 'tipi' ? <Tipi /> : v === 'raccolta' ? <Raccolta /> : v === 'stagioni' ? <Stagioni /> : <Indovina />}</section>
 }
 function Cattura() {
   const m = useM(), l = useMemo(() => catturabili(Math.max(m, 1)).sort((a, b) => a.n.localeCompare(b.n)), [m]), [id, setId] = useState(l[0].id), [ps, setPs] = useState(30), [st, setSt] = useState(1), [t, setT] = useState(1), [buio, setBuio] = useState(false), d = specie(l.some(x => x.id === id) ? id : l[0].id)

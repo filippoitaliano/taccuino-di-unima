@@ -18,7 +18,9 @@ export const GRIGIO: Record<Meteo, number> = { sereno: 0, nuvole: 0.42, pioggia:
 // probabilità su 100 per stagione, nell'ordine sereno, nuvole, pioggia, temporale, neve, nebbia
 const CIELI = [[46, 22, 20, 4, 0, 8], [64, 16, 6, 12, 0, 2], [30, 26, 24, 6, 0, 14], [28, 24, 4, 0, 34, 10]], ORDINE: Meteo[] = ['sereno', 'nuvole', 'pioggia', 'temporale', 'neve', 'nebbia']
 const DESERTI = new Set(['route-4', 'desert-resort'])
-export function meteoDi(luogo: string, stagione: number, d: Date): Meteo {
+/** `vero`: siamo davvero lì, sul 3DS. Nel deserto la tempesta di sabbia non smette mai. */
+export function meteoDi(luogo: string, stagione: number, d: Date, vero = false): Meteo {
+  if (vero && DESERTI.has(luogo)) return 'sabbia'
   let h = 2166136261; for (const c of `${luogo}|${d.getFullYear()}-${d.getMonth()}-${d.getDate()}|${Math.floor(d.getHours() / 3)}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
   h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; const r = (h >>> 0) % 100
   if (DESERTI.has(luogo)) return r < 55 ? 'sabbia' : 'sereno'

@@ -7,6 +7,7 @@ import { CONSIGLI } from '../data/squadre'
 import { SFIDE, squadraDi } from '../data/sfide'
 import { Ritratto, Tipo, Titolo } from '../ui/base'
 import { sfidaAttiva } from './Viaggio'
+import { DallaBorsa } from './Borsa'
 import { suona } from '../lib/suoni'
 
 /** Tabellone: per ogni coppia, chi va giù prima. */
@@ -32,7 +33,7 @@ export function Squadra() {
     {ap !== null && s.squadra[ap] && <Modifica x={s.squadra[ap]} cambia={p => cambia(ap, p)} apri={() => vai({ sez: 'pokedex', pkmn: s.squadra[ap].id })} togli={() => { s.set({ squadra: s.squadra.filter((_, k) => k !== ap) }); setAp(null) }} />}
     {s.squadra.length > 0 && <div className="due"><div><h2>Cosa non copri</h2>{scop.length ? <><p>Nessuna tua mossa colpisce forte questi tipi.</p><div className="tipi">{scop.map(x => <Tipo key={x.t} t={x.t} />)}</div></> : <p>Hai un colpo superefficace per ogni tipo. Ottimo lavoro.</p>}</div>
       <div><h2>Cosa ti fa male</h2>{rischi.length ? <><p>Troppi compagni temono gli stessi attacchi.</p><div className="tipi">{rischi.map(x => <Tipo key={x.t} t={x.t} />)}</div></> : <p>Nessuna debolezza condivisa: la squadra è equilibrata.</p>}</div></div>}
-    {sf && s.squadra.length > 0 && <><h2>Contro {sf.nome}, {sf.ruolo.charAt(0).toLowerCase() + sf.ruolo.slice(1)}</h2><Tabellone nemici={squadraDi(sf.id)} mia={s.squadra} /></>}
+    {sf && s.squadra.length > 0 && <><h2>Contro {sf.nome}, {sf.ruolo.charAt(0).toLowerCase() + sf.ruolo.slice(1)}</h2><Tabellone nemici={squadraDi(sf.id)} mia={s.squadra} /><DallaBorsa nemici={squadraDi(sf.id)} contro={sf.nome} /></>}
     {sf && idee.length > 0 && s.squadra.length < 6 && <><h2>Chi ti aiuterebbe contro {sf.nome}</h2><p>Solo Pokémon che puoi già avere, al livello di questa fermata.</p><ul className="idee">{idee.map(x => { const d = specie(x.id); return <li key={x.id}><button className="nome" onClick={() => vai({ sez: 'pokedex', pkmn: x.id })}><Ritratto id={x.id} /><b>{d.n}</b><span className="tipi">{d.t.map(t => <Tipo key={t} t={t} solo />)}</span></button><span>Ne batte {x.vinte} su {nem.length}</span><button onClick={() => agg(x.id)}>Aggiungi</button></li> })}</ul></>}
     <h2>Squadre già pensate per te</h2><p>Partono dal tuo iniziale e si completano solo con catture di Pokémon Bianco.</p>
     {CONSIGLI[s.starter].map(c => <div className="consiglio" key={c.nome}><h3>{c.nome}</h3><p>{c.idea}</p><ol>{c.membri.map(([id, q, dove, perche]) => { const v = q <= m, base = (() => { let b = specie(id); while (b.f && !visibile(b.id, m)) b = specie(b.f); return b })(); return <li key={id} className={v ? '' : 'chiuso'}><Ritratto id={v ? base.id : id} coperto={!v} /><div><b>{v ? base.n : 'Arriva più avanti'}</b>{v && <><span>{dove}</span><p>{perche}</p></>}</div></li> })}</ol></div>)}

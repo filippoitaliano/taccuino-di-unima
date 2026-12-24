@@ -11,6 +11,7 @@ import { Finestra } from '../ui/Cielo'
 import { suona } from '../lib/suoni'
 import { ilMondo } from '../ui/Scena'
 import { Intervista } from '../ui/Inizio'
+import { ComeCiArrivi } from './Borsa'
 import { Ritratto, Timbro, TIPO_MEDAGLIA } from '../ui/base'
 
 export const sfidaAttiva = (m: number, starter: string) => SFIDE.filter(s => s.m <= m && s.fine > m && (!s.starter || s.starter === starter))
@@ -21,7 +22,7 @@ export function arriva(m: number) {
   ilMondo()?.vai(FERMATE[m].luogo, { dist: 40, dur: 3.6, pol: 1 }); if ([21, 24, 27, 29].includes(m)) setTimeout(() => ilMondo()?.tuono(FERMATE[m].luogo), 2600)
 }
 export function Viaggio() {
-  const s = useStato(), { stagione, momento, meteo, ora } = useTempo(), vai = useVista(v => v.vai), [cambia, setCambia] = useState(false), fisso = s.momento !== null || s.stagione !== null || s.meteo !== null, m = s.m, f = FERMATE[m], p = FERMATE[m + 1], ultimo = useSalva(x => x.lista[0])
+  const s = useStato(), { stagione, momento, meteo, ora } = useTempo(), vai = useVista(v => v.vai), dal3ds = useVista(v => v.dal3ds), [cambia, setCambia] = useState(false), fisso = s.momento !== null || s.stagione !== null || s.meteo !== null, m = s.m, f = FERMATE[m], p = FERMATE[m + 1], ultimo = useSalva(x => x.lista[0])
   const sf = sfidaAttiva(m, s.starter), nuove = LEGGENDE.filter(l => l.m <= m && !l.nascosta && !s.letti.includes(l.id)), fogli = FOGLI.filter(x => luogo(x.l).m <= m && !s.trovati.includes(x.id)).length
   const oggi: string[] = []
   if (ora.getDay() === 5 && m >= 27) oggi.push('È venerdì: nei sotterranei del Cantiere dei Sogni c’è una Musharna speciale.')
@@ -34,10 +35,11 @@ export function Viaggio() {
   return (
     <section className="sez">
       <header className="testata"><h1>{f.nome}</h1><p className="voce">{f.eco}</p></header>
-      <div className="orologio"><button className="apri-cielo" aria-label="Cambia ora, stagione e tempo" onClick={() => vai({ cielo: true })}><Finestra stagione={stagione} momento={momento} meteo={meteo} /></button><div><b>{STAGIONI[stagione]}</b><span>{NOMI_MOMENTO[momento]}, {NOMI_METEO[meteo].toLowerCase()}{fisso ? '' : ', ' + ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>{oggi.map(o => <p key={o}>{o}</p>)}</div></div>
+      <div className="orologio"><button className="apri-cielo" aria-label="Cambia ora, stagione e tempo" onClick={() => vai({ cielo: true })}><Finestra stagione={stagione} momento={momento} meteo={meteo} /></button><div><b>{STAGIONI[stagione]}</b><span>{NOMI_MOMENTO[momento]}, {NOMI_METEO[meteo].toLowerCase()}{fisso ? '' : ', ' + ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + (dal3ds ? ' sul 3DS' : '')}</span>{oggi.map(o => <p key={o}>{o}</p>)}</div></div>
       <h2>Adesso</h2>
       <p className="grande-testo">{f.fare}</p>
       {sf.map(x => <button key={x.id} className="riga-azione" onClick={() => vai({ sez: 'sfide', sfida: x.id })}><b>{x.nome}</b><span>{x.ruolo}</span><em>Prepara la sfida</em></button>)}
+      <ComeCiArrivi />
       {p && <button className="primario grande largo" onClick={() => arriva(m + 1)}>{p.medaglia ? 'Ho vinto la ' + p.nome.toLowerCase() : p.nome.startsWith('La ') || p.nome === 'Campione' || p.nome === 'Superquattro' || p.nome === 'Titoli di coda' ? 'Fatto, vado avanti' : 'Fermata raggiunta: ' + p.nome}</button>}
       <h2>La tua linea</h2>
       <ol className="linea">

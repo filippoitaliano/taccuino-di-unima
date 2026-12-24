@@ -6,7 +6,7 @@ from unicorn.arm_const import *
 BASE, POSTO, SERV, PILA = 0x0221BACC, 0x0DFAC000, 0x03800000, 0x0380F000
 binario, sav = open(sys.argv[1], 'rb').read(), open(sys.argv[2], 'rb').read()[:0x24000]
 u = Uc(UC_ARCH_ARM, UC_MODE_THUMB); u.mem_map(0x02000000, 0x01000000); u.mem_map(POSTO & ~0xFFF, 0x20000); u.mem_map(SERV, 0x10000)
-u.mem_write(POSTO, binario); u.mem_write(BASE, sav); u.mem_write(0x02FFFE0C, b'IRAI')
+u.mem_write(POSTO, binario); u.mem_write(BASE, sav); u.mem_write(0x02FFFE0C, b'IRAI'); OROLOGIO = bytes([0x26, 0x12, 0x24, 4, 0x61, 0x05, 0x30, 0]); u.mem_write(0x02FFFDE8, OROLOGIO)
 magic, opt, ini, fine, dim, somma, init, run = struct.unpack('<8I', binario[:32]); assert (magic, opt, ini, dim, somma) == (0x324D5744, 2, POSTO, 0, 0) and fine <= POSTO + 0x20000 and init & run & 1
 DSW, TAV, IP, BUF = SERV + 0x100, SERV + 0x400, SERV + 0x500, SERV + 0x600; u.mem_write(IP, bytes([192, 168, 1, 7])); u.mem_write(TAV, struct.pack('<6I', *[SERV + 0x1000 + i * 4 | 1 for i in range(5)], 972)); u.mem_write(SERV + 0x1000, b'\x70\x47\xc0\x46' * 8)
 ora, pacchi, ascolto, scritte, storte, istr = [5000], [], [0], [], [], [0]
@@ -31,10 +31,10 @@ def gira(ms):
     for _ in range(ms // 16): ora[0] += 16; massimo = max(massimo, chiama(run))
 gira(3000); assert pacchi and all(p[0] == b'\xff' * 4 and p[2][:5] == b'TUN1\x01' for p in pacchi); pacchi.clear()
 u.mem_write(BUF, b'TUN1\x81\x01' + bytes(14)); u.mem_write(IP + 8, bytes([192, 168, 1, 20])); chiama(ascolto[0], IP + 8, BUF, 20); gira(3000)
-visto = bytearray(0x24000); coperto = 0
+visto = bytearray(0x24000); coperto = 0; vive = [p[20:] for _, _, p in pacchi if p[4] == 3]; assert vive and all(len(v) == 224 and v[212:220] == OROLOGIO and v[220:] == bytes(4) for v in vive)
 for d, porta, p in pacchi:
     assert d == bytes([192, 168, 1, 20]) and porta == 52533 and p[:4] == b'TUN1' and p[5] == 1 and p[8:12] == b'IRAI' and len(p) <= 972
     if p[4] == 2: a = struct.unpack('<I', p[12:16])[0]; visto[a:a + len(p) - 20] = p[20:]; coperto += len(p) - 20
-for a, n in ((0x18E00, 0x534), (0x19400, 0x68), (0x19500, 0x9C), (0x21200, 0xEC), (0x20100, 0x3EC), (0x21600, 0x4D4)): assert visto[a:a + n] == sav[a:a + n], hex(a)
+for a, n in ((0x18400, 0x9C0), (0x18E00, 0x534), (0x19400, 0x68), (0x19500, 0x9C), (0x21200, 0xEC), (0x20100, 0x3EC), (0x21600, 0x4D4)): assert visto[a:a + n] == sav[a:a + n], hex(a)
 assert not scritte and not storte, (scritte[:3], storte[:3])
 print(f'ARM: {len(binario)} byte, {len(pacchi)} pacchetti giusti, nessuna scrittura nel gioco, nessun accesso storto, al massimo {massimo} istruzioni per giro')

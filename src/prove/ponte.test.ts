@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { avviaPonte } from '../../ponte/ponte'
+import { avviaPonte, guardaOra, scartoDi } from '../../ponte/ponte'
 import { fintoDs } from '../../ponte/finto3ds.mjs'
 import { fondi, leggiOnda, novita, type Diretta } from '../lib/diretta'
 import type { Onda } from '../lib/pezzi'
@@ -21,11 +21,24 @@ describe('ponte e diretta, con un 3DS finto', () => {
   it('segue una partita dal titolo alla medaglia, e si accorge quando il 3DS tace', async () => {
     const p = avviaPonte({ porta: 52601, indirizzo: '127.0.0.1', battito: 150, silenzio: 700 }); await p.pronto; const ds = fintoDs({ porta: 52601, passo: 3 }); FINE.push(() => { ds.chiudi(); p.chiudi() })
     ds.mappa(28); const a = await finche(p, d => d.stato === 'gioco' && d.luogo === 'castelia-city'); expect([a.partita!.nome, a.partita!.squadra.length, a.lotta]).toEqual(['Zoè', 6, null])
-    ds.lotta([[[499, 7, 103, 31], [520, 78, 78, 28]], [[554, 40, 62, 21], [551, 50, 50, 20]]]); const b = await finche(p, d => !!d.lotta); expect(b.lotta).toEqual({ mio: [{ id: 499, ps: 7, psMax: 103, liv: 31 }], suo: [{ id: 554, ps: 40, psMax: 62, liv: 21 }] }); expect(b.partita!.squadra[0].ps).toBe(7) // l'avversario in panchina non si vede
+    ds.lotta([[[499, 7, 103, 31], [520, 78, 78, 28]], [[554, 40, 62, 21], [551, 50, 50, 20]]]); const b = await finche(p, d => !!d.lotta); expect(b.lotta).toEqual({ mio: [{ id: 499, ps: 7, psMax: 103, liv: 31 }], suo: [{ id: 554, ps: 40, psMax: 62, liv: 21 }], solo: false }); expect(b.partita!.squadra[0].ps).toBe(7) // l'avversario in panchina non si vede
     ds.lotta([[[499, 7, 103, 31], [520, 78, 78, 28]], [[554, 40, 62, 21], [551, 50, 50, 20]]], 1); expect((await finche(p, d => d.lotta?.suo.length === 2)).lotta!.mio).toHaveLength(2)
     ds.lotta([[[1, 7, 103, 31]], [[554, 40, 62, 21]]]); expect((await finche(p, d => !d.lotta)).stato).toBe('gioco') // memoria vecchia: davanti non c'è uno dei nostri
     ds.medaglie(4); expect((await finche(p, d => d.partita?.medaglie === 15)).partita!.medaglie).toBe(15)
     ds.titolo(true); await finche(p, d => d.stato === 'titolo'); ds.titolo(false); await finche(p, d => d.stato === 'gioco'); ds.zitto(true); const z = await finche(p, d => d.stato === 'perso'); expect(z.ponte).toBe(true); ds.zitto(false); await finche(p, d => d.stato === 'gioco')
+  })
+  it('segue la borsa e l’orologio della console', async () => {
+    const p = avviaPonte({ porta: 52606, indirizzo: '127.0.0.1' }); await p.pronto; const ds = fintoDs({ porta: 52606, passo: 3 }); FINE.push(() => { ds.chiudi(); p.chiudi() })
+    const a = await finche(p, d => d.stato === 'gioco' && d.scarto !== null); expect([a.scarto, a.partita!.borsa[0]]).toEqual([0, [4, 12]]); ds.oggetto(4, 11); await finche(p, d => d.partita?.borsa[0][1] === 11)
+    ds.orologio(new Date(Date.now() + 5 * 3600e3)); ds.mandaViva(); const b = await finche(p, d => !!d.scarto); expect(Math.abs(b.scarto! - 5 * 3600e3)).toBeLessThan(3000)
+  })
+  it('capisce l’ora del 3DS anche se ha dormito con il coperchio chiuso', () => {
+    const t0 = new Date(2026, 11, 24, 21, 5, 30).getTime(), b = (mezzi: number, ...x: number[]) => { const o = Buffer.alloc(12); Buffer.from(x.length ? x : [0x26, 0x12, 0x24, 4, 0x61, 0x05, 0x30]).copy(o); o.writeUInt32LE(mezzi, 8); return o } // 0x61: le 21, con il segno del pomeriggio
+    const visto = guardaOra(b(0), null, t0)!; expect(scartoDi(visto)).toBe(0); expect(scartoDi(guardaOra(b(2), visto, t0 + 3 * 3600e3)!)).toBe(0) // tre ore di sonno: resta quello di prima
+    expect(scartoDi(guardaOra(b(1), null, t0 + 7200e3)!)).toBe(-7170e3) // appena acceso, e indietro di due ore davvero
+    expect(scartoDi(guardaOra(b(400), null, t0 + 9e7)!)).toBe(0) // collegato tardi e indietro: non si sa se ha dormito
+    expect(scartoDi(guardaOra(b(400), null, t0)!)).toBe(400 * 30000) // avanti: di certo non ha dormito
+    for (const x of [[0, 0, 0, 0, 0, 0, 0], [0x26, 0x13, 0x01, 0, 0, 0, 0], [0x26, 0x12, 0x24, 0, 0x24, 0, 0]]) expect(guardaOra(b(0, ...x), null, t0)).toBeNull(); expect(guardaOra(b(0, 0, 0, 0, 0, 0, 0, 0), visto, t0)).toBe(visto)
   })
   it('scarta i messaggi che non sono suoi', async () => {
     const p = avviaPonte({ porta: 52602, indirizzo: '127.0.0.1' }); await p.pronto; FINE.push(p.chiudi); const { createSocket } = await import('node:dgram'), s = createSocket('udp4'), t = (b: Buffer) => new Promise(ok => s.send(b, 52602, '127.0.0.1', ok))
@@ -58,6 +71,8 @@ describe.skipIf(!gcc)('il vero modulo del 3DS su una memoria finta', () => {
   it('italiano: trova la partita, manda tutto, segue mappa, lotta, medaglie e ritorno al titolo, senza mai scrivere', async () => {
     const B = 0x0221bacc, p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); await accendi('IRAI', hex(B), join(gcc!, 'bianco.sav')); const a = await finche(p, d => d.stato === 'gioco'); expect([a.partita!.nome, a.partita!.lingua, a.partita!.squadra.map(x => x.id), a.lotta]).toEqual(['Zoè', 4, [499, 507, 520, 529, 551, 636], null])
     const [, i1] = await chiedi('impronta', /impronta (\w+)/); await new Promise(r => setTimeout(r, 600)); expect((await chiedi('impronta', /impronta (\w+)/))[1]).toBe(i1)
+    expect([a.partita!.borsa.length, a.scarto]).toEqual([20, null]); const T = new Date(Date.now() + 7200e3), c2 = (n: number) => Math.floor(n / 10) * 16 + (n % 10) // orologio non ancora scritto, poi avanti di due ore
+    di(`scrivi 0x02fffde8 ${hex(c2(T.getFullYear() % 100) | (c2(T.getMonth() + 1) << 8) | (c2(T.getDate()) << 16))}`); di(`scrivi 0x02fffdec ${hex(c2(T.getHours()) | (c2(T.getMinutes()) << 8) | (c2(T.getSeconds()) << 16))}`); expect(Math.abs((await finche(p, d => !!d.scarto)).scarto! - 7200e3)).toBeLessThan(4000)
     di(`mezza ${hex(B + 0x33d60)} ${hex(62)}`); expect((await finche(p, d => d.mappa === 62)).luogo).toBe('nimbasa-city')
     // una lotta vera: per ogni lato i puntatori, e dietro ognuno la creatura con il suo legame alla squadra
     const mostro = (o: number, id: number, max: number, ps: number, liv: number) => { di(`scrivi ${hex(o)} ${hex(o + 0x100)}`); di(`scrivi ${hex(o + 4)} 0`); di(`scrivi ${hex(o + 12)} ${hex(id | (max << 16))}`); di(`scrivi ${hex(o + 16)} ${hex(ps)}`); di(`scrivi ${hex(o + 24)} ${hex(liv)}`) }

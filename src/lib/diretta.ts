@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { FERMATE } from '../data/fermate'
 import { SFIDE } from '../data/sfide'
+import { raccolti } from './borsa'
 import { DEX, specie } from './dati'
 import { DIM, leggiPartita, type Partita5 } from './gen5'
 import { fermataDi, luogoDiMappa } from './mappe'
@@ -10,9 +11,9 @@ import { PEZZI, type NomePezzo, type Onda, type StatoOnda } from './pezzi'
 import { VUOTO, type Salvataggio } from './stato'
 
 export interface InCampo { id: number; ps: number; psMax: number; liv: number }
-export interface Lotta { mio: InCampo[]; suo: InCampo[] }
-export interface Diretta { ponte: boolean; stato: StatoOnda; partita: Partita5 | null; mappa: number; luogo: string | null; lotta: Lotta | null; indirizzi: string[] }
-const NIENTE: Diretta = { ponte: false, stato: 'cerco', partita: null, mappa: 0, luogo: null, lotta: null, indirizzi: [] }
+export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean }
+export interface Diretta { ponte: boolean; stato: StatoOnda; partita: Partita5 | null; mappa: number; luogo: string | null; lotta: Lotta | null; scarto: number | null; indirizzi: string[] }
+const NIENTE: Diretta = { ponte: false, stato: 'cerco', partita: null, mappa: 0, luogo: null, lotta: null, scarto: null, indirizzi: [] }
 export const useDiretta = create<Diretta>(() => NIENTE)
 
 const byte = (b: string) => Uint8Array.from(atob(b), c => c.charCodeAt(0)), NOTE = new Set(DEX.map(d => d.id))
@@ -22,11 +23,11 @@ export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }
   const mio0 = lati[0][0]; if (!mio0 || !lati[1].length || !squadra.some(c => c.id === mio0.id && c.psMax === mio0.psMax)) return null
   const piu = d.getUint8(2), insieme = lati[2].length > 0 || lati[3].length > 0, quanti = insieme || piu < 1 || piu > 3 ? 1 : Math.min(piu + 1, 3)
   const pulito = (l: (InCampo & { finto: boolean })[]) => l.slice(0, quanti).filter(c => NOTE.has(c.id) && !c.finto).map(({ finto: _, ...c }) => { void _; return c }) // chi usa Illusione non si tradisce
-  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])] }
+  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])], solo: lati[1].length === 1 && !lati[3].length }
 }
 /** Traduce un'onda. Se la memoria era a metà di una scrittura restano validi i dati di prima. */
 export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
-  const base = { ...NIENTE, ponte: true, stato: o.stato, indirizzi: o.indirizzi }; if (o.stato === 'perso') return { ...prima, ...base, partita: prima.partita, mappa: prima.mappa, luogo: prima.luogo, lotta: null }
+  const base = { ...NIENTE, ponte: true, stato: o.stato, scarto: o.scarto ?? null, indirizzi: o.indirizzi }; if (o.stato === 'perso') return { ...prima, ...base, partita: prima.partita, mappa: prima.mappa, luogo: prima.luogo, lotta: null }
   if (o.stato !== 'gioco' || !o.pezzi) return base
   try {
     const d = new Uint8Array(DIM); for (const k of Object.keys(PEZZI) as NomePezzo[]) d.set(byte(o.pezzi[k]).subarray(0, PEZZI[k].lun), PEZZI[k].ini)
@@ -42,15 +43,18 @@ const STARTER = [['erba', 495], ['fuoco', 498], ['acqua', 501]] as const
 /** Unisce una partita vera a un taccuino. Aggiunge soltanto: non richiude fermate e non toglie Pokémon già segnati. */
 export function fondi(s: Salvataggio, p: Partita5, mappa = p.mappa): Salvataggio {
   const m = Math.max(s.m, fermataDi({ ...p, mappa })), segna = (gia: Record<number, 1>, ids: number[]) => { const nuovi = ids.filter(i => !gia[i]); return nuovi.length ? { ...gia, ...Object.fromEntries(nuovi.map(i => [i, 1 as const])) } : gia }
-  const squadra = p.squadra.filter(c => !c.uovo).map(c => ({ id: c.id, liv: c.liv, mosse: c.mosse })), radice = (id: number) => { let r = specie(id); while (r.f) r = specie(r.f); return r.id }
+  const squadra = p.squadra.filter(c => !c.uovo).map(c => ({ id: c.id, liv: c.liv, mosse: c.mosse, ...(c.tiene ? { tiene: c.tiene } : {}) })), radice = (id: number) => { let r = specie(id); while (r.f) r = specie(r.f); return r.id }
   const suoi = STARTER.filter(([, id]) => p.presi.includes(id) || squadra.some(c => radice(c.id) === id)), presi = segna(s.presi, p.presi), vinte = SFIDE.filter(x => x.fine <= m && !s.vinte.includes(x.id)).map(x => x.id)
+  const presa = raccolti(p.borsa).filter(k => !s.fatti[k])
   return {
     ...s, m, presi, visti: segna(s.visti, [...p.visti, ...p.presi]), squadra: !p.intera || !squadra.length || JSON.stringify(squadra) === JSON.stringify(s.squadra) ? s.squadra : squadra, vinte: vinte.length ? [...s.vinte, ...vinte] : s.vinte,
+    fatti: presa.length ? { ...s.fatti, ...Object.fromEntries(presa.map(k => [k, 1 as const])) } : s.fatti,
+    borsa: JSON.stringify(p.borsa) === JSON.stringify(s.borsa) ? s.borsa : p.borsa, // questa sì che si aggiorna in tutti i sensi: gli oggetti si consumano
     ...(s.iniziato ? {} : { iniziato: true, nome: p.nome.slice(0, 14) || 'Viandante', partita: 'cartuccia-' + p.tid.toString(36) + Date.now().toString(36) }), ...(!s.iniziato && suoi.length === 1 ? { starter: suoi[0][0] } : {}),
   }
 }
 /** Solo i campi che cambiano davvero, per non riscrivere il taccuino a ogni secondo di gioco. */
-export function novita(s: Salvataggio, p: Partita5, mappa?: number): Partial<Salvataggio> { const n = fondi(s, p, mappa); return Object.fromEntries((['visti', 'presi', 'squadra', 'vinte', 'm'] as const).filter(k => n[k] !== s[k]).map(k => [k, n[k]])) }
+export function novita(s: Salvataggio, p: Partita5, mappa?: number): Partial<Salvataggio> { const n = fondi(s, p, mappa); return Object.fromEntries((['visti', 'presi', 'squadra', 'borsa', 'fatti', 'vinte', 'm'] as const).filter(k => n[k] !== s[k]).map(k => [k, n[k]])) }
 
 /** Quale partita della cartuccia segue quale taccuino. */
 export interface Legame { tid: number; nome: string; partita: string }

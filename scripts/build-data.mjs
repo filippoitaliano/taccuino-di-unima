@@ -160,10 +160,13 @@ for (const [k, team] of Object.entries(JSON.parse(fs.readFileSync(path.join(impo
   })
 }
 
+// ── oggetti: numero usato dal gioco di quinta generazione → nome italiano ──
+const nomiOgg = names('item_names', 'item_id'), oggetti = Object.fromEntries(csv('item_game_indices').filter(x => +x.generation_id === GEN && +x.game_index > 0 && nomiOgg.has(x.item_id)).map(x => [+x.game_index, nomiOgg.get(x.item_id)]).sort((a, b) => a[0] - b[0]))
+
 const movesOut = Object.fromEntries([...used].map(m => [m, moves.get(m)]))
 const tm = Object.fromEntries([...machine].map(([m, n]) => [n, +m]).sort((a, b) => a[0] - b[0]))
 fs.mkdirSync(out, { recursive: true })
-for (const [f, v] of Object.entries({ dex, moves: movesOut, learn, encounters, chart, tm, bosses })) {
+for (const [f, v] of Object.entries({ dex, moves: movesOut, learn, encounters, chart, tm, bosses, items: oggetti })) {
   const s = Array.isArray(v) && typeof v[0] === 'object' ? '[\n' + v.map(x => JSON.stringify(x)).join(',\n') + '\n]' : JSON.stringify(v)
   fs.writeFileSync(path.join(out, f + '.json'), s); console.log(f, (s.length / 1024).toFixed(0) + ' KB')
 }

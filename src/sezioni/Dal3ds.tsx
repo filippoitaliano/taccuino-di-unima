@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { luogo } from '../data/luoghi'
+import { cura, OGGETTI, palline, quanti } from '../lib/borsa'
 import { FERMATE } from '../data/fermate'
-import { MOSSE, TIPI, specie } from '../lib/dati'
+import { abitanti, MOSSE, TIPI, specie, UNICI, visibile } from '../lib/dati'
 import { baseDi, collega, fondi, lega, novita, stessa, useDiretta, useLegame, type Diretta, type InCampo } from '../lib/diretta'
 import { apriSav, leggiPartita, type Creatura, type Partita5 } from '../lib/gen5'
 import { efficacia, migliore, mosseConsigliate } from '../lib/lotta'
 import { quanteMedaglie } from '../lib/mappe'
 import { accogli, nuovoId, scatta, useSalva, type Scatto } from '../lib/salvataggi'
-import { cieloDi, datiOra, useStato, useVista } from '../lib/stato'
+import { cieloDi, datiOra, regola, useStato, useTempo, useVista } from '../lib/stato'
+import { NOMI_MOMENTO, STAGIONI } from '../lib/tempo'
 import { suona } from '../lib/suoni'
 import { ilMondo } from '../ui/Scena'
 import { Ritratto, Tipo, Titolo } from '../ui/base'
+import { Palla } from '../ui/palla'
 import { arriva } from './Viaggio'
 
 const avvisa = (testo: string) => useVista.getState().vai({ avviso: { testo } })
@@ -26,10 +29,11 @@ export function Filo() {
   useEffect(() => {
     void collega(); let prima: string | null = null
     const f = (d: Diretta) => {
-      if (d.stato !== 'gioco' || !d.partita) return; const s = useStato.getState(), { legame, segui } = useLegame.getState(); if (!s.iniziato || !segui || !stessa(legame, d.partita, s.partita)) return
+      const s = useStato.getState(), { legame, segui } = useLegame.getState(); if (d.stato !== 'gioco' || !d.partita || !s.iniziato || !segui || !stessa(legame, d.partita, s.partita)) return regola(null, null)
+      regola(d.scarto, d.luogo)
       sincronizza(d.partita, d.mappa); const v = useVista.getState(); if (d.luogo && d.luogo !== prima) { if (prima && !v.cinema && !v.vivo && !v.luogo && luogo(d.luogo).m <= useStato.getState().m) ilMondo()?.vai(d.luogo, { dist: 40, dur: 2.6 }); prima = d.luogo }
     }
-    f(useDiretta.getState()); const via = [useDiretta.subscribe(f), useLegame.subscribe(() => f(useDiretta.getState()))]; return () => via.forEach(x => x())
+    f(useDiretta.getState()); const via = [useStato.subscribe((a, b) => { if (a.partita !== b.partita) f(useDiretta.getState()) }), useDiretta.subscribe(f), useLegame.subscribe(() => f(useDiretta.getState()))]; return () => via.forEach(x => x())
   }, [])
   return null
 }
@@ -53,14 +57,40 @@ function Contro({ n, squadra }: { n: InCampo; squadra: Creatura[] }) {
     {n.ps > 0 && <><div className="teme"><h3>Teme</h3><div className="tipi">{teme.map(x => <Tipo key={x.t} t={x.t} x={x.x > 2 ? '×4' : undefined} />)}</div></div>
       {idee.length > 0 && <div className="mosse"><h3>I tuoi colpi migliori</h3><ul>{idee.map((x, i) => <li key={i}><Ritratto id={x.c.id} modo="vivo" /><div><b>{MOSSE[x.b.mossa][0]}</b><small>{x.c.nome || specie(x.c.id).n}</small></div><span>{x.colpi === 1 ? 'basta un colpo' : x.colpi + ' colpi'}</span></li>)}</ul></div>}</>}</div>
 }
+/** Se chi hai davanti vive proprio qui, quale Ball tirare. */
+function QualeBall({ n, p, loc }: { n: InCampo; p: Partita5; loc: string | null }) {
+  const { stagione, momento } = useTempo(), m = useStato(s => s.m); if (!loc || !n.ps || !(abitanti(loc, 30, stagione).some(x => x.id === n.id) || UNICI.some(u => u[0] === n.id && u[1] === loc && u[2] <= m))) return null
+  const preso = p.presi.includes(n.id), l = palline(p.borsa, n, { preso, buio: momento === 'notte' || luogo(loc).k === 'grotta' }), v = l.filter(x => !x.primo).slice(0, 3), velox = l.find(x => x.primo)
+  return <div className={'lancio' + (preso ? '' : ' nuovo')}><h3>{preso ? 'Se è selvatico, ce l’hai già' : 'Se è selvatico, non ce l’hai ancora!'}</h3>{v.length ? <ul>{v.map((x, i) => <li key={x.id} className={i ? '' : 'primo'}><Palla id={x.id} gira={!i && !preso} /><b>{OGGETTI[x.id]}</b><em>{x.p >= 0.995 ? 100 : (x.p * 100).toFixed(x.p < 0.1 ? 1 : 0)}%</em><small>{x.n === 1 ? 'ultima' : 'ne hai ' + x.n}</small></li>)}</ul> : <p>Non hai Ball in borsa.</p>}{velox && <p className="nota">Al primo turno la Velox Ball: {Math.round(velox.p * 100)}%.</p>}{v.length > 0 && v[0].p < 0.5 && n.ps * 2 > n.psMax && <p className="nota">Indeboliscilo, o addormentalo: sale di molto.</p>}</div>
+}
+/** Quello che resta da fare nel posto in cui sei. */
+function QuiIntorno({ loc, p }: { loc: string; p: Partita5 }) {
+  const { stagione } = useTempo(), m = useStato(s => s.m), fatti = useStato(s => s.fatti), vai = useVista(v => v.vai), l = luogo(loc); if (l.m > m) return null
+  const tutti = abitanti(loc, m, stagione).filter(x => visibile(x.id, m)), manca = tutti.filter(x => !p.presi.includes(x.id)), tot = tutti.reduce((a, x) => a + x.peso, 0), note = l.p.map((x, i) => ({ x, k: loc + ':' + i })).filter(({ x, k }) => x[0] <= m && (x[1] === 'oggetto' || x[1] === 'leggenda' || x[1] === 'segreto') && !fatti[k])
+  if (!tutti.length && !note.length) return null
+  return <div className="qui-intorno"><h2>Qui intorno</h2>{tutti.length > 0 && (manca.length ? <><p>Ti {manca.length === 1 ? 'manca ancora uno' : `mancano ancora ${manca.length}`} dei {tutti.length} Pokémon che vivono qui in {STAGIONI[stagione].toLowerCase()}.</p><ul className="mancano">{manca.slice(0, 8).map(x => <li key={x.id}><button onClick={() => vai({ sez: 'pokedex', pkmn: x.id })}><Ritratto id={x.id} modo="vivo" /><b>{specie(x.id).n}</b><small>{x.peso / tot > 0.15 ? 'comune' : x.peso / tot > 0.05 ? 'non comune' : 'raro'}</small></button></li>)}</ul></> : <p>Hai già preso tutti i Pokémon che vivono qui in {STAGIONI[stagione].toLowerCase()}. Bel lavoro!</p>)}
+    {note.length > 0 && <ul className="puntini">{note.map(({ x, k }) => <li key={k}>{x[2]}</li>)}</ul>}<div className="scelte strette"><button className="testo" onClick={() => vai({ sez: 'luoghi', luogo: loc })}>Tutto su {l.n}</button></div></div>
+}
+function Orario() {
+  const dal3ds = useVista(v => v.dal3ds), dove = useVista(v => v.dove), { ora, stagione, momento } = useTempo(); if (!dal3ds) return null
+  return <p className="orario"><b>{ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</b> <span>{STAGIONI[stagione]}, {NOMI_MOMENTO[momento].toLowerCase()}{dove === 'desert-resort' || dove === 'route-4' ? ', tempesta di sabbia' : ''}</span></p>
+}
+/** Che cosa conviene fare per questo compagno: cura, PP, strumento. */
+function Consiglio({ c, p }: { c: Creatura; p: Partita5 }) {
+  const x = cura(p.borsa, c), secca = c.mosse.map((q, i) => ({ q, pp: c.pp[i] })).filter(y => y.pp <= 3)
+  const v = [x && (x.che === 'ps' ? `${OGGETTI[x.id]}: torna a ${x.ps} PS` : x.che === 'rianima' ? `${OGGETTI[x.id]} per rianimarlo` : `${OGGETTI[x.id]} per curarlo`), ...(c.ps ? secca.map(y => (y.pp ? `${MOSSE[y.q][0]}: ${y.pp === 1 ? 'resta 1 PP' : `restano ${y.pp} PP`}` : `${MOSSE[y.q][0]}: PP finiti`)) : [])].filter(Boolean)
+  return v.length ? <ul className="aiuti">{v.map(t => <li key={t as string}>{t}</li>)}</ul> : null
+}
 function InDiretta({ d, p }: { d: Diretta; p: Partita5 }) {
   const seguo = useSeguo(), { legame } = useLegame(), s = useStato(), med = quanteMedaglie(p.medaglie), perso = d.stato === 'perso', altra = legame && legame.partita === s.partita && !stessa(legame, p, s.partita), l = d.luogo ? luogo(d.luogo) : null
   const tel = d.indirizzi.find(x => /\/\/(192\.168|10|172)\./.test(x)) ?? d.indirizzi[0]
-  return <section className="sez dal3ds"><header className="testata"><p className={'segnale' + (perso ? ' perso' : '')}>{perso ? 'Collegamento perso' : 'In diretta'}</p><h1>{l?.n ?? 'In viaggio'}</h1><p className="voce">{p.nome}, {p.ore} {p.ore === 1 ? 'ora' : 'ore'} e {p.minuti} minuti di gioco, {med === 0 ? 'nessuna medaglia' : med === 1 ? 'una medaglia' : med + ' medaglie'}.</p></header>
+  return <section className="sez dal3ds"><header className="testata"><p className={'segnale' + (perso ? ' perso' : '')}>{perso ? 'Collegamento perso' : 'In diretta'}</p><h1>{l?.n ?? 'In viaggio'}</h1><p className="voce">{p.nome}, {p.ore} {p.ore === 1 ? 'ora' : 'ore'} e {p.minuti} minuti di gioco, {p.soldi.toLocaleString('it-IT')} ₽, {med === 0 ? 'nessuna medaglia' : med === 1 ? 'una medaglia' : med + ' medaglie'}.</p>{!perso && <Orario />}</header>
     {perso && <p>Il 3DS non risponde da un po’: è chiuso, lontano dal Wi-Fi, o hai lasciato il gioco. Riprendo appena torna.</p>}
     {!seguo && <div className="invito"><p>{altra ? `Questo taccuino segue già la partita di ${legame.nome}. Se passi a questa, le due si mescolano: meglio cominciare un taccuino nuovo.` : 'Se il taccuino segue questa partita, squadra, Pokédex e fermate si aggiornano da soli. Prima ne salvo una copia.'}</p><div className="scelte"><button className={altra ? '' : 'primario grande'} onClick={() => comincia(p, d.mappa)}>{altra ? 'Segui comunque questa' : 'Segui questa partita'}</button></div></div>}
-    {d.lotta && d.lotta.suo.map((n, i) => <Contro key={n.id + ':' + i} n={n} squadra={p.squadra} />)}
-    <h2>Con te adesso</h2><ul className="equipaggio">{p.squadra.map((c, i) => c.uovo ? <li key={i} className="uovo"><i aria-hidden /><div><b>Un uovo</b></div></li> : <li key={i} className={c.ps ? '' : 'ko'}><button onClick={() => useVista.getState().vai({ sez: 'pokedex', pkmn: c.id })}><Ritratto id={c.id} modo="vivo" /><div><b>{c.nome || specie(c.id).n}{c.cromatico && <em>cromatico</em>}</b><small>Lv. {c.liv}{c.ps === 0 ? ', esausto' : c.stato ? ', ' + c.stato : ''}</small><Vita c={c} /></div><span className="ps">{c.ps}<small>/{c.psMax}</small></span></button></li>)}</ul>
+    {d.lotta && d.lotta.suo.map((n, i) => <Contro key={n.id + ':' + i} n={n} squadra={p.squadra} />)}{d.lotta?.solo && d.lotta.suo[0] && <QualeBall n={d.lotta.suo[0]} p={p} loc={d.luogo} />}
+    <h2>Con te adesso</h2><ul className="equipaggio">{p.squadra.map((c, i) => c.uovo ? <li key={i} className="uovo"><i aria-hidden /><div><b>Un uovo</b></div></li> : <li key={i} className={c.ps ? '' : 'ko'}><button onClick={() => useVista.getState().vai({ sez: 'pokedex', pkmn: c.id })}><Ritratto id={c.id} modo="vivo" /><div><b>{c.nome || specie(c.id).n}{c.cromatico && <em>cromatico</em>}</b><small>Lv. {c.liv}{c.ps === 0 ? ', esausto' : c.stato ? ', ' + c.stato : ''}{c.tiene && OGGETTI[c.tiene] ? ', tiene ' + OGGETTI[c.tiene] : ''}</small><Vita c={c} /><Consiglio c={c} p={p} /></div><span className="ps">{c.ps}<small>/{c.psMax}</small></span></button></li>)}</ul>
+    {!d.lotta && d.luogo && seguo && <QuiIntorno loc={d.luogo} p={p} />}
+    {seguo && p.borsa.length > 0 && <div className="scelte"><button onClick={() => useVista.getState().vai({ sez: 'strumenti' })}>Apri la borsa</button>{quanti(p.borsa, 421) > 0 && <button onClick={() => useVista.getState().vai({ sez: 'viaggio' })}>Dove andare adesso</button>}</div>}
     {seguo && <p className="nota">Il taccuino segue questa partita e salva da solo a ogni fermata. <button className="testo" onClick={() => { useLegame.setState({ segui: false }); suona.tic() }}>Smetti di seguirla</button></p>}
     {tel && <p className="nota">Per tenerlo accanto al 3DS, apri dal telefono, sulla stessa rete: <b className="indirizzo">{tel}</b></p>}</section>
 }

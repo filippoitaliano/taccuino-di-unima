@@ -20,11 +20,12 @@ enum { CIAO = 1, PEZZO = 2, VIVA = 3, ECCOMI = 0x81 };
 typedef struct { uint32_t firma; uint8_t tipo, stato; uint16_t seq; uint32_t gioco, a, b; } Testa; // 20 byte
 typedef struct { uint16_t specie, max, ps, strumento; uint32_t altro; uint32_t liv; } InCampo;      // 16 byte
 typedef struct { uint8_t quanti, illusione, vuoto[2]; InCampo p[3]; } Lato;
-typedef struct { uint16_t mappa; uint8_t doppia, vuoto; Lato lati[4]; } Viva;
+typedef struct { uint16_t mappa; uint8_t doppia, vuoto; Lato lati[4]; uint8_t orologio[8]; uint32_t mezzi; } Viva; // orologio: com'era all'avvio; mezzi: i mezzi minuti passati da allora
 
 // Le parti del salvataggio che servono. Le stesse di src/lib/gen5.ts, in fette da CARICO.
 typedef struct { uint32_t ini, lun; } Fetta;
 static const Fetta FETTE[] = {
+	{0x18400, CARICO}, {0x18400 + CARICO, CARICO}, {0x18400 + CARICO * 2, 0x9C0 - CARICO * 2},
 	{0x19400, 0x68}, {0x18E00, CARICO}, {0x18E00 + CARICO, 0x534 - CARICO}, {0x19500, 0x9C}, {0x21200, 0xEC},
 	{0x20100, CARICO}, {0x20100 + CARICO, 0x3EC - CARICO}, {0x21600, CARICO}, {0x21600 + CARICO, 0x4D4 - CARICO},
 };
@@ -51,6 +52,7 @@ extern char __run_start__[], __run_end__[]; // Da linker_module.ld.
 static DswShared *g_dsw;
 static const DswServices *g_s;
 static uint32_t g_gioco, g_base, g_cerca, g_attesa;       // g_attesa: prossima verifica della base.
+static uint32_t g_orologio, g_avvio;                      // Dove l'SDK tiene data e ora dell'accensione, e quando siamo partiti.
 static uint8_t g_ponte[4];
 static uint32_t g_haPonte, g_sentito, g_annuncio, g_ultimo, g_giro;
 static uint32_t g_somme[N_FETTE], g_quando[N_FETTE];
@@ -76,7 +78,9 @@ static uint32_t leggiGioco(void)
 	for(uint32_t i = 0; i < 3; i++)
 	{
 		const uint32_t c = b32(posti[i]);
-		if((c & 0xFFFFFFu) == 0x415249u || (c & 0xFFFFFFu) == 0x425249u) return c; // "IRA" Bianco, "IRB" Nero.
+		if((c & 0xFFFFFFu) != 0x415249u && (c & 0xFFFFFFu) != 0x425249u) continue; // "IRA" Bianco, "IRB" Nero.
+		g_orologio = posti[i] - 0x24;
+		return c;
 	}
 	return 0;
 }
@@ -183,6 +187,8 @@ static int mandaViva(uint32_t ora)
 	{
 		Viva *const v = (Viva*)dati;
 		v->mappa = b16(g_base + MAPPA);
+		for(uint32_t i = 0; i < 2; i++) ((uint32_t*)v->orologio)[i] = b32(g_orologio + i * 4);
+		v->mezzi = (ora - g_avvio) / 30000u;
 		leggiLotta(v);
 	}
 	const uint32_t s = sommaDi(dati, sizeof(Viva) / 4) + (g_base != 0);
@@ -230,7 +236,8 @@ static void init(DswShared *shared, const DswServices *services)
 	g_s = services;
 	g_gioco = leggiGioco();
 	if(g_gioco == 0) return;                               // Un altro gioco: non facciamo niente.
-	g_attesa = services->getMs();                          // L'orologio non parte per forza da zero.
+	g_avvio = services->getMs();
+	g_attesa = g_avvio;                                    // L'orologio non parte per forza da zero.
 	g_annuncio = g_attesa - ANNUNCIO_MS;                   // Il primo annuncio, subito.
 	services->udpListen(PORTA, sentito);
 	shared->reserved = 0x5455;                             // "UT": chi ospita il nucleo riprova da solo, vedi la patch.

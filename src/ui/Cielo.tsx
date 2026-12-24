@@ -27,7 +27,7 @@ export function Finestra({ stagione, momento, meteo }: { stagione: number; momen
 }
 /** Pannello del cielo: ogni finestra mostra davvero come diventerà l'app. */
 export function ScegliCielo() {
-  const s = useStato(), { stagione, momento, meteo, ora } = useTempo(), chiudi = () => useVista.getState().vai({ cielo: false }), libero = s.stagione === null && s.momento === null && s.meteo === null, box = useRef<HTMLDivElement>(null)
+  const s = useStato(), { stagione, momento, meteo, ora } = useTempo(), dal3ds = useVista(v => v.dal3ds), chiudi = () => useVista.getState().vai({ cielo: false }), libero = s.stagione === null && s.momento === null && s.meteo === null, box = useRef<HTMLDivElement>(null)
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') chiudi() }, g = (e: PointerEvent) => { const x = e.target as Element; if (!box.current?.contains(x) && !x.closest?.('.apri-cielo')) chiudi() }; addEventListener('keydown', f); addEventListener('pointerdown', g); return () => { removeEventListener('keydown', f); removeEventListener('pointerdown', g) } }, [])
   const Fila = <T,>({ nome, voci, v, f, d }: { nome: string; voci: [T, string][]; v: T; f: (x: T) => void; d: (x: T) => { stagione: number; momento: Momento; meteo: Meteo } }) => <fieldset key={nome}><legend>{nome}</legend><div className="finestre">{voci.map(([x, n]) => <button key={n} aria-pressed={x === v} className={x === v ? 'si' : ''} onClick={() => { suona.apri(); f(x) }}><Finestra {...d(x)} /><span>{n}</span></button>)}</div></fieldset>
   const qui = { stagione, momento, meteo }
@@ -35,8 +35,8 @@ export function ScegliCielo() {
     {Fila({ nome: 'Ora', voci: Object.entries(NOMI_MOMENTO) as [Momento, string][], v: momento, f: x => s.set({ momento: x }), d: x => ({ ...qui, momento: x }) })}
     {Fila({ nome: 'Stagione', voci: STAGIONI.map((n, i) => [i, n] as [number, string]), v: stagione, f: x => s.set({ stagione: x }), d: x => ({ ...qui, stagione: x }) })}
     {Fila({ nome: 'Tempo', voci: (Object.entries(NOMI_METEO) as [Meteo, string][]).map(([k, n]) => [k, k === 'sabbia' ? 'Sabbia' : n]), v: meteo, f: x => s.set({ meteo: x }), d: x => ({ ...qui, meteo: x }) })}
-    <div className="scelte strette"><button className={libero ? 'si' : 'primario'} aria-pressed={libero} onClick={() => { suona.fermata(); s.set({ stagione: null, momento: null, meteo: null }) }}>{libero ? 'Segue l’orologio' : 'Torna all’orologio'}</button><button onClick={chiudi}>Chiudi</button></div>
-    <p className="nota">Con l’orologio la stagione cambia ogni mese, come nel gioco: ora è {STAGIONI[stagioneDi(ora)].toLowerCase()}. Il tempo dipende da dove sei e varia ogni tre ore.</p></div>
+    <div className="scelte strette"><button className={libero ? 'si' : 'primario'} aria-pressed={libero} onClick={() => { suona.fermata(); s.set({ stagione: null, momento: null, meteo: null }) }}>{libero ? (dal3ds ? 'Segue il 3DS' : 'Segue l’orologio') : dal3ds ? 'Torna al 3DS' : 'Torna all’orologio'}</button><button onClick={chiudi}>Chiudi</button></div>
+    <p className="nota">{dal3ds ? 'Ora e stagione sono quelle del tuo 3DS' : 'Con l’orologio la stagione cambia ogni mese, come nel gioco'}: ora è {STAGIONI[stagioneDi(ora)].toLowerCase()}. Il tempo invece lo inventa il taccuino, secondo il luogo; solo la sabbia nel deserto è quella vera.</p></div>
 }
 
 /** Ciò che cade o vola dietro le pagine del pannello. */

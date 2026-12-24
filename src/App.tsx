@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { useStato, useTempo, useVista, type Sezione } from './lib/stato'
+import { adesso, useStato, useTempo, useVista, type Sezione } from './lib/stato'
 import { musica, suona } from './lib/suoni'
 import { NOMI_METEO, NOMI_MOMENTO, STAGIONI } from './lib/tempo'
 import { tavolozza } from './lib/atmosfera'
@@ -26,7 +26,7 @@ const SEZ: [Sezione, string, () => React.ReactNode][] = [['viaggio', 'Viaggio', 
 export function App() {
   const s = useStato(), v = useVista(), { stagione, momento, meteo } = useTempo(), pan = useRef<HTMLDivElement>(null), [largo, setLargo] = useState(innerWidth), [alt, setAlt] = useState(54), [pieno, setPieno] = useState(false)
   const { scuro, css } = tavolozza(stagione, momento, meteo, s.tema), telefono = largo < 900, Sez = SEZ.find(x => x[0] === v.sez)![2]
-  useEffect(() => { const f = () => setLargo(innerWidth), t = setInterval(() => v.vai({ ora: new Date() }), 30000); addEventListener('resize', f); return () => { removeEventListener('resize', f); clearInterval(t) } }, [])
+  useEffect(() => { const f = () => setLargo(innerWidth), t = setInterval(() => v.vai({ ora: adesso() }), 30000); addEventListener('resize', f); return () => { removeEventListener('resize', f); clearInterval(t) } }, [])
   useEffect(() => { const d = document.documentElement; d.dataset.tema = scuro ? 'scuro' : 'chiaro'; d.dataset.stagione = String(stagione); d.dataset.meteo = meteo; d.dataset.ora = momento; d.classList.toggle('calmo', s.calmo); for (const [k, x] of Object.entries(css)) d.style.setProperty(k, x); document.querySelector('meta[name=theme-color]')?.setAttribute('content', css['--insegna']) }, [css, scuro, stagione, momento, meteo, s.calmo])
   // la musica può partire solo dopo un gesto
   useEffect(() => { if (!s.audio || !s.iniziato) return; const f = () => musica(true); addEventListener('pointerdown', f, { once: true }); return () => removeEventListener('pointerdown', f) }, [s.audio, s.iniziato])

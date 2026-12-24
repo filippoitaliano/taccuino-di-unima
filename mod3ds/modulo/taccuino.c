@@ -55,10 +55,12 @@ static const Casa CASE[] = {
 #define CERCA_DA 0x0221A000u
 #define CERCA_A  0x0221E000u
 #define PERSONA  0x19400u
-// Lontananze dal salvataggio, uguali in tutte le lingue per la mappa. Quelle della lotta sono note per l'edizione inglese.
+// Lontananze dal salvataggio. Mappa e lotta: in ogni lingua gli indirizzi noti prima e dopo si spostano tutti insieme al salvataggio.
+// DOPPIA e' sicura solo in inglese: li' vicino lo spostamento cambia di qualche byte. Decide il taccuino se fidarsi.
 #define MAPPA    0x33D60u
 #define LOTTA    0x4DC8Cu
 #define DOPPIA   0x8A74Cu
+#define INTORNO  0x200u         // Se la lotta non e' al suo posto, la si cerca fin qui, prima e dopo.
 #define RAM_DA   0x02000000u
 #define RAM_A    0x02400000u
 
@@ -72,6 +74,7 @@ static uint8_t g_ponte[4];
 static uint32_t g_haPonte, g_sentito, g_annuncio, g_ultimo, g_giro, g_giroLento, g_turno;
 static uint32_t g_somme[N_TUTTE], g_quando[N_TUTTE];
 static uint32_t g_sommaViva, g_quandoViva, g_provaViva;
+static uint32_t g_scarto, g_passo;                        // Di quanto la lotta e' lontana dal suo posto, e a che punto e' la ricerca.
 static uint16_t g_seq;
 static uint32_t g_pacco[(sizeof(Testa) + CARICO) / 4];    // Allineato: si copia a parole.
 
@@ -169,22 +172,51 @@ static uint32_t manda(const uint8_t dove[4], uint8_t tipo, uint32_t a, uint32_t 
 	return 1;
 }
 
+// Copia in c la creatura in p, se lo e' davvero.
+static int creatura(uint32_t p, InCampo *c)
+{
+	if(!inRam(p, 0x40) || !inRam(b32(p), 0xDC)) return 0;
+	const uint32_t *const da = (const uint32_t*)(uintptr_t)(p + 0x0C);
+	for(uint32_t k = 0; k < 4; k++) ((uint32_t*)c)[k] = da[k];
+	return c->specie != 0 && c->specie <= 649 && c->max != 0 && c->max <= 999 && c->ps <= c->max && (c->liv & 0xFF) != 0 && (c->liv & 0xFF) <= 100;
+}
+
+// Una lotta ha qualcuno davanti da tutte e due le parti.
+static int lottaIn(uint32_t a)
+{
+	InCampo c;
+	return creatura(b32(a), &c) && creatura(b32(a + 0x1C), &c);
+}
+
+// Il posto previsto vince sempre. Se li' non c'e' niente si guarda intorno, poco per volta.
+static void trovaLotta(void)
+{
+	const uint32_t casa = g_base + LOTTA;
+	if(lottaIn(casa)) { g_scarto = 0; return; }
+	if(g_scarto != 0 && lottaIn(casa + g_scarto)) return;
+	g_scarto = 0;
+	for(uint32_t i = 0; i < 16; i++)
+	{
+		const uint32_t s = g_passo * 4 - INTORNO;
+		g_passo = (g_passo + 1) % (INTORNO / 2);
+		if(!lottaIn(casa + s)) continue;
+		g_scarto = s;
+		return;
+	}
+}
+
 // Le tre creature davanti di ogni lato della lotta, se la memoria e' quella di una lotta vera.
 static void leggiLotta(Viva *v)
 {
+	trovaLotta();
 	for(uint32_t l = 0; l < 4; l++)
 	{
-		const uint32_t lato = g_base + LOTTA + l * 0x1C;
+		const uint32_t lato = g_base + LOTTA + g_scarto + l * 0x1C;
 		Lato *const x = &v->lati[l];
 		for(uint32_t i = 0; i < 3; i++)
 		{
 			const uint32_t p = b32(lato + i * 4);
-			if(!inRam(p, 0x40) || !inRam(b32(p), 0xDC)) break;
-			const uint32_t *const da = (const uint32_t*)(uintptr_t)(p + 0x0C);
-			uint32_t *const in = (uint32_t*)&x->p[i];
-			for(uint32_t k = 0; k < 4; k++) in[k] = da[k];
-			const InCampo *const c = &x->p[i];
-			if(c->specie == 0 || c->specie > 649 || c->max == 0 || c->max > 999 || c->ps > c->max || (c->liv & 0xFF) == 0 || (c->liv & 0xFF) > 100) break;
+			if(!creatura(p, &x->p[i])) break;
 			if(b32(p + 4) != 0) x->illusione |= 1u<<i;
 			x->quanti++;
 		}

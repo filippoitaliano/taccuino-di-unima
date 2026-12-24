@@ -70,7 +70,8 @@ Windows e macOS possono chiedere se permettere a Node di ricevere connessioni: r
 | --- | --- |
 | «Aspetto il 3DS» non finisce mai | Computer e 3DS sulla stessa rete, non quella per gli ospiti. Controlla il firewall. Controlla Nightly e modalità DS |
 | «Il 3DS è in rete», ma niente partita | Entra nella partita, oltre la schermata del titolo |
-| La lotta non appare, il resto sì | Quegli indirizzi sono confermati per l'edizione inglese. Nelle altre lingue sono dedotti: segnalalo |
+| La lotta non appare, il resto sì | Aspetta qualche secondo: se non è al posto previsto, il modulo la cerca lì vicino. Se continua a mancare segnalalo, con la lingua del gioco |
+| In una lotta in doppio vedi un solo avversario | Fuori dall'edizione inglese il gioco non lo dice con certezza: premi «È una lotta in doppio?» |
 | `npm run gioca` si ferma con `command-lock` | Il taccuino è già aperto in un’altra finestra del terminale: usa quella, o chiudila |
 | Il gioco non parte o si blocca | Rimetti *Versione di nds-bootstrap* su **Release** |
 

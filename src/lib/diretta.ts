@@ -12,19 +12,21 @@ import { LENTI, PEZZI, type Lente, type NomeLento, type NomePezzo, type Onda, ty
 import { VUOTO, type Salvataggio } from './stato'
 
 export interface InCampo { id: number; ps: number; psMax: number; liv: number }
-export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean }
+export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean; /** se fosse una lotta in doppio, chi altro c'è: il gioco non lo dice con certezza in tutte le lingue */ forse?: InCampo[] }
 export interface Diretta { ponte: boolean; stato: StatoOnda; partita: Partita5 | null; mappa: number; luogo: string | null; lotta: Lotta | null; scarto: number | null; indirizzi: string[] }
 const NIENTE: Diretta = { ponte: false, stato: 'cerco', partita: null, mappa: 0, luogo: null, lotta: null, scarto: null, indirizzi: [] }
 export const useDiretta = create<Diretta>(() => NIENTE)
 
 const byte = (b: string) => Uint8Array.from(atob(b), c => c.charCodeAt(0)), NOTE = new Set(DEX.map(d => d.id))
-/** Chi è in campo adesso. `null` se non si sta lottando: la prova è che davanti ci sia davvero uno dei nostri. */
-export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }[]): Lotta | null {
+/** Chi è in campo adesso. `null` se non si sta lottando: la prova è che davanti ci sia davvero uno dei nostri.
+ *  `certa`: l'indicatore delle lotte in doppio è al suo posto (edizione inglese). Altrimenti non si svela chi aspetta in panchina: lo si tiene in `forse`. */
+export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }[], certa = true): Lotta | null {
   const d = new DataView(v.buffer, v.byteOffset, v.byteLength), lati = [0, 1, 2, 3].map(l => { const o = 4 + l * 52; return Array.from({ length: Math.min(3, d.getUint8(o)) }, (_, i) => { const q = o + 4 + i * 16; return { id: d.getUint16(q, true), psMax: d.getUint16(q + 2, true), ps: d.getUint16(q + 4, true), liv: d.getUint8(q + 12), finto: !!((d.getUint8(o + 1) >> i) & 1) } }) })
   const mio0 = lati[0][0]; if (!mio0 || !lati[1].length || !squadra.some(c => c.id === mio0.id && c.psMax === mio0.psMax)) return null
-  const piu = d.getUint8(2), insieme = lati[2].length > 0 || lati[3].length > 0, quanti = insieme || piu < 1 || piu > 3 ? 1 : Math.min(piu + 1, 3)
-  const pulito = (l: (InCampo & { finto: boolean })[]) => l.slice(0, quanti).filter(c => NOTE.has(c.id) && !c.finto).map(({ finto: _, ...c }) => { void _; return c }) // chi usa Illusione non si tradisce
-  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])], solo: lati[1].length === 1 && !lati[3].length }
+  const piu = d.getUint8(2), insieme = lati[2].length > 0 || lati[3].length > 0, quanti = insieme || !certa || piu < 1 || piu > 3 ? 1 : Math.min(piu + 1, 3)
+  const pulito = (l: (InCampo & { finto: boolean })[], da = 0, a = quanti) => l.slice(da, a).filter(c => NOTE.has(c.id) && !c.finto).map(({ finto: _, ...c }) => { void _; return c }) // chi usa Illusione non si tradisce
+  const forse = certa || insieme || lati[0].length < 2 ? [] : pulito(lati[1], 1, 2)
+  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])], solo: lati[1].length === 1 && !lati[3].length, ...(forse.length ? { forse } : {}) }
 }
 /** Traduce un'onda. Se la memoria era a metà di una scrittura restano validi i dati di prima. */
 export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
@@ -33,7 +35,7 @@ export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
   try {
     const d = new Uint8Array(DIM); for (const k of Object.keys(PEZZI) as NomePezzo[]) d.set(byte(o.pezzi[k]).subarray(0, PEZZI[k].lun), PEZZI[k].ini)
     const p = leggiPartita(d); if (!p.intera && prima.partita?.tid === p.tid && prima.partita.nome === p.nome) p.squadra = prima.partita.squadra
-    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, lotta = v ? leggiLotta(v, p.squadra) : null
+    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, lotta = v ? leggiLotta(v, p.squadra, o.gioco[3] === 'O') : null
     if (lotta) p.squadra = p.squadra.map(c => { const x = lotta.mio.find(y => y.id === c.id && y.psMax === c.psMax && y.liv === c.liv); return x ? { ...c, ps: x.ps } : c })
     return { ...base, partita: p, mappa, luogo: luogoDiMappa(mappa), lotta }
   } catch { return { ...base, stato: 'titolo' } }

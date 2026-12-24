@@ -4,6 +4,7 @@ import { accogli, carica, coperto, impacchetta, nomeFile, rimetti, rinomina, sca
 import { inCodice, datiOra, useStato, useVista } from '../lib/stato'
 import { rimettiMie, tutteMie } from '../lib/immagini'
 import { suona } from '../lib/suoni'
+import { daSav } from './Dal3ds'
 import { Finestra } from '../ui/Cielo'
 import { ilMondo } from '../ui/Scena'
 import { Ritratto, Timbro, TIPO_MEDAGLIA, Titolo } from '../ui/base'
@@ -51,9 +52,11 @@ function Porta({ dopo }: { dopo?: (s: Scatto) => void }) {
       setMsg({ t: (r.nuovi.length ? (r.nuovi.length === 1 ? 'Aggiunto un salvataggio.' : `Aggiunti ${r.nuovi.length} salvataggi.`) : 'Questi salvataggi c’erano già.') + (r.nuovi.length && r.gia ? ` Gli altri ${r.gia} c’erano già.` : '') + (im ? ` ${im === 1 ? 'Rimessa un’immagine tua' : `Rimesse ${im} immagini tue`}.` : '') + (primo && coperto(primo, st.m, st.iniziato) ? ' Il più recente va oltre il punto in cui sei: se lo carichi, scopri posti nuovi.' : ''), s: primo })
     } catch (e) { suona.no(); setMsg({ t: (e as Error).message, male: true }) }
   }
-  const prendi = async (f?: File | null) => { if (!f) return; if (f.size > 60e6) { setMsg({ t: 'Questo file è troppo grande per essere un salvataggio del taccuino.', male: true }); return } await leggi(await f.text()) }
+  const prendi = async (f?: File | null) => { if (!f) return; if (f.size > 60e6) { setMsg({ t: 'Questo file è troppo grande per essere un salvataggio del taccuino.', male: true }); return }
+    if (/\.(sav|dsv|sa[0-9])$/i.test(f.name)) { try { const st = useStato.getState(), s = await daSav(f); suona.apri(); setMsg({ t: `Letta la partita di Pokémon Bianco: ${s.dati.squadra.length} Pokémon in squadra, ${Object.keys(s.dati.presi).length} nel Pokédex.` + (coperto(s, st.m, st.iniziato) ? ' Va oltre il punto in cui sei nel taccuino: se la carichi, scopri posti nuovi.' : ''), s }) } catch (e) { suona.no(); setMsg({ t: (e as Error).message, male: true }) } return }
+    await leggi(await f.text()) }
   return <div className={'porta' + (sopra ? ' sopra' : '')} onDragOver={e => { e.preventDefault(); setSopra(true) }} onDragLeave={() => setSopra(false)} onDrop={e => { e.preventDefault(); setSopra(false); void prendi(e.dataTransfer.files[0]) }}>
-    <input ref={file} id="f-salva" type="file" accept=".json,application/json,text/plain" hidden onChange={e => { void prendi(e.target.files?.[0]); e.target.value = '' }} /><div className="scelte"><button className={dopo ? 'primario' : ''} onClick={() => file.current?.click()}>Apri un file</button></div>
+    <input ref={file} id="f-salva" type="file" accept=".json,.sav,.dsv,application/json,text/plain" hidden onChange={e => { void prendi(e.target.files?.[0]); e.target.value = '' }} /><div className="scelte"><button className={dopo ? 'primario' : ''} onClick={() => file.current?.click()}>Apri un file</button></div>
     <details><summary>Ho un codice</summary><textarea id="o-cod" aria-label="Codice del salvataggio" rows={3} placeholder="Incolla qui il codice" value={cod} onChange={e => setCod(e.target.value)} /><div className="scelte"><button disabled={!cod.trim()} onClick={() => void leggi(cod)}>Leggi il codice</button></div></details>
     {msg && <div ref={esito} className={'esito' + (msg.male ? ' male' : '')} role={msg.male ? 'alert' : 'status'}><p>{msg.t}</p>{msg.s && <button className="primario" onClick={() => { setMsg(null); (dopo ?? riparti)(msg.s!) }}>Caricalo adesso</button>}</div>}</div>
 }
@@ -72,7 +75,7 @@ export function Salvataggi() {
     <h2>Automatici</h2>{tappe.length ? <Elenco l={tappe} linea /> : <p>Ogni volta che raggiungi una fermata o vinci una medaglia, il taccuino salva da solo.</p>}
     {altre.length > 0 && <><h2>Altre partite</h2><Elenco l={altre} quanti={3} /></>}
     {prima.length > 0 && <><h2>Copie di sicurezza</h2><p>Fatte un attimo prima di caricare, correggere la fermata o ricominciare.</p><Elenco l={prima} quanti={3} /></>}
-    <h2>Su un altro dispositivo</h2><p>I salvataggi vivono in questo browser. Per portarli altrove, o tenerne una copia, scarica un file e riaprilo di là. Il file completo comprende anche le immagini aggiunte da te.</p>
+    <h2>Su un altro dispositivo</h2><p>I salvataggi vivono in questo browser. Per portarli altrove, o tenerne una copia, scarica un file e riaprilo di là. Il file completo comprende anche le immagini aggiunte da te. Qui puoi aprire anche il <b>.sav</b> di Pokémon Bianco.</p>
     <div className="scelte"><button className="primario" disabled={attesa} onClick={async () => { setAttesa(true); const tutti = l.length ? l : [scatta('mano')].filter(x => x !== null); if (tutti.length) scarica(impacchetta(tutti, await tutteMie()), nomeFile([])); else avvisa(PIENO); setAttesa(false) }}>Scarica tutto</button><button onClick={async () => { const c = inCodice(datiOra()); try { await navigator.clipboard.writeText(c); setCod(''); avvisa('Codice copiato.') } catch { setCod(c) } }}>Copia come codice</button></div>
     {cod && <><p>Non posso copiarlo da solo: selezionalo qui.</p><textarea aria-label="Il tuo codice" rows={3} readOnly value={cod} onFocus={e => e.target.select()} /></>}
     <Porta />

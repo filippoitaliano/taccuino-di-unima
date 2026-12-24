@@ -1,0 +1,71 @@
+// La partita sul 3DS, in diretta: legge ciò che manda il ponte (ponte/ponte.ts) e lo traduce per il taccuino.
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { FERMATE } from '../data/fermate'
+import { SFIDE } from '../data/sfide'
+import { DEX, specie } from './dati'
+import { DIM, leggiPartita, type Partita5 } from './gen5'
+import { fermataDi, luogoDiMappa } from './mappe'
+import { PEZZI, type NomePezzo, type Onda, type StatoOnda } from './pezzi'
+import { VUOTO, type Salvataggio } from './stato'
+
+export interface InCampo { id: number; ps: number; psMax: number; liv: number }
+export interface Lotta { mio: InCampo[]; suo: InCampo[] }
+export interface Diretta { ponte: boolean; stato: StatoOnda; partita: Partita5 | null; mappa: number; luogo: string | null; lotta: Lotta | null; indirizzi: string[] }
+const NIENTE: Diretta = { ponte: false, stato: 'cerco', partita: null, mappa: 0, luogo: null, lotta: null, indirizzi: [] }
+export const useDiretta = create<Diretta>(() => NIENTE)
+
+const byte = (b: string) => Uint8Array.from(atob(b), c => c.charCodeAt(0)), NOTE = new Set(DEX.map(d => d.id))
+/** Chi è in campo adesso. `null` se non si sta lottando: la prova è che davanti ci sia davvero uno dei nostri. */
+export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }[]): Lotta | null {
+  const d = new DataView(v.buffer, v.byteOffset, v.byteLength), lati = [0, 1, 2, 3].map(l => { const o = 4 + l * 52; return Array.from({ length: Math.min(3, d.getUint8(o)) }, (_, i) => { const q = o + 4 + i * 16; return { id: d.getUint16(q, true), psMax: d.getUint16(q + 2, true), ps: d.getUint16(q + 4, true), liv: d.getUint8(q + 12), finto: !!((d.getUint8(o + 1) >> i) & 1) } }) })
+  const mio0 = lati[0][0]; if (!mio0 || !lati[1].length || !squadra.some(c => c.id === mio0.id && c.psMax === mio0.psMax)) return null
+  const piu = d.getUint8(2), insieme = lati[2].length > 0 || lati[3].length > 0, quanti = insieme || piu < 1 || piu > 3 ? 1 : Math.min(piu + 1, 3)
+  const pulito = (l: (InCampo & { finto: boolean })[]) => l.slice(0, quanti).filter(c => NOTE.has(c.id) && !c.finto).map(({ finto: _, ...c }) => { void _; return c }) // chi usa Illusione non si tradisce
+  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])] }
+}
+/** Traduce un'onda. Se la memoria era a metà di una scrittura restano validi i dati di prima. */
+export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
+  const base = { ...NIENTE, ponte: true, stato: o.stato, indirizzi: o.indirizzi }; if (o.stato === 'perso') return { ...prima, ...base, partita: prima.partita, mappa: prima.mappa, luogo: prima.luogo, lotta: null }
+  if (o.stato !== 'gioco' || !o.pezzi) return base
+  try {
+    const d = new Uint8Array(DIM); for (const k of Object.keys(PEZZI) as NomePezzo[]) d.set(byte(o.pezzi[k]).subarray(0, PEZZI[k].lun), PEZZI[k].ini)
+    const p = leggiPartita(d); if (!p.intera && prima.partita?.tid === p.tid && prima.partita.nome === p.nome) p.squadra = prima.partita.squadra
+    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, lotta = v ? leggiLotta(v, p.squadra) : null
+    if (lotta) p.squadra = p.squadra.map(c => { const x = lotta.mio.find(y => y.id === c.id && y.psMax === c.psMax && y.liv === c.liv); return x ? { ...c, ps: x.ps } : c })
+    return { ...base, partita: p, mappa, luogo: luogoDiMappa(mappa), lotta }
+  } catch { return { ...base, stato: 'titolo' } }
+}
+
+// ── dalla cartuccia al taccuino ──
+const STARTER = [['erba', 495], ['fuoco', 498], ['acqua', 501]] as const
+/** Unisce una partita vera a un taccuino. Aggiunge soltanto: non richiude fermate e non toglie Pokémon già segnati. */
+export function fondi(s: Salvataggio, p: Partita5, mappa = p.mappa): Salvataggio {
+  const m = Math.max(s.m, fermataDi({ ...p, mappa })), segna = (gia: Record<number, 1>, ids: number[]) => { const nuovi = ids.filter(i => !gia[i]); return nuovi.length ? { ...gia, ...Object.fromEntries(nuovi.map(i => [i, 1 as const])) } : gia }
+  const squadra = p.squadra.filter(c => !c.uovo).map(c => ({ id: c.id, liv: c.liv, mosse: c.mosse })), radice = (id: number) => { let r = specie(id); while (r.f) r = specie(r.f); return r.id }
+  const suoi = STARTER.filter(([, id]) => p.presi.includes(id) || squadra.some(c => radice(c.id) === id)), presi = segna(s.presi, p.presi), vinte = SFIDE.filter(x => x.fine <= m && !s.vinte.includes(x.id)).map(x => x.id)
+  return {
+    ...s, m, presi, visti: segna(s.visti, [...p.visti, ...p.presi]), squadra: !p.intera || !squadra.length || JSON.stringify(squadra) === JSON.stringify(s.squadra) ? s.squadra : squadra, vinte: vinte.length ? [...s.vinte, ...vinte] : s.vinte,
+    ...(s.iniziato ? {} : { iniziato: true, nome: p.nome.slice(0, 14) || 'Viandante', partita: 'cartuccia-' + p.tid.toString(36) + Date.now().toString(36) }), ...(!s.iniziato && suoi.length === 1 ? { starter: suoi[0][0] } : {}),
+  }
+}
+/** Solo i campi che cambiano davvero, per non riscrivere il taccuino a ogni secondo di gioco. */
+export function novita(s: Salvataggio, p: Partita5, mappa?: number): Partial<Salvataggio> { const n = fondi(s, p, mappa); return Object.fromEntries((['visti', 'presi', 'squadra', 'vinte', 'm'] as const).filter(k => n[k] !== s[k]).map(k => [k, n[k]])) }
+
+/** Quale partita della cartuccia segue quale taccuino. */
+export interface Legame { tid: number; nome: string; partita: string }
+export const useLegame = create<{ legame: Legame | null; segui: boolean }>()(persist(() => ({ legame: null as Legame | null, segui: true as boolean }), { name: 'taccuino-di-unima-3ds', version: 1 }))
+export const lega = (p: Partita5, partita: string) => useLegame.setState({ legame: { tid: p.tid, nome: p.nome, partita }, segui: true })
+export const stessa = (l: Legame | null, p: Partita5, partita: string) => !!l && l.tid === p.tid && l.nome === p.nome && l.partita === partita
+/** Il taccuino da cui partire per una partita letta da un file: quello aperto, a meno che non segua già un'altra cartuccia. */
+export const baseDi = (s: Salvataggio, p: Partita5): Salvataggio => { const l = useLegame.getState().legame; return !s.iniziato || (l && l.partita === s.partita && (l.tid !== p.tid || l.nome !== p.nome)) ? { ...VUOTO, immagini: s.immagini, audio: s.audio, calmo: s.calmo, effetti: s.effetti, tema: s.tema } : s }
+export const doveSono = (d: Diretta, m: number) => (d.stato === 'gioco' && d.luogo ? d.luogo : FERMATE[m].luogo)
+
+/** Cerca il ponte. Se il taccuino è su un sito qualunque non c'è, e la cosa finisce lì. */
+let filo: EventSource | null = null
+export async function collega() {
+  if (filo || typeof EventSource === 'undefined' || !/^https?:$/.test(location.protocol)) return
+  const via = new AbortController(); try { const r = await fetch('./diretta', { signal: via.signal, headers: { Accept: 'text/event-stream' } }), si = r.ok && !!r.headers.get('content-type')?.startsWith('text/event-stream'); via.abort(); if (!si || filo) return } catch { return }
+  filo = new EventSource('./diretta'); filo.onmessage = e => { try { useDiretta.setState(leggiOnda(JSON.parse(e.data as string) as Onda, useDiretta.getState()), true) } catch { /* un messaggio storto non ferma la diretta */ } }
+  filo.onerror = () => { const d = useDiretta.getState(); if (d.stato !== 'cerco') useDiretta.setState({ ...d, stato: d.partita ? 'perso' : 'cerco', lotta: null }) }
+}

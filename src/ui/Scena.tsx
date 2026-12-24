@@ -4,6 +4,7 @@ import { LUOGHI, luogo } from '../data/luoghi'
 import { FERMATE } from '../data/fermate'
 import { useM, useStato, useTempo, useVista } from '../lib/stato'
 import { atmosfera, suona } from '../lib/suoni'
+import { useLuogoVivo } from '../sezioni/Dal3ds'
 
 let mondo: Mondo | null = null
 export const ilMondo = () => mondo
@@ -13,7 +14,7 @@ const SOGLIA = [170, 92, 76, 62, 52]
 export function Scena({ margine }: { margine: number }) {
   const tela = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), [pronto, setPronto] = useState(false), [senza, setSenza] = useState(false)
   const m = useM(), reale = useStato(s => s.m), trovati = useStato(s => s.trovati), libero = useStato(s => s.libero), calmo = useStato(s => s.calmo), iniziato = useStato(s => s.iniziato), rete = useStato(s => s.immagini), effetti = useStato(s => s.effetti), compagno = useStato(s => s.squadra[0]?.id ?? { erba: 495, fuoco: 498, acqua: 501 }[s.starter]), vivo = useVista(v => v.vivo)
-  const { stagione, momento, meteo } = useTempo(), sel = useVista(v => v.luogo), cinema = useVista(v => v.cinema), prima = useRef(true), apparso = useRef(false)
+  const { stagione, momento, meteo } = useTempo(), sel = useVista(v => v.luogo), cinema = useVista(v => v.cinema), prima = useRef(true), apparso = useRef(false), dove = useLuogoVivo()
   useEffect(() => {
     let via = false, ro: ResizeObserver | undefined
     void import('../world/mondo').then(({ Mondo }) => {
@@ -41,7 +42,7 @@ export function Scena({ margine }: { margine: number }) {
     }).catch(() => setSenza(true))
     return () => { via = true; ro?.disconnect(); mondo?.chiudi(); mondo = null }
   }, [])
-  useEffect(() => { if (pronto) { mondo!.aggiorna({ m: reale, stagione, momento, meteo, trovati, tutto: libero, rete, compagno: iniziato ? compagno : null }, prima.current); prima.current = false } }, [pronto, reale, stagione, momento, meteo, trovati, libero, rete, compagno, iniziato])
+  useEffect(() => { if (pronto) { mondo!.aggiorna({ m: reale, stagione, momento, meteo, trovati, tutto: libero, rete, compagno: iniziato ? compagno : null, dove }, prima.current); prima.current = false } }, [pronto, reale, stagione, momento, meteo, trovati, libero, rete, compagno, iniziato, dove])
   useEffect(() => { if (pronto) mondo!.effetti = effetti }, [pronto, effetti])
   useEffect(() => { if (pronto) mondo!.pausa = !!vivo }, [pronto, vivo])
   useEffect(() => { if (pronto) mondo!.calmo = calmo }, [pronto, calmo])

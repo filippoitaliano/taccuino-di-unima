@@ -26,7 +26,7 @@ function luceDi(o: Momento, w: Meteo): Luce {
   velate.set(k, n); return n
 }
 const NEBBIA: Record<Meteo, [number, number]> = { sereno: [130, 300], nuvole: [110, 270], pioggia: [70, 200], temporale: [60, 180], neve: [70, 200], nebbia: [30, 105], sabbia: [40, 130] }
-export interface StatoMondo { m: number; stagione: number; momento: Momento; meteo: Meteo; trovati: string[]; tutto: boolean; rete: boolean; compagno: number | null }
+export interface StatoMondo { m: number; stagione: number; momento: Momento; meteo: Meteo; trovati: string[]; tutto: boolean; rete: boolean; compagno: number | null; /** dove si trova davvero chi gioca, se il 3DS lo dice */ dove: string | null }
 interface Volo { t: number; dur: number; da: THREE.Vector3; a: THREE.Vector3; cda: THREE.Vector3; ca: THREE.Vector3; fine?: () => void }
 const molla = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t) * Math.cos(t * 9.5))
 const dolce = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
@@ -42,7 +42,7 @@ export class Mondo {
   private nuvole: THREE.InstancedMesh; private puff: { x: number; y: number; z: number; s: number; f: number; loc: number; v: number }[] = []
   private punti: { mesh: THREE.InstancedMesh; p: { a: number; b: number; m: THREE.Matrix4; v: number; d: number }[] }
   private segna = new THREE.Group(); private anello: THREE.Mesh; private fogli: { id: string; o: THREE.Group; l: number }[] = []
-  private aria: THREE.Points; private ariaV: Float32Array; private stato: StatoMondo = { m: 0, stagione: 0, momento: 'giorno', meteo: 'sereno', trovati: [], tutto: false, rete: false, compagno: null }
+  private aria: THREE.Points; private ariaV: Float32Array; private stato: StatoMondo = { m: 0, stagione: 0, momento: 'giorno', meteo: 'sereno', trovati: [], tutto: false, rete: false, compagno: null, dove: null }
   private volo: Volo | null = null; private vivo = true; private t0 = performance.now(); private t = 0; private w = 1; private h = 1; private lento = 0; private dpr: number
   private margine = { dx: 0 }; private fulmine: THREE.Line | null = null; private scossa = 0; titolo = false; calmo: boolean; pausa = false; fisso = false
   suEtichette: ((p: { id: string; x: number; y: number; v: boolean; vic: number }[]) => void) | null = null
@@ -179,9 +179,9 @@ export class Mondo {
     if (n.meteo !== p.meteo || stag) { am.map = piove ? this.goccia : this.fiocco; am.needsUpdate = true; am.color.set(piove ? '#e2f0ff' : w === 'neve' ? '#ffffff' : w === 'sabbia' ? '#ecc27a' : ['#f7a9c4', '#fff3b0', '#e58a45', '#ffffff'][n.stagione]); am.size = piove ? 2.3 : w === 'neve' ? 0.42 : w === 'sabbia' ? 0.26 : [0.46, 0.2, 0.52, 0.3][n.stagione] }
     if (subito) this.applicaLuce(luceDi(n.momento, n.meteo), 1) // chi apre di notte trova già la notte
     this.sporco = true
-    const f = luogo(FERMATE[n.m].luogo), q = Math.max(0.1, quota(f.x, f.y)); this.casa.copy(inScena(f.x, f.y, q)); if (subito) this.segna.position.copy(this.casa)
+    const f = luogo(n.dove ?? FERMATE[n.m].luogo), q = Math.max(0.1, quota(f.x, f.y)); this.casa.copy(inScena(f.x, f.y, q)); if (subito) this.segna.position.copy(this.casa)
     this.fogli.forEach(x => { x.o.visible = !n.trovati.includes(x.id) && this.bersaglio[x.l] === 1 })
-    if (n.m !== p.m || n.rete !== p.rete || n.compagno !== p.compagno || n.tutto !== p.tutto || stag || subito) this.fauna.imposta(n.tutto ? FERMATE.length - 1 : n.m, n.stagione, n.rete, i => this.bersaglio[i] === 1, n.compagno ? { id: n.compagno, x: f.x + 1.6, y: f.y + 2.2 } : null)
+    if (n.m !== p.m || n.rete !== p.rete || n.compagno !== p.compagno || n.dove !== p.dove || n.tutto !== p.tutto || stag || subito) this.fauna.imposta(n.tutto ? FERMATE.length - 1 : n.m, n.stagione, n.rete, i => this.bersaglio[i] === 1, n.compagno ? { id: n.compagno, x: f.x + 1.6, y: f.y + 2.2 } : null)
   }
   set effetti(v: boolean) { this.film.accesa = v; this.misura() }
   private sporco = true; private casa = new THREE.Vector3()

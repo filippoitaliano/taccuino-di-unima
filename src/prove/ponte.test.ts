@@ -1,0 +1,69 @@
+import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { createServer } from 'node:http'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { afterAll, describe, expect, it } from 'vitest'
+import { avviaPonte } from '../../ponte/ponte'
+import { fintoDs } from '../../ponte/finto3ds.mjs'
+import { fondi, leggiOnda, novita, type Diretta } from '../lib/diretta'
+import type { Onda } from '../lib/pezzi'
+import { VUOTO } from '../lib/stato'
+
+const dove = (p: string) => new URL(p, import.meta.url).pathname, FINE: (() => void)[] = []; afterAll(() => FINE.forEach(f => f()))
+type Ponte = ReturnType<typeof avviaPonte>
+/** Aspetta che la diretta dica una cosa. */
+const finche = (p: Ponte, ok: (d: Diretta) => boolean, ms = 6000) => new Promise<Diretta>((si, no) => { let d = leggiOnda(p.onda()); if (ok(d)) return si(d); const via = p.ascolta((o: Onda) => { d = leggiOnda(o, d); if (ok(d)) { clearTimeout(t); via(); si(d) } }), t = setTimeout(() => { via(); no(Error('non è arrivato: ' + JSON.stringify({ ...d, partita: d.partita && { m: d.partita.medaglie, ps: d.partita.squadra.map(x => x.ps) } }))) }, ms) })
+
+describe('ponte e diretta, con un 3DS finto', () => {
+  it('segue una partita dal titolo alla medaglia, e si accorge quando il 3DS tace', async () => {
+    const p = avviaPonte({ porta: 52601, indirizzo: '127.0.0.1', battito: 150, silenzio: 700 }); await p.pronto; const ds = fintoDs({ porta: 52601, passo: 3 }); FINE.push(() => { ds.chiudi(); p.chiudi() })
+    ds.mappa(28); const a = await finche(p, d => d.stato === 'gioco' && d.luogo === 'castelia-city'); expect([a.partita!.nome, a.partita!.squadra.length, a.lotta]).toEqual(['Zoè', 6, null])
+    ds.lotta([[[499, 7, 103, 31], [520, 78, 78, 28]], [[554, 40, 62, 21], [551, 50, 50, 20]]]); const b = await finche(p, d => !!d.lotta); expect(b.lotta).toEqual({ mio: [{ id: 499, ps: 7, psMax: 103, liv: 31 }], suo: [{ id: 554, ps: 40, psMax: 62, liv: 21 }] }); expect(b.partita!.squadra[0].ps).toBe(7) // l'avversario in panchina non si vede
+    ds.lotta([[[499, 7, 103, 31], [520, 78, 78, 28]], [[554, 40, 62, 21], [551, 50, 50, 20]]], 1); expect((await finche(p, d => d.lotta?.suo.length === 2)).lotta!.mio).toHaveLength(2)
+    ds.lotta([[[1, 7, 103, 31]], [[554, 40, 62, 21]]]); expect((await finche(p, d => !d.lotta)).stato).toBe('gioco') // memoria vecchia: davanti non c'è uno dei nostri
+    ds.medaglie(4); expect((await finche(p, d => d.partita?.medaglie === 15)).partita!.medaglie).toBe(15)
+    ds.titolo(true); await finche(p, d => d.stato === 'titolo'); ds.titolo(false); await finche(p, d => d.stato === 'gioco'); ds.zitto(true); const z = await finche(p, d => d.stato === 'perso'); expect(z.ponte).toBe(true); ds.zitto(false); await finche(p, d => d.stato === 'gioco')
+  })
+  it('scarta i messaggi che non sono suoi', async () => {
+    const p = avviaPonte({ porta: 52602, indirizzo: '127.0.0.1' }); await p.pronto; FINE.push(p.chiudi); const { createSocket } = await import('node:dgram'), s = createSocket('udp4'), t = (b: Buffer) => new Promise(ok => s.send(b, 52602, '127.0.0.1', ok))
+    const testa = (tipo: number, a: number, gioco = 'IRAI', n = 0) => { const b = Buffer.alloc(20 + n); b.write('TUN1', 'latin1'); b[4] = tipo; b[5] = 1; b.write(gioco, 8, 'latin1'); b.writeUInt32LE(a, 12); return b }
+    await t(Buffer.from('ciao')); await t(Buffer.alloc(900)); await t(testa(1, 0, 'IREI')); await new Promise(r => setTimeout(r, 60)); expect(p.onda().stato).toBe('cerco'); await t(testa(2, 0xffffffff, 'IRAI', 900)); await t(testa(2, 0x18e07, 'IRAI', 896)); await t(testa(3, 0, 'IRAI', 5)); await new Promise(r => setTimeout(r, 60)); expect(p.onda().pezzi).toBeNull(); s.close()
+  })
+  it('parla al browser con EventSource e lascia passare il resto', async () => {
+    const p = avviaPonte({ porta: 52603, indirizzo: '127.0.0.1' }); await p.pronto; const h = createServer((q, r) => { if (!p.gestisci(q, r)) r.writeHead(404).end() }).listen(0, '127.0.0.1'); await new Promise(r => h.once('listening', r)); FINE.push(() => { p.chiudi(); h.close() }); const u = `http://127.0.0.1:${(h.address() as { port: number }).port}`
+    const via = new AbortController(), r = await fetch(u + '/diretta', { signal: via.signal }); expect(r.headers.get('content-type')).toMatch('event-stream'); const t = new TextDecoder().decode((await r.body!.getReader().read()).value); expect(JSON.parse(t.split('data: ')[1])).toMatchObject({ stato: 'cerco', pezzi: null }); via.abort()
+    expect((await fetch(u + '/altro')).status).toBe(404); expect((await fetch(u + '/diretta', { method: 'POST' })).status).toBe(405)
+  })
+})
+describe('dalla cartuccia al taccuino', () => {
+  const p = async () => { const { apriSav, leggiPartita } = await import('../lib/gen5'); return leggiPartita(apriSav(new Uint8Array(gunzipSync(readFileSync(dove('./campioni/bianco.sav.gz')))))) }
+  it('riempie un taccuino nuovo', async () => { const n = fondi(VUOTO, await p()); expect([n.iniziato, n.nome, n.starter, n.squadra.map(x => x.id)]).toEqual([true, 'Zoè', 'fuoco', [499, 507, 520, 529, 551]]); expect(Object.keys(n.visti)).toHaveLength(15) }) // l'uovo resta una sorpresa
+  it('aggiunge soltanto, e quando non c’è niente di nuovo non scrive', async () => { const x = await p(), n = { ...fondi({ ...VUOTO, iniziato: true, nome: 'Io', m: 25, presi: { 150: 1 }, visti: { 150: 1 } }, x) }; expect([n.m, n.nome, n.presi[150], n.presi[494]]).toEqual([25, 'Io', 1, 1]); expect(novita(n, x)).toEqual({}); expect(Object.keys(novita(n, { ...x, presi: [...x.presi, 509] }))).toEqual(['presi']) })
+  it('se la porta è già presa lo dice, e non resta appeso', async () => {
+    const a = avviaPonte({ porta: 52605, indirizzo: '127.0.0.1' }), detto: string[] = []; expect(await a.pronto).toBe(true); FINE.push(a.chiudi)
+    const b = avviaPonte({ porta: 52605, indirizzo: '127.0.0.1', avvisa: t => detto.push(t) }); expect(await b.pronto).toBe(false); expect(b.onda().stato).toBe('occupato'); expect(detto.join()).toMatch('già aperto'); b.chiudi()
+  })
+})
+
+const gcc = (() => { try { const d = mkdtempSync(join(tmpdir(), 'banco-')); FINE.push(() => rmSync(d, { recursive: true, force: true })); execFileSync('gcc', ['-m32', '-g', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-int-to-pointer-cast', '-fsanitize=undefined', '-fno-sanitize-recover', dove('../../mod3ds/prove/banco.c'), '-o', join(d, 'banco')], { stdio: 'pipe' }); for (const n of ['bianco', 'finito']) writeFileSync(join(d, n + '.sav'), gunzipSync(readFileSync(dove(`./campioni/${n}.sav.gz`)))); return d } catch (e) { if (process.env.BANCO) throw e; return null } })()
+describe.skipIf(!gcc)('il vero modulo del 3DS su una memoria finta', () => {
+  let b: ChildProcessWithoutNullStreams, fuori = ''; const di = (t: string) => b.stdin.write(t + '\n'), chiedi = async (t: string, r: RegExp) => { fuori = ''; di(t); for (let i = 0; i < 100; i++) { const x = fuori.match(r); if (x) return x; await new Promise(s => setTimeout(s, 20)) } throw Error('muto: ' + fuori) }
+  const accendi = (...a: string[]) => { b = spawn(join(gcc!, 'banco'), [...a, '127.0.0.1', '52604']); b.stdout.on('data', x => { fuori += x }); b.stderr.on('data', x => { fuori += x }); FINE.push(() => b.kill()) }
+  const hex = (n: number) => '0x' + (n >>> 0).toString(16)
+  it('italiano: trova la partita, manda tutto, segue mappa, lotta, medaglie e ritorno al titolo, senza mai scrivere', async () => {
+    const B = 0x0221bacc, p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); accendi('IRAI', hex(B), join(gcc!, 'bianco.sav')); const a = await finche(p, d => d.stato === 'gioco'); expect([a.partita!.nome, a.partita!.lingua, a.partita!.squadra.map(x => x.id), a.lotta]).toEqual(['Zoè', 4, [499, 507, 520, 529, 551, 636], null])
+    const [, i1] = await chiedi('impronta', /impronta (\w+)/); await new Promise(r => setTimeout(r, 600)); expect((await chiedi('impronta', /impronta (\w+)/))[1]).toBe(i1)
+    di(`mezza ${hex(B + 0x33d60)} ${hex(62)}`); expect((await finche(p, d => d.mappa === 62)).luogo).toBe('nimbasa-city')
+    // una lotta vera: per ogni lato i puntatori, e dietro ognuno la creatura con il suo legame alla squadra
+    const mostro = (o: number, id: number, max: number, ps: number, liv: number) => { di(`scrivi ${hex(o)} ${hex(o + 0x100)}`); di(`scrivi ${hex(o + 4)} 0`); di(`scrivi ${hex(o + 12)} ${hex(id | (max << 16))}`); di(`scrivi ${hex(o + 16)} ${hex(ps)}`); di(`scrivi ${hex(o + 24)} ${hex(liv)}`) }
+    mostro(0x02300000, 499, 103, 44, 31); mostro(0x02301000, 523, 80, 80, 27); di(`scrivi ${hex(B + 0x4dc8c)} 0x02300000`); di(`scrivi ${hex(B + 0x4dc8c + 0x1c)} 0x02301000`); const l = await finche(p, d => !!d.lotta); expect(l.lotta!.suo).toEqual([{ id: 523, ps: 80, psMax: 80, liv: 27 }]); expect(l.partita!.squadra[0].ps).toBe(44)
+    di(`scrivi 0x02301010 ${hex(12)}`); await finche(p, d => d.lotta?.suo[0].ps === 12); di(`scrivi 0x02301004 0x02300000`); expect((await finche(p, d => d.lotta?.suo.length === 0)).lotta!.mio).toHaveLength(1) // un avversario con Illusione non si svela
+    di(`scrivi ${hex(B + 0x4dc8c)} 0x12345678`); await finche(p, d => !d.lotta); di(`mezza ${hex(B + 0x21204)} 0x1f`); await finche(p, d => d.partita?.medaglie === 31)
+    di(`carica ${join(gcc!, 'finito.sav')} ${hex(B)}`); await finche(p, d => !!d.partita?.finito); di(`vuota ${hex(B)}`); await finche(p, d => d.stato === 'titolo'); di(`carica ${join(gcc!, 'bianco.sav')} ${hex(B)}`); await finche(p, d => d.stato === 'gioco')
+    const c = await chiedi('conta', /mandati (\d+) massimo (\d+)/); expect(+c[2]).toBeLessThanOrEqual(972); di('fine'); p.chiudi()
+  }, 25000)
+  it('se la partita non è dove dice la tabella, la cerca', async () => { const p = avviaPonte({ porta: 52604, indirizzo: '127.0.0.1', battito: 500 }); await p.pronto; FINE.push(p.chiudi); accendi('IRAI', '0x0221c844', join(gcc!, 'bianco.sav')); expect((await finche(p, d => d.stato === 'gioco')).partita!.nome).toBe('Zoè'); expect((await chiedi('conta', /base (\w+)/))[1]).toBe('221c844'); di('fine'); p.chiudi() }, 15000)
+  it('con un altro gioco sta fermo e non tiene accesa la rete', async () => { accendi('ADAI', '0x0221bacc', join(gcc!, 'bianco.sav')); await new Promise(r => setTimeout(r, 300)); expect(fuori).toMatch('gioco 0 voluta 0 riprova 0'); expect((await chiedi('conta', /mandati (\d+)/))[1]).toBe('0'); di('fine') })
+})

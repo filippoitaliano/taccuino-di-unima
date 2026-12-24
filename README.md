@@ -18,6 +18,7 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 - **Strumenti**: calcolatore di cattura, tabella dei tipi, cose da raccogliere, stagioni, «Indovina chi».
 - Musica e suoni d'ambiente generati dal vivo, uso senza rete.
 - **Salvataggi:** automatici a ogni fermata e medaglia, a mano quando vuoi (pulsante sulla mappa o Ctrl+S), da caricare, annullare, scaricare e riaprire altrove.
+- **Dal 3DS** (sperimentale): la partita vera in diretta sul taccuino, attraverso il Wi-Fi di casa. Oppure si apre il file .sav.
 
 ## Avvio
 
@@ -25,6 +26,8 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 npm install
 npm run dev      # sviluppo
 npm run build    # versione finale in dist/
+npm run gioca    # versione finale, aperta anche al telefono e al 3DS
+npm run finto3ds # un 3DS finto, per vedere la diretta senza console
 npm test         # include il controllo automatico degli spoiler
 ```
 
@@ -41,6 +44,15 @@ Ogni fermata raggiunta lascia un salvataggio automatico; gli altri li fai tu, co
 I salvataggi restano nel browser in cui li fai. «Scarica tutto» crea un file `.json` con l'intero elenco e le immagini aggiunte da te: si riapre su un altro dispositivo dalla copertina («Ho già un salvataggio») o dalla pagina Salvataggi. Importare aggiunge all'elenco e non tocca la partita in corso; se un salvataggio importato va più avanti di te, il suo nome resta coperto finché non lo carichi.
 
 La logica è in `src/lib/salvataggi.ts`, le prove in `src/prove/salvataggi.test.ts`.
+
+## Dal 3DS
+
+La sezione «Dal 3DS» mostra luogo, squadra con i PS veri e avversario in lotta, e fa avanzare il viaggio quando vinci una medaglia. Aggiunge soltanto: non toglie mai niente dal taccuino, e prima di seguire una partita ne salva una copia.
+
+- **Con il file .sav**, da subito: si apre in «Salvataggi» o in «Dal 3DS». Viene letto nel browser e resta sul dispositivo.
+- **In diretta**: serve un modulo sulla scheda SD e il computer acceso con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Sul 3DS vero non è ancora stato provato.
+
+Il ponte vive in `ponte/`, il lettore della partita in `src/lib/gen5.ts`, il modulo in `mod3ds/`. Su un hosting statico il ponte non c'è e resta la lettura del .sav.
 
 ## Come si vede bene
 

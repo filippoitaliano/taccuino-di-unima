@@ -8,7 +8,7 @@ import { DEX, MOSSE } from './dati'
 import { NOMI_METEO, NOMI_MOMENTO, meteoDi, momentoDi, stagioneDi, type Meteo, type Momento } from './tempo'
 
 export interface Membro { id: number; liv: number; mosse: number[] }
-export type Sezione = 'viaggio' | 'luoghi' | 'pokedex' | 'squadra' | 'sfide' | 'leggende' | 'strumenti' | 'salvataggi' | 'opzioni'
+export type Sezione = 'viaggio' | 'luoghi' | 'pokedex' | 'squadra' | 'sfide' | 'leggende' | 'strumenti' | 'diretta' | 'salvataggi' | 'opzioni'
 export interface Salvataggio {
   partita: string // distingue un viaggio dall'altro
   iniziato: boolean; nome: string; starter: 'erba' | 'fuoco' | 'acqua'; m: number; libero: boolean

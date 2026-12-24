@@ -16,12 +16,13 @@ import { Sfide } from './sezioni/Sfide'
 import { Leggende } from './sezioni/Leggende'
 import { Strumenti } from './sezioni/Strumenti'
 import { Salvataggi, salvaOra } from './sezioni/Salvataggi'
+import { Dal3ds, Filo, StrisciaViva } from './sezioni/Dal3ds'
 import { Opzioni } from './sezioni/Opzioni'
 import { AvvisoBreve } from './ui/AvvisoBreve'
 import { scatta, useSalva } from './lib/salvataggi'
 
 const Vivo = lazy(() => import('./ui/Vivo'))
-const SEZ: [Sezione, string, () => React.ReactNode][] = [['viaggio', 'Viaggio', Viaggio], ['luoghi', 'Luoghi', Luoghi], ['pokedex', 'Pokédex', Pokedex], ['squadra', 'Squadra', Squadra], ['sfide', 'Sfide', Sfide], ['leggende', 'Leggende', Leggende], ['strumenti', 'Strumenti', Strumenti], ['salvataggi', 'Salvataggi', Salvataggi], ['opzioni', 'Opzioni', Opzioni]]
+const SEZ: [Sezione, string, () => React.ReactNode][] = [['viaggio', 'Viaggio', Viaggio], ['luoghi', 'Luoghi', Luoghi], ['pokedex', 'Pokédex', Pokedex], ['squadra', 'Squadra', Squadra], ['sfide', 'Sfide', Sfide], ['leggende', 'Leggende', Leggende], ['strumenti', 'Strumenti', Strumenti], ['diretta', 'Dal 3DS', Dal3ds], ['salvataggi', 'Salvataggi', Salvataggi], ['opzioni', 'Opzioni', Opzioni]]
 export function App() {
   const s = useStato(), v = useVista(), { stagione, momento, meteo } = useTempo(), pan = useRef<HTMLDivElement>(null), [largo, setLargo] = useState(innerWidth), [alt, setAlt] = useState(54), [pieno, setPieno] = useState(false)
   const { scuro, css } = tavolozza(stagione, momento, meteo, s.tema), telefono = largo < 900, Sez = SEZ.find(x => x[0] === v.sez)![2]
@@ -41,7 +42,7 @@ export function App() {
     <div className={'app' + (nascosto ? ' senza-pannello' : '') + (telefono ? ' telefono' : '')} style={{ '--pannello': telefono ? alt + 'dvh' : larghezza + 'px' } as React.CSSProperties}>
       <div className="schermo"><Scena margine={telefono || nascosto ? 0 : larghezza} />
         {!nascosto && <><button className="targa insegna" onClick={() => { suona.tic(); ilMondo()?.vai(FERMATE[s.m].luogo, { dist: 46 }) }}><b>{FERMATE[s.m].nome}</b><span>{STAGIONI[stagione]}, {NOMI_MOMENTO[momento].toLowerCase()}, {NOMI_METEO[meteo].toLowerCase()}</span></button>
-          <button className="apri-cielo" aria-label="Cambia ora, stagione e tempo" aria-expanded={v.cielo} onClick={() => { suona.tic(); v.vai({ cielo: !v.cielo }) }}><Finestra stagione={stagione} momento={momento} meteo={meteo} /></button>{v.cielo && <ScegliCielo />}
+          <button className="apri-cielo" aria-label="Cambia ora, stagione e tempo" aria-expanded={v.cielo} onClick={() => { suona.tic(); v.vai({ cielo: !v.cielo }) }}><Finestra stagione={stagione} momento={momento} meteo={meteo} /></button>{v.cielo && <ScegliCielo />}<StrisciaViva />
           <div className="comandi"><button aria-label="Salva adesso" title="Salva adesso (Ctrl+S)" onClick={() => salvaOra()}><svg viewBox="0 0 20 20" aria-hidden><path d="M3 3h11l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M6.5 3v4.5h6V3M6 17v-5.5h8V17" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg></button><button aria-label="Avvicina" onClick={() => ilMondo()?.zoom(0.68)}>+</button><button aria-label="Allontana" onClick={() => ilMondo()?.zoom(1.45)}>−</button><button aria-label={s.audio ? 'Spegni la musica' : 'Accendi la musica'} aria-pressed={s.audio} onClick={() => { s.set({ audio: !s.audio }); musica(!s.audio) }}><svg viewBox="0 0 20 20" aria-hidden><path d="M8 15V5l8-2v10" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="6" cy="15" r="2.4" fill="currentColor" /><circle cx="14" cy="13" r="2.4" fill="currentColor" />{!s.audio && <path d="M2 2l16 16" stroke="currentColor" strokeWidth="1.8" />}</svg></button></div></>}
       </div>
       {!s.iniziato && <Inizio />}
@@ -50,7 +51,7 @@ export function App() {
         <nav aria-label="Sezioni">{SEZ.map(([k, n]) => <button key={k} className={v.sez === k ? 'si' : ''} aria-current={v.sez === k ? 'page' : undefined} onClick={() => apri(k)}>{n}</button>)}</nav>
         <Aria /><div className="contenuto" ref={pan} key={v.sez}>{s.iniziato && <Sez />}</div>
       </aside>
-      <Cinema />
+      <Filo /><Cinema />
       <AvvisoBreve />
       {v.vivo && <Suspense fallback={<div className="dalvivo" />}><Vivo scelta={v.vivo} key={JSON.stringify(v.vivo)} /></Suspense>}
     </div>

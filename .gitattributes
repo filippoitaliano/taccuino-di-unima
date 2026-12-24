@@ -1,0 +1,3 @@
+# Patch e script girano su Linux anche da un clone fatto su Windows.
+mod3ds/** text=auto eol=lf
+*.gz binary

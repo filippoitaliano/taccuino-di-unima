@@ -31,7 +31,14 @@ npm run finto3ds # un 3DS finto, per vedere la diretta senza console
 npm test         # include il controllo automatico degli spoiler
 ```
 
-`dist/` è un sito statico: va bene qualsiasi hosting. Vercel, Netlify e Cloudflare Pages accettano repository privati nel piano gratuito; GitHub Pages da un repository privato richiede un piano a pagamento. Dal telefono, «Aggiungi a schermata Home» lo installa come app.
+`dist/` è un sito statico: va bene qualsiasi hosting. Dal telefono, «Aggiungi a schermata Home» lo installa come app.
+
+## Rilascio
+
+- **Sito, su Render.** `render.yaml` descrive il servizio: a ogni push su `main` Render rifà i controlli (`npm run test:sito`), costruisce e pubblica. La prima volta si collega dal pannello di Render con *New*, *Blueprint*, scegliendo questo repository. L'indirizzo è pubblico, ma chiede ai motori di ricerca di non elencarlo.
+- **File per il 3DS, su GitHub Actions.** `.github/workflows/mod-3ds.yml` parte quando cambia la mod, oppure a mano. Prova il modulo, poi compila tutto e lascia `scheda-SD` da scaricare.
+
+La diretta dal 3DS non passa da Render: serve `npm run gioca` in casa. I salvataggi del sito e quelli di `localhost` sono separati, si spostano con «Scarica tutto».
 
 ## Niente spoiler, sul serio
 

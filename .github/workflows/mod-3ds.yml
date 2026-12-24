@@ -1,16 +1,51 @@
-# Parte solo a mano: scheda Actions, «File per il 3DS», Run workflow. I file pronti si scaricano dalla pagina dell'esecuzione.
+# Costruisce i file per la scheda SD del 3DS quando cambia la mod, o a mano da Actions, «File per il 3DS», Run workflow.
+# Il risultato si scarica in fondo alla pagina dell'esecuzione: «scheda-SD». Il sito non passa di qui: lo pubblica Render (render.yaml).
 name: File per il 3DS
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - mod3ds/**
+      - "!mod3ds/**.md"
+      - ponte/**
+      - src/lib/pezzi.ts
+      - src/lib/gen5.ts
+      - src/lib/diretta.ts
+      - .github/workflows/mod-3ds.yml
 permissions:
   contents: read
+concurrency:
+  group: mod-3ds
+  cancel-in-progress: true
 jobs:
+  prove:
+    name: Prove del modulo e del ponte
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-multilib
+      - run: npm ci
+      - name: Il vero modulo su una memoria finta
+        run: npx vitest run src/prove/ponte.test.ts src/prove/gen5.test.ts
+        env:
+          BANCO: 1
   costruisci:
+    name: Scheda SD
+    needs: prove
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t taccuino-3ds mod3ds
-      - run: docker run --rm -v "$PWD":/t taccuino-3ds
+      - name: Ambiente
+        run: docker build -t taccuino-3ds mod3ds
+      - name: Compila
+        run: docker run --rm -v "$PWD":/t taccuino-3ds
       - uses: actions/upload-artifact@v7
         with:
           name: scheda-SD

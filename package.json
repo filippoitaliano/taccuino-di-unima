@@ -9,7 +9,8 @@
     "preview": "vite preview --host",
     "gioca": "vite build && vite preview --host --port 5173 --strictPort",
     "finto3ds": "node ponte/finto3ds.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:sito": "vitest run --exclude src/prove/ponte.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/alegreya": "^5.3.1",

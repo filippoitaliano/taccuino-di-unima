@@ -16,7 +16,7 @@ Se vuoi solo aggiornare il taccuino ogni tanto, non serve niente di tutto questo
 
 ## 1. Costruisci i file per la scheda SD
 
-**Da GitHub**, senza installare niente: nel repository apri *Actions*, scegli *File per il 3DS*, premi *Run workflow*. Alla fine scarica `scheda-SD` dalla pagina dell'esecuzione.
+**Da GitHub**, senza installare niente: nel repository apri *Actions*, scegli *File per il 3DS* e apri l'esecuzione più recente con la spunta verde. In fondo alla pagina scarica `scheda-SD`. I file scadono dopo 90 giorni: se non ci sono più, premi *Run workflow* e aspetta la spunta.
 
 **Oppure sul computer**, con Docker, dalla cartella del progetto:
 

@@ -1,0 +1,22 @@
+# Sito statico su Render: ogni push su main lo ripubblica.
+# Prima dei file ci sono i controlli (tipi, spoiler, contrasto, salvataggi): se uno fallisce, resta in linea la versione di prima.
+# Niente riscrittura verso index.html: le pagine del taccuino non cambiano indirizzo, e un file mancante deve dare 404.
+services:
+  - type: web
+    name: taccuino-di-unima
+    runtime: static
+    buildCommand: npm ci --include=dev && npm run test:sito && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: commit
+    buildFilter:
+      ignoredPaths:
+        - mod3ds/**
+        - .github/**
+        - "**/*.md"
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

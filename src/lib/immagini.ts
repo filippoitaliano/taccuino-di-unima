@@ -1,0 +1,21 @@
+// Nel progetto non c'è nessuna immagine di gioco. Due fonti facoltative, a scelta di chi usa l'app:
+// 1. gli sprite serviti in rete dal progetto PokeAPI, caricati dal browser solo se l'opzione è accesa;
+// 2. immagini proprie, salvate soltanto su questo dispositivo.
+import { useEffect, useState } from 'react'
+const BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'
+export const urlSprite = (id: number, animato = false) => BASE + 'versions/generation-v/black-white/' + (animato ? `animated/${id}.gif` : `${id}.png`)
+export const urlTavola = (id: number) => BASE + `other/official-artwork/${id}.png`
+export const urlVerso = (id: number) => `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/legacy/${id}.ogg`
+export const provaRete = () => new Promise<boolean>(ok => { const i = new Image(), t = setTimeout(() => ok(false), 9000); i.onload = () => { clearTimeout(t); ok(true) }; i.onerror = () => { clearTimeout(t); ok(false) }; i.src = urlSprite(495) })
+
+let db: Promise<IDBDatabase> | null = null
+const apri = () => (db ??= new Promise((ok, no) => { const r = indexedDB.open('taccuino-immagini', 1); r.onupgradeneeded = () => r.result.createObjectStore('i'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) }))
+const memo = new Map<string, string>(), ascolto = new Set<() => void>()
+export async function salvaMia(k: string, f: Blob | null) {
+  const d = await apri(), s = d.transaction('i', 'readwrite').objectStore('i')
+  await new Promise<void>((ok, no) => { const r = f ? s.put(f, k) : s.delete(k); r.onsuccess = () => ok(); r.onerror = () => no(r.error) })
+  if (memo.has(k)) URL.revokeObjectURL(memo.get(k)!); if (f) memo.set(k, URL.createObjectURL(f)); else memo.delete(k); ascolto.forEach(x => x())
+}
+let caricate = false
+async function carica() { if (caricate) return; caricate = true; try { const d = await apri(), s = d.transaction('i').objectStore('i'); const c = s.openCursor(); c.onsuccess = () => { const q = c.result; if (q) { memo.set(String(q.key), URL.createObjectURL(q.value as Blob)); q.continue() } else ascolto.forEach(x => x()) } } catch { /* senza archivio si resta ai sigilli */ } }
+export function useMia(k: string) { const [, n] = useState(0); useEffect(() => { const f = () => n(x => x + 1); ascolto.add(f); void carica(); return () => { ascolto.delete(f) } }, []); return memo.get(k) ?? null }

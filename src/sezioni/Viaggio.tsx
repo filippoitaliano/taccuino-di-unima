@@ -1,0 +1,52 @@
+import { useState } from 'react'
+import { FERMATE, ULTIMA } from '../data/fermate'
+import { FOGLI, LEGGENDE } from '../data/leggende'
+import { SFIDE } from '../data/sfide'
+import { LUOGHI, luogo } from '../data/luoghi'
+import { useStato, useTempo, useVista } from '../lib/stato'
+import { NOMI_MOMENTO, STAGIONI } from '../lib/tempo'
+import { suona } from '../lib/suoni'
+import { ilMondo } from '../ui/Scena'
+import { Intervista } from '../ui/Inizio'
+import { Ritratto, Timbro, TIPO_MEDAGLIA } from '../ui/base'
+
+export const sfidaAttiva = (m: number, starter: string) => SFIDE.filter(s => s.m <= m && s.fine > m && (!s.starter || s.starter === starter))
+export function arriva(m: number) {
+  const s = useStato.getState(); if (m <= s.m || m > ULTIMA) return
+  s.set({ m, vinte: [...new Set([...s.vinte, ...SFIDE.filter(x => x.fine <= m).map(x => x.id)])] })
+  suona.fermata(); useVista.getState().vai({ cinema: { tipo: 'fermata', m }, luogo: null })
+  ilMondo()?.vai(FERMATE[m].luogo, { dist: 40, dur: 3.6, pol: 1 }); if ([21, 24, 27, 29].includes(m)) setTimeout(() => ilMondo()?.tuono(FERMATE[m].luogo), 2600)
+}
+export function Viaggio() {
+  const s = useStato(), { stagione, momento, ora } = useTempo(), vai = useVista(v => v.vai), [cambia, setCambia] = useState(false), fisso = s.momento !== null || s.stagione !== null, m = s.m, f = FERMATE[m], p = FERMATE[m + 1]
+  const sf = sfidaAttiva(m, s.starter), nuove = LEGGENDE.filter(l => l.m <= m && !l.nascosta && !s.letti.includes(l.id)), fogli = FOGLI.filter(x => luogo(x.l).m <= m && !s.trovati.includes(x.id)).length
+  const oggi: string[] = []
+  if (ora.getDay() === 5 && m >= 27) oggi.push('È venerdì: nei sotterranei del Cantiere dei Sogni c’è una Musharna speciale.')
+  if (ora.getDay() === 5 && m >= 22) oggi.push('Venerdì sera i motociclisti si ritrovano sul Ponte Propulsione.')
+  if ((ora.getDay() === 0 || ora.getDay() === 6) && m >= 12) oggi.push('Fine settimana: a Roteolia si scambiano strumenti.')
+  if (stagione === 3 && m >= 18) oggi.push('Inverno: la neve apre strade nuove a Mistralopoli, sul Monte Vite e alla Torre Dragospira.')
+  if (stagione === 1 && m >= 27) oggi.push('Estate: a Spiraria ci sono i villeggianti, tutti da sfidare.')
+  if (cambia) return <section className="sez"><Intervista fine={x => { setCambia(false); s.set({ m: x, vinte: SFIDE.filter(y => y.fine <= x).map(y => y.id) }); ilMondo()?.vai(FERMATE[x].luogo) }} /><button className="testo" onClick={() => setCambia(false)}>Lascia tutto com’è</button></section>
+  return (
+    <section className="sez">
+      <header className="testata"><h1>{f.nome}</h1><p className="voce">{f.eco}</p></header>
+      <div className="orologio"><b>{STAGIONI[stagione]}</b><span>{NOMI_MOMENTO[momento]}{fisso ? ', come hai scelto tu' : ', ' + ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>{oggi.map(o => <p key={o}>{o}</p>)}</div>
+      <h2>Adesso</h2>
+      <p className="grande-testo">{f.fare}</p>
+      {sf.map(x => <button key={x.id} className="riga-azione" onClick={() => vai({ sez: 'sfide', sfida: x.id })}><b>{x.nome}</b><span>{x.ruolo}</span><em>Prepara la sfida</em></button>)}
+      {p && <button className="primario grande largo" onClick={() => arriva(m + 1)}>{p.medaglia ? 'Ho vinto la ' + p.nome.toLowerCase() : p.nome.startsWith('La ') || p.nome === 'Campione' || p.nome === 'Superquattro' || p.nome === 'Titoli di coda' ? 'Fatto, vado avanti' : 'Fermata raggiunta: ' + p.nome}</button>}
+      <h2>La tua linea</h2>
+      <ol className="linea">
+        {FERMATE.slice(0, m + 1).map((x, i) => ({ x, i })).slice(-4).map(({ x, i }) => <li key={i} className={i === m ? 'qui' : ''}><button onClick={() => ilMondo()?.vai(x.luogo)}><b>{x.nome}</b>{i === m && <span>Sei qui</span>}</button></li>)}
+        {p && <li className="dopo"><div><b>{p.nome}</b><span>Prossima fermata, squadra intorno al livello {p.liv}</span></div></li>}
+        {m + 2 <= ULTIMA && <li className="nebbia"><div><b>{ULTIMA - m - 1} fermate nella nebbia</b><span>Si scoprono quando ci arrivi</span></div></li>}
+      </ol>
+      <button className="testo" onClick={() => setCambia(true)}>Non sono qui, correggi la fermata</button>
+      <h2>Medaglie</h2>
+      <div className="timbri">{FERMATE.filter(x => x.medaglia).map(x => <Timbro key={x.medaglia} nome={x.medaglia!} tipo={TIPO_MEDAGLIA[x.medaglia!]} preso={FERMATE.indexOf(x) <= m} />)}</div>
+      {s.squadra.length > 0 && <><h2>Con te</h2><div className="compagni">{s.squadra.map((x, i) => <button key={i} onClick={() => vai({ sez: 'pokedex', pkmn: x.id })} aria-label="Apri scheda"><Ritratto id={x.id} modo="vivo" /><span>Lv. {x.liv}</span></button>)}</div></>}
+      {(nuove.length > 0 || fogli > 0) && <><h2>Da scoprire</h2><ul className="puntini">{nuove.slice(0, 3).map(l => <li key={l.id}><button className="testo" onClick={() => vai({ cinema: { tipo: 'leggenda', id: l.id } })}>{l.titolo}</button> {l.sotto}</li>)}{fogli > 0 && <li>{fogli === 1 ? 'Un foglio luminoso è nascosto' : fogli + ' fogli luminosi sono nascosti'} sul plastico, nelle zone già aperte. Avvicinati e toccali.</li>}</ul></>}
+      <p className="nota">Taccuino di {s.nome}. {LUOGHI.filter(l => l.m <= m).length} luoghi aperti su {LUOGHI.length}.</p>
+    </section>
+  )
+}

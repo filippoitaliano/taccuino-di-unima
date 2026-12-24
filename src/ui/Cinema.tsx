@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react'
+import { FERMATE } from '../data/fermate'
+import { FOGLI, LEGGENDE } from '../data/leggende'
+import { LUOGHI } from '../data/luoghi'
+import { useStato, useVista } from '../lib/stato'
+import { DEX, daQuando } from '../lib/dati'
+import { suona } from '../lib/suoni'
+import { ilMondo } from './Scena'
+import { Timbro, TIPO_MEDAGLIA } from './base'
+
+export function Cinema() {
+  const c = useVista(v => v.cinema), vai = useVista(v => v.vai)
+  useEffect(() => { if (!c) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') vai({ cinema: null }) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [c, vai])
+  if (!c) return null
+  return <div className="sipario" role="dialog" aria-modal="true">{c.tipo === 'leggenda' ? <Racconto key={c.id} id={c.id} /> : c.tipo === 'fermata' ? <Arrivo m={c.m} /> : <Trovato id={c.id} />}</div>
+}
+function Racconto({ id }: { id: string }) {
+  const l = LEGGENDE.find(x => x.id === id)!, [i, setI] = useState(0), p = l.passi[i], vai = useVista(v => v.vai), ult = i === l.passi.length - 1
+  useEffect(() => { ilMondo()?.vai(p.l, { dist: 27 + (i % 2) * 7, az: (i % 3) * 0.55 - 0.5, pol: 1.02, dur: 3.2 }) }, [i, p.l])
+  const avanti = () => { suona.tic(); if (!ult) setI(i + 1); else { const s = useStato.getState(); if (!s.letti.includes(id)) s.set({ letti: [...s.letti, id] }); vai({ cinema: null }) } }
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') avanti(); if (e.key === 'ArrowLeft' && i) setI(i - 1) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) })
+  return <div className="racconto"><h2>{l.titolo}</h2><p key={i} className="voce">{p.t}</p>
+    <div className="passi"><button className="chiaro" onClick={() => vai({ cinema: null })}>Chiudi</button><span>{l.passi.map((_, k) => <i key={k} className={k <= i ? 'si' : ''} />)}</span><span className="destra">{i > 0 && <button className="chiaro" onClick={() => setI(i - 1)}>Indietro</button>}<button className="primario" autoFocus onClick={avanti}>{ult ? 'Fine' : 'Continua'}</button></span></div></div>
+}
+function Arrivo({ m }: { m: number }) {
+  const f = FERMATE[m], vai = useVista(v => v.vai), starter = useStato(s => s.m)
+  const luoghi = LUOGHI.filter(l => l.m === m).length, leg = LEGGENDE.filter(l => l.m === m).length, pk = DEX.filter(d => daQuando(d.id) === m).length
+  const voci = [luoghi && `${luoghi} ${luoghi > 1 ? 'luoghi' : 'luogo'} sul plastico`, pk && `${pk} Pokémon nel Pokédex`, leg && `${leg} ${leg > 1 ? 'leggende' : 'leggenda'} da ascoltare`].filter(Boolean)
+  return <div className="arrivo">{f.medaglia && <div className="stampa"><Timbro nome={f.medaglia} tipo={TIPO_MEDAGLIA[f.medaglia]} /></div>}<h2>{f.medaglia ? 'Medaglia ' + f.medaglia : f.nome}</h2><p className="voce">{f.eco}</p>
+    {voci.length > 0 && <p className="nuovi">Si aprono {voci.join(', ')}.</p>}<button className="primario grande" autoFocus onClick={() => { suona.tic(); vai({ cinema: null, sez: 'viaggio' }); ilMondo()?.vai(FERMATE[starter].luogo, { dist: 46 }) }}>Riprendi il viaggio</button></div>
+}
+function Trovato({ id }: { id: string }) {
+  const f = FOGLI.find(x => x.id === id)!, vai = useVista(v => v.vai), n = useStato(s => s.trovati.length)
+  return <div className="trovato"><div className="biglietto"><p>{f.t}</p><small>Foglio {n} di {FOGLI.length}</small></div><button className="primario" autoFocus onClick={() => vai({ cinema: null })}>Mettilo nel taccuino</button></div>
+}

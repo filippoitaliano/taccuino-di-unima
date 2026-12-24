@@ -1,0 +1,55 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Mondo } from '../world/mondo'
+import { LUOGHI, luogo } from '../data/luoghi'
+import { FERMATE } from '../data/fermate'
+import { useM, useStato, useTempo, useVista } from '../lib/stato'
+import { atmosfera, suona } from '../lib/suoni'
+
+let mondo: Mondo | null = null
+export const ilMondo = () => mondo
+const RANGO: Record<string, number> = { citta: 0, edificio: 1, rovina: 1, bosco: 2, grotta: 2, ponte: 3, acqua: 3, percorso: 4 }
+const SOGLIA = [170, 92, 76, 62, 52]
+
+export function Scena({ margine }: { margine: number }) {
+  const tela = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), [pronto, setPronto] = useState(false), [senza, setSenza] = useState(false)
+  const m = useM(), reale = useStato(s => s.m), trovati = useStato(s => s.trovati), libero = useStato(s => s.libero), calmo = useStato(s => s.calmo), iniziato = useStato(s => s.iniziato)
+  const { stagione, momento } = useTempo(), sel = useVista(v => v.luogo), cinema = useVista(v => v.cinema), prima = useRef(true), apparso = useRef(false)
+  useEffect(() => {
+    let via = false, ro: ResizeObserver | undefined
+    void import('../world/mondo').then(({ Mondo }) => {
+      if (via || !tela.current) return
+      try { mondo = new Mondo(tela.current, useStato.getState().calmo) } catch { setSenza(true); return }
+      const w = mondo; w.misura(); ro = new ResizeObserver(() => w.misura()); ro.observe(tela.current.parentElement!)
+      const el = new Map<string, HTMLButtonElement>(); box.current!.querySelectorAll('button').forEach(b => el.set(b.dataset.id!, b))
+      const larg = new Map<string, number>(), ordine = LUOGHI.map((l, i) => i).sort((a, b) => RANGO[LUOGHI[a].k] - RANGO[LUOGHI[b].k])
+      w.suEtichette = p => {
+        const ins = document.querySelector<HTMLElement>('.insegna'), presi: number[][] = ins ? [[0, 0, ins.offsetLeft + ins.offsetWidth, ins.offsetTop + ins.offsetHeight]] : [], gia = new Set<string>(), scelto = useVista.getState().luogo, cin = !!useVista.getState().cinema
+        for (const i of scelto ? [LUOGHI.findIndex(l => l.id === scelto), ...ordine] : ordine) {
+          const q = p[i]; if (!q) continue
+          if (gia.has(q.id)) continue; gia.add(q.id)
+          const b = el.get(q.id)!
+          let v = q.v && !cin && (q.id === scelto || q.vic < SOGLIA[RANGO[LUOGHI[i].k]])
+          if (v) { let L = larg.get(q.id); if (!L) { b.style.visibility = 'visible'; L = b.offsetWidth; larg.set(q.id, L) } const r = [q.x - L / 2, q.y - 30, q.x + L / 2, q.y]; if (presi.some(o => r[0] < o[2] + 5 && r[2] > o[0] - 5 && r[1] < o[3] + 3 && r[3] > o[1] - 3)) v = false; else presi.push(r); b.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-100%)` }
+          b.classList.toggle('su', v); b.tabIndex = v ? 0 : -1
+        }
+      }
+      w.suFoglio = id => { suona.foglio(); const s = useStato.getState(); if (!s.trovati.includes(id)) s.set({ trovati: [...s.trovati, id] }); useVista.getState().vai({ cinema: { tipo: 'foglio', id } }) }
+      setPronto(true)
+    }).catch(() => setSenza(true))
+    return () => { via = true; ro?.disconnect(); mondo?.chiudi(); mondo = null }
+  }, [])
+  useEffect(() => { if (pronto) { mondo!.aggiorna({ m: reale, stagione, momento, trovati, tutto: libero }, prima.current); prima.current = false } }, [pronto, reale, stagione, momento, trovati, libero])
+  useEffect(() => { if (pronto) mondo!.calmo = calmo }, [pronto, calmo])
+  useEffect(() => { if (pronto) mondo!.margini(margine) }, [pronto, margine])
+  useEffect(() => atmosfera(stagione, momento), [stagione, momento])
+  useEffect(() => { if (pronto) { mondo!.titolo = !iniziato; if (!iniziato) mondo!.vai('nuvema-town', { dist: 58, pol: 1.16, az: -0.5, subito: true }); else if (!apparso.current) mondo!.vai(FERMATE[useStato.getState().m].luogo, { dist: 46, subito: true }); apparso.current = true } }, [pronto, iniziato])
+  useEffect(() => { if (pronto && sel) mondo!.vai(sel, { dist: luogo(sel).k === 'citta' ? 36 : 32 }) }, [pronto, sel])
+  return (
+    <div className={'scena' + (cinema ? ' cinema' : '')}>
+      <canvas ref={tela} aria-label="Plastico tridimensionale di Unima. Trascina per spostarti, usa la rotella o due dita per lo zoom. L’elenco completo è nella sezione Luoghi." />
+      <div className="etichette" ref={box}>{LUOGHI.map(l => <button key={l.id} data-id={l.id} tabIndex={-1} className={'targa ' + l.k + (sel === l.id ? ' scelta' : '')} onClick={() => { suona.tic(); useVista.getState().vai({ luogo: l.id, sez: 'luoghi', pkmn: null }) }}>{l.m <= m ? l.n : ''}</button>)}</div>
+      <div className="lente" aria-hidden />
+      {senza && <p className="avviso">Questo dispositivo non riesce a mostrare il plastico 3D. Tutto il resto funziona: trovi i luoghi in elenco.</p>}
+    </div>
+  )
+}

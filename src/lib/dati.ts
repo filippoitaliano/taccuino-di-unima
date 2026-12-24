@@ -88,3 +88,13 @@ export const catturabili = (m: number) => { const s = new Set<number>(); for (co
 /** Una specie resta coperta finché non è ottenibile; quelle fuori da Bianco si scoprono a storia finita. */
 export const visibile = (id: number, m: number) => { const q = daQuando(id); return q === 99 ? m >= 27 : q <= m }
 export const luoghiAperti = (m: number) => LUOGHI.filter(l => l.m <= m)
+/** Chi abita un luogo, dal più comune al più raro, contando solo le zone già aperte. */
+export interface Abitante { id: number; peso: number; a: number; b: number; met: string }
+export function abitanti(loc: string, m: number, stagione: number, metodi?: (met: string) => boolean): Abitante[] {
+  const out = new Map<number, Abitante>()
+  for (const z of ZONE_INCONTRO) if (z.loc === loc && z.m <= m && (!metodi || metodi(z.met))) for (const r of z.righe) {
+    const p = r.r[stagione] * (z.met.includes('spots') ? 0.25 : z.met === 'super-rod' ? 0.4 : 1); if (!p) continue
+    const x = out.get(r.p); if (x) { x.peso += p; x.a = Math.min(x.a, r.a); x.b = Math.max(x.b, r.b) } else out.set(r.p, { id: r.p, peso: p, a: r.a, b: r.b, met: z.met })
+  }
+  return [...out.values()].sort((a, b) => b.peso - a.peso)
+}

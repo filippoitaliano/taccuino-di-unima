@@ -6,6 +6,7 @@ import { TIPI } from '../lib/dati'
 import { luogo } from '../data/luoghi'
 import { Emblema, MiaImmagine, Ritratto, Tipo, Titolo } from '../ui/base'
 import { Tabellone } from './Squadra'
+import { suona } from '../lib/suoni'
 import { arriva, sfidaAttiva } from './Viaggio'
 
 export function Sfide() {
@@ -22,6 +23,7 @@ function Scheda({ id }: { id: string }) {
   const forti = TIPI.map((_, t) => ({ t, v: sq.reduce((a, [p]) => a + (efficacia(t, specie(p).t) > 1 ? 1 : 0) - (efficacia(t, specie(p).t) < 1 ? 0.5 : 0), 0) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 4), k = s.id.startsWith('n-') ? 'n' : s.id
   return <section className="sez larga"><button className="testo indietro" onClick={() => vai({ sfida: null })}>Tutte le sfide</button>
     <header className="avversario"><Emblema k={k} nome={s.nome} tipo={s.tipo} grande /><div><h1>{s.nome}</h1><p>{s.ruolo}</p><MiaImmagine k={'s-' + k} testo="Metti il suo ritratto" /></div></header>
+    {st.squadra.length > 0 && <div className="scelte"><button className="primario" onClick={() => { suona.apri(); vai({ vivo: { modo: 'lotta', sfida: s.id } }) }}>Prova la lotta</button></div>}
     <h2>Come si vince</h2><ul className="piano">{s.piano.map(p => <li key={p}>{p}</li>)}{mossa && <li>{mossa}</li>}</ul>
     <div className="due"><div><h2>Tipi da portare</h2><div className="tipi">{forti.map(x => <Tipo key={x.t} t={x.t} />)}</div></div>{s.premio && <div><h2>Premio</h2><p>{s.premio}</p></div>}</div>
     {s.sala && <><h2>La palestra</h2><p>{s.sala}</p></>}

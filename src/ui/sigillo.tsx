@@ -2,7 +2,7 @@ import { specie, type Specie } from '../lib/dati'
 import { TINTE } from './tinte'
 
 // Segni dei diciassette tipi, disegnati per il taccuino su una griglia 24×24.
-const SEGNI = [
+export const SEGNI = [
   'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18Zm0 4.6a4.4 4.4 0 1 1 0 8.8a4.4 4.4 0 0 1 0-8.8Z',
   'M12 1.5l2.6 6.2 6.7-2-3 6.3 3 6.3-6.7-2L12 22.500l-2.600-6.200-6.700 2 3-6.300-3-6.300 6.700 2Z',
   'M2 7c7-4 14-4 20-1c-3 .2-5 1-6 2.200c2 0 3.200.4 4.200 1.200c-3 0-5 .8-6 2c1.600 0 2.600.4 3.400 1.200c-3 0-4.400 1-5.600 3.400C10.500 12.500 7 9 2 7Z',
@@ -36,7 +36,7 @@ function giro(s: Specie, t: number, r: number, fase: number) {
   return 'M' + out.join('L') + 'Z'
 }
 const memo = new Map<number, [string, string, string]>()
-function tagli(id: number): [string, string, string] {
+export function tagli(id: number): [string, string, string] {
   let m = memo.get(id); if (m) return m
   const s = specie(id), t2 = s.t[1] ?? s.t[0], f = (id * 2.399) % 6.28
   m = [giro(s, s.t[0], 49, f), giro(s, t2, 39, f * 1.7 + 1), giro(s, s.t[0], 28, f * 2.3 + 2)]; memo.set(id, m); return m

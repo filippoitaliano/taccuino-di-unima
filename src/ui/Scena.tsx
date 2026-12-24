@@ -12,8 +12,8 @@ const SOGLIA = [170, 92, 76, 62, 52]
 
 export function Scena({ margine }: { margine: number }) {
   const tela = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), [pronto, setPronto] = useState(false), [senza, setSenza] = useState(false)
-  const m = useM(), reale = useStato(s => s.m), trovati = useStato(s => s.trovati), libero = useStato(s => s.libero), calmo = useStato(s => s.calmo), iniziato = useStato(s => s.iniziato)
-  const { stagione, momento } = useTempo(), sel = useVista(v => v.luogo), cinema = useVista(v => v.cinema), prima = useRef(true), apparso = useRef(false)
+  const m = useM(), reale = useStato(s => s.m), trovati = useStato(s => s.trovati), libero = useStato(s => s.libero), calmo = useStato(s => s.calmo), iniziato = useStato(s => s.iniziato), rete = useStato(s => s.immagini), effetti = useStato(s => s.effetti), compagno = useStato(s => s.squadra[0]?.id ?? { erba: 495, fuoco: 498, acqua: 501 }[s.starter]), vivo = useVista(v => v.vivo)
+  const { stagione, momento, meteo } = useTempo(), sel = useVista(v => v.luogo), cinema = useVista(v => v.cinema), prima = useRef(true), apparso = useRef(false)
   useEffect(() => {
     let via = false, ro: ResizeObserver | undefined
     void import('../world/mondo').then(({ Mondo }) => {
@@ -34,14 +34,19 @@ export function Scena({ margine }: { margine: number }) {
         }
       }
       w.suFoglio = id => { suona.foglio(); const s = useStato.getState(); if (!s.trovati.includes(id)) s.set({ trovati: [...s.trovati, id] }); useVista.getState().vai({ cinema: { tipo: 'foglio', id } }) }
+      w.suFulmine = () => { suona.tuono(); const d = document.documentElement; d.classList.remove('fulmine'); void d.offsetWidth; d.classList.add('fulmine') }
+      w.suPokemon = id => { suona.apri(); useVista.getState().vai({ sez: 'pokedex', pkmn: id }) }
+      if (import.meta.env.DEV) Object.assign(window, { __mondo: w, __vista: useVista })
       setPronto(true)
     }).catch(() => setSenza(true))
     return () => { via = true; ro?.disconnect(); mondo?.chiudi(); mondo = null }
   }, [])
-  useEffect(() => { if (pronto) { mondo!.aggiorna({ m: reale, stagione, momento, trovati, tutto: libero }, prima.current); prima.current = false } }, [pronto, reale, stagione, momento, trovati, libero])
+  useEffect(() => { if (pronto) { mondo!.aggiorna({ m: reale, stagione, momento, meteo, trovati, tutto: libero, rete, compagno: iniziato ? compagno : null }, prima.current); prima.current = false } }, [pronto, reale, stagione, momento, meteo, trovati, libero, rete, compagno, iniziato])
+  useEffect(() => { if (pronto) mondo!.effetti = effetti }, [pronto, effetti])
+  useEffect(() => { if (pronto) mondo!.pausa = !!vivo }, [pronto, vivo])
   useEffect(() => { if (pronto) mondo!.calmo = calmo }, [pronto, calmo])
   useEffect(() => { if (pronto) mondo!.margini(margine) }, [pronto, margine])
-  useEffect(() => atmosfera(stagione, momento), [stagione, momento])
+  useEffect(() => atmosfera(stagione, momento, meteo), [stagione, momento, meteo])
   useEffect(() => { if (pronto) { mondo!.titolo = !iniziato; if (!iniziato) mondo!.vai('nuvema-town', { dist: 58, pol: 1.16, az: -0.5, subito: true }); else if (!apparso.current) mondo!.vai(FERMATE[useStato.getState().m].luogo, { dist: 46, subito: true }); apparso.current = true } }, [pronto, iniziato])
   useEffect(() => { if (pronto && sel) mondo!.vai(sel, { dist: luogo(sel).k === 'citta' ? 36 : 32 }) }, [pronto, sel])
   return (

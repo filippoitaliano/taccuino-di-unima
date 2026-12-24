@@ -3,6 +3,7 @@ import { LUOGHI, luogo, type Nota } from '../data/luoghi'
 import { useM, useStato, useTempo, useVista } from '../lib/stato'
 import { METODI, UNICI, ZONE_INCONTRO, specie, visibile } from '../lib/dati'
 import { STAGIONI } from '../lib/tempo'
+import { suona } from '../lib/suoni'
 import { Barra, Ritratto, Titolo } from '../ui/base'
 
 const NOTE: Record<Nota, string> = { oggetto: 'Oggetto', persona: 'Persona', evento: 'Evento', segreto: 'Segreto', consiglio: 'Consiglio', leggenda: 'Leggendario' }
@@ -17,11 +18,12 @@ export function Luoghi() {
     {m < 28 && <p className="nota">{LUOGHI.filter(l => l.m > m).length} luoghi sono ancora sotto le nuvole.</p>}</section>
 }
 function Scheda({ id }: { id: string }) {
-  const l = luogo(id), m = useM(), vai = useVista(v => v.vai), { stagione } = useTempo(), fatti = useStato(s => s.fatti), scambia = useStato(s => s.scambia), presi = useStato(s => s.presi), [st, setSt] = useState(stagione)
+  const l = luogo(id), m = useM(), vai = useVista(v => v.vai), { stagione } = useTempo(), fatti = useStato(s => s.fatti), scambia = useStato(s => s.scambia), presi = useStato(s => s.presi), squadra = useStato(s => s.squadra.length), [st, setSt] = useState(stagione)
   if (l.m > m) return <section className="sez"><Titolo>Sotto le nuvole</Titolo><p>Questo posto si scopre più avanti, arrivandoci.</p><button onClick={() => vai({ luogo: null })}>Tutti i luoghi</button></section>
   const zone = ZONE_INCONTRO.filter(z => z.loc === id && z.m <= m), dopo = ZONE_INCONTRO.filter(z => z.loc === id && z.m > m).length, cambia = zone.some(z => z.righe.some(r => new Set(r.r).size > 1)), note = l.p.filter(p => p[0] <= m), coperte = l.p.length - note.length
   const unici = UNICI.filter(u => u[1] === id && u[2] <= m)
   return <section className="sez"><button className="testo indietro" onClick={() => vai({ luogo: null })}>Tutti i luoghi</button><Titolo>{l.n}</Titolo><p className="voce">{l.d}</p>
+    <div className="scelte">{zone.length > 0 && <button className="primario" onClick={() => { suona.apri(); vai({ vivo: { modo: 'incontro', loc: id } }) }}>{l.k === 'acqua' || l.k === 'ponte' ? 'Scendi in acqua' : l.k === 'grotta' ? 'Entra nella grotta' : 'Scendi nell’erba alta'}</button>}{squadra > 0 && <button onClick={() => { suona.apri(); vai({ vivo: { modo: 'gruppo', loc: id } }) }}>Foto di gruppo qui</button>}</div>
     {note.length > 0 && <ul className="note">{note.map(([, k, t]) => { const c = id + ':' + l.p.findIndex(p => p[2] === t), spunta = k === 'oggetto' || k === 'leggenda'; return <li key={c} className={k + (fatti[c] ? ' fatto' : '')}><b>{NOTE[k]}</b><span>{t}</span>{spunta && <label className="spunta"><input id={'n-' + c} type="checkbox" checked={!!fatti[c]} onChange={() => scambia('fatti', c)} /><span className="sr">Fatto</span></label>}</li> })}</ul>}
     {coperte > 0 && <p className="nota">{coperte === 1 ? 'Un’altra cosa ti aspetta' : `Altre ${coperte} cose ti aspettano`} qui, più avanti nella storia.</p>}
     {unici.length > 0 && <><h2>Doni e incontri unici</h2><ul className="incontri">{unici.map(u => <li key={u[0] + u[4]}><button onClick={() => vai({ sez: 'pokedex', pkmn: u[0] })}><Ritratto id={u[0]} /><b>{specie(u[0]).n}</b><span>Lv. {u[3]}. {u[4]}</span></button></li>)}</ul></>}

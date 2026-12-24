@@ -4,7 +4,8 @@ import { FOGLI, LEGGENDE } from '../data/leggende'
 import { SFIDE } from '../data/sfide'
 import { LUOGHI, luogo } from '../data/luoghi'
 import { useStato, useTempo, useVista } from '../lib/stato'
-import { NOMI_MOMENTO, STAGIONI } from '../lib/tempo'
+import { IN_LOTTA, NOMI_METEO, NOMI_MOMENTO, STAGIONI } from '../lib/tempo'
+import { Finestra } from '../ui/Cielo'
 import { suona } from '../lib/suoni'
 import { ilMondo } from '../ui/Scena'
 import { Intervista } from '../ui/Inizio'
@@ -18,19 +19,20 @@ export function arriva(m: number) {
   ilMondo()?.vai(FERMATE[m].luogo, { dist: 40, dur: 3.6, pol: 1 }); if ([21, 24, 27, 29].includes(m)) setTimeout(() => ilMondo()?.tuono(FERMATE[m].luogo), 2600)
 }
 export function Viaggio() {
-  const s = useStato(), { stagione, momento, ora } = useTempo(), vai = useVista(v => v.vai), [cambia, setCambia] = useState(false), fisso = s.momento !== null || s.stagione !== null, m = s.m, f = FERMATE[m], p = FERMATE[m + 1]
+  const s = useStato(), { stagione, momento, meteo, ora } = useTempo(), vai = useVista(v => v.vai), [cambia, setCambia] = useState(false), fisso = s.momento !== null || s.stagione !== null || s.meteo !== null, m = s.m, f = FERMATE[m], p = FERMATE[m + 1]
   const sf = sfidaAttiva(m, s.starter), nuove = LEGGENDE.filter(l => l.m <= m && !l.nascosta && !s.letti.includes(l.id)), fogli = FOGLI.filter(x => luogo(x.l).m <= m && !s.trovati.includes(x.id)).length
   const oggi: string[] = []
   if (ora.getDay() === 5 && m >= 27) oggi.push('È venerdì: nei sotterranei del Cantiere dei Sogni c’è una Musharna speciale.')
   if (ora.getDay() === 5 && m >= 22) oggi.push('Venerdì sera i motociclisti si ritrovano sul Ponte Propulsione.')
   if ((ora.getDay() === 0 || ora.getDay() === 6) && m >= 12) oggi.push('Fine settimana: a Roteolia si scambiano strumenti.')
   if (stagione === 3 && m >= 18) oggi.push('Inverno: la neve apre strade nuove a Mistralopoli, sul Monte Vite e alla Torre Dragospira.')
+  if (IN_LOTTA[meteo]) oggi.push(IN_LOTTA[meteo]!)
   if (stagione === 1 && m >= 27) oggi.push('Estate: a Spiraria ci sono i villeggianti, tutti da sfidare.')
   if (cambia) return <section className="sez"><Intervista fine={x => { setCambia(false); s.set({ m: x, vinte: SFIDE.filter(y => y.fine <= x).map(y => y.id) }); ilMondo()?.vai(FERMATE[x].luogo) }} /><button className="testo" onClick={() => setCambia(false)}>Lascia tutto com’è</button></section>
   return (
     <section className="sez">
       <header className="testata"><h1>{f.nome}</h1><p className="voce">{f.eco}</p></header>
-      <div className="orologio"><b>{STAGIONI[stagione]}</b><span>{NOMI_MOMENTO[momento]}{fisso ? ', come hai scelto tu' : ', ' + ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>{oggi.map(o => <p key={o}>{o}</p>)}</div>
+      <div className="orologio"><button className="apri-cielo" aria-label="Cambia ora, stagione e tempo" onClick={() => vai({ cielo: true })}><Finestra stagione={stagione} momento={momento} meteo={meteo} /></button><div><b>{STAGIONI[stagione]}</b><span>{NOMI_MOMENTO[momento]}, {NOMI_METEO[meteo].toLowerCase()}{fisso ? '' : ', ' + ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}</span>{oggi.map(o => <p key={o}>{o}</p>)}</div></div>
       <h2>Adesso</h2>
       <p className="grande-testo">{f.fare}</p>
       {sf.map(x => <button key={x.id} className="riga-azione" onClick={() => vai({ sez: 'sfide', sfida: x.id })}><b>{x.nome}</b><span>{x.ruolo}</span><em>Prepara la sfida</em></button>)}

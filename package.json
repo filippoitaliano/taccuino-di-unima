@@ -13,6 +13,7 @@
     "@fontsource-variable/alegreya": "^5.3.1",
     "@fontsource-variable/archivo": "^5.3.1",
     "d3-contour": "^4.0.3",
+    "gifuct-js": "^2.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",

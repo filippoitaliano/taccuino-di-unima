@@ -5,17 +5,28 @@ import { FERMATE } from '../data/fermate'
 import { FOGLI } from '../data/leggende'
 import { creaStrati, creaOnde, dipingi, quota, inScena, W, H } from './terreno'
 import { creaPezzi, creaStrutture, cassa, alberoGeo, type Pezzo, type Struttura } from './oggetti'
-import type { Momento } from '../lib/tempo'
+import { Pellicola } from './pellicola'
+import { Fauna } from './fauna'
+import { Lampioni, Viavai, animaMare, batuffolo, ciuffo, ventila } from './vita'
+import { GRIGIO, type Meteo, type Momento } from '../lib/tempo'
 
 const C = (h: string) => new THREE.Color(h)
 interface Luce { sole: THREE.Color; i: number; dir: THREE.Vector3; cielo: THREE.Color; suolo: THREE.Color; amb: number; sfondo: THREE.Color; mare: THREE.Color; onda: THREE.Color; notte: number }
 const LUCI: Record<Momento, Luce> = {
-  mattino: { sole: C('#ffdcb4'), i: 2.5, dir: new THREE.Vector3(62, 38, 26), cielo: C('#fdeee6'), suolo: C('#b8c8d4'), amb: 1.65, sfondo: C('#f7dfcf'), mare: C('#9ccbd4'), onda: C('#ffffff'), notte: 0 },
-  giorno: { sole: C('#fff6e6'), i: 2.7, dir: new THREE.Vector3(40, 66, 34), cielo: C('#e9f6ff'), suolo: C('#b9cdd6'), amb: 1.7, sfondo: C('#c4e6f3'), mare: C('#74c3dc'), onda: C('#ffffff'), notte: 0 },
+  mattino: { sole: C('#ffdcb4'), i: 2.5, dir: new THREE.Vector3(62, 38, 26), cielo: C('#f3e4ee'), suolo: C('#a9b2b0'), amb: 1.35, sfondo: C('#fbd9c0'), mare: C('#6db9cb'), onda: C('#ffffff'), notte: 0 },
+  giorno: { sole: C('#fff6e6'), i: 2.7, dir: new THREE.Vector3(40, 66, 34), cielo: C('#dcefff'), suolo: C('#a9b9a4'), amb: 1.35, sfondo: C('#b4e0f4'), mare: C('#3fa9d6'), onda: C('#ffffff'), notte: 0 },
   sera: { sole: C('#ffb387'), i: 2.5, dir: new THREE.Vector3(-64, 27, 22), cielo: C('#f0b8b4'), suolo: C('#8a8cc0'), amb: 1.5, sfondo: C('#f4b49a'), mare: C('#8193c9'), onda: C('#ffd9c2'), notte: 0.45 },
   notte: { sole: C('#a9c2ff'), i: 1.05, dir: new THREE.Vector3(-34, 58, -22), cielo: C('#4a62a8'), suolo: C('#141d3c'), amb: 0.95, sfondo: C('#101a38'), mare: C('#1a2a59'), onda: C('#7f9be0'), notte: 1 },
 }
-export interface StatoMondo { m: number; stagione: number; momento: Momento; trovati: string[]; tutto: boolean }
+/** La luce dell'ora, velata dal tempo che fa. */
+const velate = new Map<string, Luce>()
+function luceDi(o: Momento, w: Meteo): Luce {
+  const k = o + w, gia = velate.get(k); if (gia) return gia
+  const l = LUCI[o], g = GRIGIO[w], v = C(w === 'sabbia' ? '#d6a761' : w === 'neve' ? '#cddcea' : w === 'nebbia' ? '#d5dee3' : '#71849a').multiplyScalar(1 - l.notte * 0.84), n: Luce = { ...l, i: l.i * (1 - g * 0.8), amb: l.amb * (1 + (w === 'temporale' ? -0.22 : g * 0.14)), sole: l.sole.clone().lerp(C('#dfe8f2'), g * 0.7), cielo: l.cielo.clone().lerp(v, g * 0.5), suolo: l.suolo, sfondo: l.sfondo.clone().lerp(v, g), mare: l.mare.clone().lerp(v, g * 0.55), notte: Math.min(1, l.notte + (w === 'temporale' ? 0.35 : 0)) }
+  velate.set(k, n); return n
+}
+const NEBBIA: Record<Meteo, [number, number]> = { sereno: [130, 300], nuvole: [110, 270], pioggia: [70, 200], temporale: [60, 180], neve: [70, 200], nebbia: [30, 105], sabbia: [40, 130] }
+export interface StatoMondo { m: number; stagione: number; momento: Momento; meteo: Meteo; trovati: string[]; tutto: boolean; rete: boolean; compagno: number | null }
 interface Volo { t: number; dur: number; da: THREE.Vector3; a: THREE.Vector3; cda: THREE.Vector3; ca: THREE.Vector3; fine?: () => void }
 const molla = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t) * Math.cos(t * 9.5))
 const dolce = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
@@ -25,24 +36,24 @@ export class Mondo {
   private sole = new THREE.DirectionalLight(); private emi = new THREE.HemisphereLight(); private lampo = new THREE.PointLight('#8fdcff', 0, 0, 1.4)
   private luce = { ...LUCI.giorno, sole: LUCI.giorno.sole.clone(), dir: LUCI.giorno.dir.clone(), cielo: LUCI.giorno.cielo.clone(), suolo: LUCI.giorno.suolo.clone(), sfondo: LUCI.giorno.sfondo.clone(), mare: LUCI.giorno.mare.clone(), onda: LUCI.giorno.onda.clone() }
   private terra: THREE.MeshStandardMaterial; private mare: THREE.MeshStandardMaterial; private onde: THREE.LineBasicMaterial[] = []
-  private uNotte = { value: 0 }
+  private uNotte = { value: 0 }; private uNubi = { value: 0 }; private bagno = 0; private fiocco: THREE.Texture; private goccia: THREE.Texture; suFulmine: (() => void) | null = null; private uT = { value: 0 }; private film: Pellicola; private fauna = new Fauna(); private lampioni: Lampioni; private viavai = new Viavai(); private matNuvole: THREE.MeshStandardMaterial; private tinta = new THREE.Color()
   private ist: { mesh: THREE.InstancedMesh; pezzi: Pezzo[] }[] = []; private matAlberi: THREE.MeshStandardMaterial; private strutture: Struttura[]
   private apre = new Float32Array(LUOGHI.length); private bersaglio = new Float32Array(LUOGHI.length); private ritardo = new Float32Array(LUOGHI.length)
   private nuvole: THREE.InstancedMesh; private puff: { x: number; y: number; z: number; s: number; f: number; loc: number; v: number }[] = []
   private punti: { mesh: THREE.InstancedMesh; p: { a: number; b: number; m: THREE.Matrix4; v: number; d: number }[] }
   private segna = new THREE.Group(); private anello: THREE.Mesh; private fogli: { id: string; o: THREE.Group; l: number }[] = []
-  private aria: THREE.Points; private ariaV: Float32Array; private stato: StatoMondo = { m: 0, stagione: 0, momento: 'giorno', trovati: [], tutto: false }
+  private aria: THREE.Points; private ariaV: Float32Array; private stato: StatoMondo = { m: 0, stagione: 0, momento: 'giorno', meteo: 'sereno', trovati: [], tutto: false, rete: false, compagno: null }
   private volo: Volo | null = null; private vivo = true; private t0 = performance.now(); private t = 0; private w = 1; private h = 1; private lento = 0; private dpr: number
-  private margine = { dx: 0 }; private fulmine: THREE.Line | null = null; private scossa = 0; titolo = false; calmo: boolean
+  private margine = { dx: 0 }; private fulmine: THREE.Line | null = null; private scossa = 0; titolo = false; calmo: boolean; pausa = false; fisso = false
   suEtichette: ((p: { id: string; x: number; y: number; v: boolean; vic: number }[]) => void) | null = null
-  suFoglio: ((id: string) => void) | null = null; suTocco: (() => void) | null = null
+  suFoglio: ((id: string) => void) | null = null; suTocco: (() => void) | null = null; suPokemon: ((id: number, loc: string | null) => void) | null = null
 
   constructor(private tela: HTMLCanvasElement, calmo: boolean) {
     this.calmo = calmo
     this.r = new THREE.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: 'high-performance' })
     this.dpr = Math.min(window.devicePixelRatio || 1, 1.75); this.r.setPixelRatio(this.dpr)
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false
-    this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 0.92
+    this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 0.9
     const mat = (c: string, o: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, metalness: 0, flatShading: true, ...o })
 
     this.scena.background = new THREE.Color(); this.scena.fog = new THREE.Fog('#fff', 130, 300)
@@ -51,8 +62,12 @@ export class Mondo {
     this.scena.add(s, s.target, this.emi, this.lampo)
 
     this.terra = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 })
+    this.terra.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uT: this.uT, uNubi: this.uNubi }) // ombre di nuvole che attraversano la carta
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = (modelMatrix * vec4(position,1.)).xyz;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ; uniform float uT, uNubi; float hq(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float rq(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hq(i),hq(i+vec2(1,0)),f.x),mix(hq(i+vec2(0,1)),hq(i+vec2(1,1)),f.x),f.y);}')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n { vec2 u = vQ.xz * .055 - vec2(uT * .032, uT * .011); float n = rq(u) * .65 + rq(u * 2.3) * .35; diffuseColor.rgb *= 1. - uNubi * smoothstep(.42, .66, n); }') }
     const suolo = new THREE.Mesh(creaStrati(), this.terra); suolo.castShadow = suolo.receiveShadow = true; this.scena.add(suolo)
-    this.mare = mat('#74c3dc', { roughness: 0.7, flatShading: false })
+    const orologio = { uT: this.uT, uNotte: this.uNotte }; this.mare = mat('#74c3dc', { roughness: 0.55, flatShading: false }); animaMare(this.mare, orologio)
     const acqua = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), this.mare); acqua.receiveShadow = true; this.scena.add(acqua)
     creaOnde().forEach((g, i) => { const m = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.5 - i * 0.1 }); this.onde.push(m); const l = new THREE.LineSegments(g, m); l.position.y = 0.06; this.scena.add(l) })
 
@@ -68,11 +83,15 @@ export class Mondo {
           diffuseColor.rgb *= 1. - .2 * fin * (1. - uNotte);`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.,.74,.36) * fin * acc * uNotte * 1.5;')
     }
-    this.matAlberi = mat('#ffffff')
+    this.matAlberi = mat('#ffffff'); ventila(this.matAlberi, orologio, 0.028)
     const crea = (geo: THREE.BufferGeometry, m: THREE.Material, pezzi: Pezzo[]) => { const mesh = new THREE.InstancedMesh(geo, m, pezzi.length); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; this.scena.add(mesh); this.ist.push({ mesh, pezzi }) }
     crea(cassa, mc, case_)
     crea(new THREE.ConeGeometry(0.72, 1, 4).translate(0, 0.5, 0), mat('#d8dfe5'), tetti)
     crea(alberoGeo(), this.matAlberi, alberi)
+    const erba: Pezzo[] = [], me = mat('#ffffff', { side: THREE.DoubleSide, flatShading: false }); ventila(me, orologio, 0.34)
+    LUOGHI.forEach((l, i) => { const n = l.k === 'percorso' || l.k === 'rovina' ? 62 : l.k === 'bosco' ? 74 : l.k === 'citta' ? 16 : 0; if (['desert-resort', 'relic-castle', 'route-4'].includes(l.id)) return; for (let k = 0; k < n; k++) { const a = k * 2.399 + i, q = 1.1 + Math.sqrt(k / n) * 5.4, x = l.x + Math.cos(a) * q + Math.sin(k * 7.1) * 0.5, y = l.y + Math.sin(a) * q + Math.cos(k * 5.3) * 0.5, h = quota(x, y); if (h > 0 && h < 5) erba.push({ loc: i, m: new THREE.Matrix4().compose(inScena(x, y, h), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + ((k * 37) % 10) / 14)) }) } })
+    crea(ciuffo(), me, erba); this.ist[3].mesh.castShadow = false
+    this.lampioni = new Lampioni(orologio); this.scena.add(this.lampioni.o, this.viavai.g, this.fauna.g)
     this.strutture = creaStrutture(mat); this.strutture.forEach(x => this.scena.add(x.g))
 
     // strade cucite: piccoli punti di filo
@@ -99,7 +118,8 @@ export class Mondo {
       const suolo = Math.max(0, quota(x, y))
       for (let k = 0; k < 3; k++) lista.push({ x: x + (casuale() - 0.5) * 5, z: y + (casuale() - 0.5) * 5, y: suolo * 0.8 + 1.9 + casuale() * 2.6, s: 2.5 + casuale() * 2.1, f: casuale() * 9, loc, v: 1 })
     }
-    this.nuvole = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2).scale(1.25, 0.62, 1), mat('#ffffff', { emissive: C('#ffffff'), emissiveIntensity: 0.06 }), lista.length)
+    this.matNuvole = mat('#ffffff', { emissive: C('#ffffff'), emissiveIntensity: 0.14, flatShading: false, roughness: 1 })
+    this.nuvole = new THREE.InstancedMesh(batuffolo(), this.matNuvole, lista.length)
     this.nuvole.castShadow = this.nuvole.receiveShadow = true; this.nuvole.frustumCulled = false; this.scena.add(this.nuvole)
 
     // segnalina: una freccia piegata
@@ -117,11 +137,12 @@ export class Mondo {
     }
 
     // petali, foglie, neve
-    const N = 420, pa = new Float32Array(N * 3); this.ariaV = new Float32Array(N)
+    const N = 1400, pa = new Float32Array(N * 3); this.ariaV = new Float32Array(N)
     for (let i = 0; i < N; i++) { pa[i * 3] = (Math.random() - 0.5) * 90; pa[i * 3 + 1] = Math.random() * 30; pa[i * 3 + 2] = (Math.random() - 0.5) * 70; this.ariaV[i] = Math.random() }
     const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(pa, 3))
     const cv = document.createElement('canvas'); cv.width = cv.height = 32; const cx = cv.getContext('2d')!; cx.fillStyle = '#fff'; cx.beginPath(); cx.ellipse(16, 16, 14, 9, 0.6, 0, 7); cx.fill()
-    this.aria = new THREE.Points(ag, new THREE.PointsMaterial({ size: 0.42, map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, alphaTest: 0.2 })); this.aria.frustumCulled = false; this.scena.add(this.aria)
+    this.fiocco = new THREE.CanvasTexture(cv); const cg = document.createElement('canvas'); cg.width = cg.height = 64; const gx = cg.getContext('2d')!; gx.strokeStyle = '#fff'; gx.lineWidth = 2.6; gx.lineCap = 'round'; gx.beginPath(); gx.moveTo(35, 5); gx.lineTo(29, 59); gx.stroke(); this.goccia = new THREE.CanvasTexture(cg)
+    this.aria = new THREE.Points(ag, new THREE.PointsMaterial({ size: 0.42, map: this.fiocco, transparent: true, depthWrite: false, alphaTest: 0.2 })); this.aria.frustumCulled = false; this.scena.add(this.aria)
 
     const c = new MapControls(this.cam, tela); this.ctl = c
     c.enableDamping = true; c.dampingFactor = 0.08; c.minDistance = 16; c.maxDistance = 135; c.minPolarAngle = 0.2; c.maxPolarAngle = 1.12; c.zoomToCursor = true; c.screenSpacePanning = false
@@ -132,9 +153,13 @@ export class Mondo {
     tela.addEventListener('pointerup', e => {
       if (Math.hypot(e.clientX - giu.x, e.clientY - giu.y) > 7) return
       const b = tela.getBoundingClientRect(), v = new THREE.Vector3()
+      const pk = this.fauna.tocca(e.clientX - b.left, e.clientY - b.top, this.cam, b.width, b.height)
       for (const x of this.fogli) { if (!x.o.visible) continue; v.copy(x.o.position).project(this.cam); if (v.z < 1 && Math.hypot((v.x * 0.5 + 0.5) * b.width - (e.clientX - b.left), (-v.y * 0.5 + 0.5) * b.height - (e.clientY - b.top)) < 30) { this.suFoglio?.(x.id); return } }
+      if (pk) this.suPokemon?.(pk.id, pk.loc)
     })
+    tela.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons) return; const b = tela.getBoundingClientRect(); tela.style.cursor = this.fauna.tocca(e.clientX - b.left, e.clientY - b.top, this.cam, b.width, b.height) ? 'pointer' : '' })
     tela.addEventListener('webglcontextlost', e => e.preventDefault())
+    this.film = new Pellicola(this.r, this.scena, this.cam)
     this.applicaLuce(LUCI.giorno, 1)
     requestAnimationFrame(this.giro)
   }
@@ -146,14 +171,19 @@ export class Mondo {
       this.terra.map?.dispose(); const x = new THREE.CanvasTexture(dipingi(n.stagione)); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; this.terra.map = x; this.terra.needsUpdate = true
       const tinte = [['#f4b5cb', '#fbd5e0', '#c9e2a4'], ['#6fbb78', '#8fce86', '#5aa86c'], ['#e8894a', '#f0ae55', '#d4623c'], ['#ffffff', '#e8f1f8', '#dbe7f1']][n.stagione]
       const al = this.ist[2], col = new THREE.Color(); al.pezzi.forEach((_, i) => al.mesh.setColorAt(i, col.set(tinte[(i * 7) % 3]))); al.mesh.instanceColor!.needsUpdate = true
-      const am = this.aria.material as THREE.PointsMaterial; am.color.set(['#f7a9c4', '#fff3b0', '#e58a45', '#ffffff'][n.stagione]); am.size = [0.46, 0.2, 0.52, 0.3][n.stagione]
+      const er = this.ist[3], te = [['#8fcf6a', '#b4de83', '#f2a9c4'], ['#4fae5c', '#74c66a', '#3f9a58'], ['#d99a3c', '#e8bb5c', '#c9743a'], ['#e9f1f7', '#cfe0ec', '#b9d3c4']][n.stagione]; er.pezzi.forEach((_, i) => er.mesh.setColorAt(i, col.set(te[(i * 5) % 3]))); er.mesh.instanceColor!.needsUpdate = true
+      const am = this.aria.material as THREE.PointsMaterial; void am
     }
     LUOGHI.forEach((l, i) => { const a = n.tutto || l.m <= n.m ? 1 : 0; if (this.bersaglio[i] !== a) { this.bersaglio[i] = a; this.ritardo[i] = subito ? 0 : 0.35 + Math.random() * 0.5 } if (subito) this.apre[i] = a })
-    if (subito) this.applicaLuce(LUCI[n.momento], 1) // chi apre di notte trova già la notte
+    const am = this.aria.material as THREE.PointsMaterial, w = n.meteo, piove = w === 'pioggia' || w === 'temporale'; this.aria.geometry.setDrawRange(0, piove || w === 'neve' || w === 'sabbia' ? 1400 : 420)
+    if (n.meteo !== p.meteo || stag) { am.map = piove ? this.goccia : this.fiocco; am.needsUpdate = true; am.color.set(piove ? '#e2f0ff' : w === 'neve' ? '#ffffff' : w === 'sabbia' ? '#ecc27a' : ['#f7a9c4', '#fff3b0', '#e58a45', '#ffffff'][n.stagione]); am.size = piove ? 2.3 : w === 'neve' ? 0.42 : w === 'sabbia' ? 0.26 : [0.46, 0.2, 0.52, 0.3][n.stagione] }
+    if (subito) this.applicaLuce(luceDi(n.momento, n.meteo), 1) // chi apre di notte trova già la notte
     this.sporco = true
     const f = luogo(FERMATE[n.m].luogo), q = Math.max(0.1, quota(f.x, f.y)); this.casa.copy(inScena(f.x, f.y, q)); if (subito) this.segna.position.copy(this.casa)
     this.fogli.forEach(x => { x.o.visible = !n.trovati.includes(x.id) && this.bersaglio[x.l] === 1 })
+    if (n.m !== p.m || n.rete !== p.rete || n.compagno !== p.compagno || n.tutto !== p.tutto || stag || subito) this.fauna.imposta(n.tutto ? FERMATE.length - 1 : n.m, n.stagione, n.rete, i => this.bersaglio[i] === 1, n.compagno ? { id: n.compagno, x: f.x + 1.6, y: f.y + 2.2 } : null)
   }
+  set effetti(v: boolean) { this.film.accesa = v; this.misura() }
   private sporco = true; private casa = new THREE.Vector3()
 
   margini(dx: number) { this.margine.dx = dx; this.misura() }
@@ -161,7 +191,7 @@ export class Mondo {
     const b = this.tela.parentElement!.getBoundingClientRect(); this.w = Math.max(1, b.width); this.h = Math.max(1, b.height)
     this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.fov = this.w / this.h < 0.9 ? 44 : 34
     if (this.margine.dx) this.cam.setViewOffset(this.w, this.h, this.margine.dx / 2, 0, this.w, this.h); else this.cam.clearViewOffset()
-    this.cam.updateProjectionMatrix()
+    this.cam.updateProjectionMatrix(); this.film?.misura(this.w, this.h)
   }
   /** Vola su un luogo. az = angolo, pol = inclinazione. */
   vai(id: string, o: { dist?: number; az?: number; pol?: number; subito?: boolean; dur?: number; fine?: () => void } = {}) {
@@ -184,17 +214,25 @@ export class Mondo {
   private applicaLuce(l: Luce, k: number) {
     const o = this.luce; o.sole.lerp(l.sole, k); o.cielo.lerp(l.cielo, k); o.suolo.lerp(l.suolo, k); o.sfondo.lerp(l.sfondo, k); o.mare.lerp(l.mare, k); o.onda.lerp(l.onda, k); o.dir.lerp(l.dir, k)
     o.i += (l.i - o.i) * k; o.amb += (l.amb - o.amb) * k; o.notte += (l.notte - o.notte) * k
-    this.sole.color.copy(o.sole); this.sole.intensity = o.i; this.emi.color.copy(o.cielo); this.emi.groundColor.copy(o.suolo); this.emi.intensity = o.amb
+    const nb = NEBBIA[this.stato.meteo], fg = this.scena.fog as THREE.Fog; fg.near += (nb[0] - fg.near) * k; fg.far += (nb[1] - fg.far) * k; this.uNubi.value += ((this.calmo ? 0 : { sereno: 0.13, nuvole: 0.34, pioggia: 0.2, temporale: 0.24, neve: 0.12, nebbia: 0, sabbia: 0.1 }[this.stato.meteo]) * (1 - o.notte * 0.6) - this.uNubi.value) * k
+    this.sole.color.copy(o.sole); this.sole.intensity = o.i; this.emi.color.copy(o.cielo); this.emi.groundColor.copy(o.suolo); this.emi.intensity = o.amb * (1 + this.bagno * 3)
     ;(this.scena.background as THREE.Color).copy(o.sfondo); this.scena.fog!.color.copy(o.sfondo); this.mare.color.copy(o.mare); this.onde.forEach(m => m.color.copy(o.onda)); this.uNotte.value = o.notte
+    this.matNuvole.emissive.copy(o.cielo); this.matNuvole.emissiveIntensity = 0.3 - o.notte * 0.24; this.tinta.copy(o.sole).lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(1.12 - o.notte * 0.38)
+    this.film.regola({ bagliore: 0.05 + o.notte * 0.42, soglia: 1.6 - o.notte * 1.05, vignetta: 0.26 + o.notte * 0.16, sfoca: 1 })
   }
   private giro = (ora: number) => {
     if (!this.vivo) return
     requestAnimationFrame(this.giro)
-    if (document.hidden) { this.t0 = ora; return }
-    const grezzo = (ora - this.t0) / 1000, dt = Math.min(0.05, grezzo); this.t0 = ora; this.t += dt; const t = this.calmo ? 0 : this.t
+    if (document.hidden || this.pausa) { this.t0 = ora; return }
+    const grezzo = (ora - this.t0) / 1000; this.t0 = ora
     // se il dispositivo fatica, abbassa la risoluzione invece di scattare
-    this.lento = this.lento * 0.95 + (grezzo > 0.03 && grezzo < 0.3 ? 0.05 : 0); if (this.lento > 0.7 && this.dpr > 0.8) { this.dpr = Math.max(0.8, this.dpr * 0.8); this.r.setPixelRatio(this.dpr); this.misura(); this.lento = 0 }
-    this.applicaLuce(LUCI[this.stato.momento], this.calmo ? 1 : 1 - Math.exp(-dt * 1.6))
+    this.lento = this.lento * 0.95 + (grezzo > 0.03 && grezzo < 0.3 ? 0.05 : 0); if (!this.fisso && this.lento > 0.7 && this.film.accesa) { this.film.accesa = false; this.lento = 0 } else if (!this.fisso && this.lento > 0.7 && this.dpr > 0.8) { this.dpr = Math.max(0.8, this.dpr * 0.8); this.r.setPixelRatio(this.dpr); this.misura(); this.lento = 0 }
+    this.passo(Math.min(0.05, grezzo)); this.film.gira(); this.targhe()
+  }
+  /** Avanza la scena senza disegnarla (utile anche per provarla). */
+  passo(dt: number) {
+    this.t += dt; const t = this.calmo ? 0 : this.t; this.uT.value = t
+    this.applicaLuce(luceDi(this.stato.momento, this.stato.meteo), this.calmo ? 1 : 1 - Math.exp(-dt * 1.6))
 
     if (this.volo) {
       const v = this.volo; v.t = Math.min(1, v.t + dt / v.dur); const e = dolce(v.t), d = v.da.distanceTo(v.a)
@@ -212,7 +250,7 @@ export class Mondo {
       for (const { mesh, pezzi } of this.ist) { pezzi.forEach((p, i) => { const a = this.apre[p.loc], k = a <= 0 ? 0.0001 : molla(Math.min(1, Math.max(0.0001, a * 1.35 - (i % 9) * 0.035))); mesh.setMatrixAt(i, m.copy(p.m).multiply(s.makeScale(Math.min(1, k + 0.2), k, Math.min(1, k + 0.2)))) }); mesh.instanceMatrix.needsUpdate = true }
       for (const x of this.strutture) { const a = this.apre[LUOGHI.findIndex(l => l.id === x.loc)], k = a <= 0 ? 0.0001 : Math.max(0.0001, molla(a)); x.g.scale.setScalar(k); x.g.visible = a > 0 }
       this.punti.p.forEach((p, i) => { const a = Math.min(this.apre[p.a], this.apre[p.b]), k = THREE.MathUtils.clamp(a * 2 - p.d, 0.0001, 1); this.punti.mesh.setMatrixAt(i, m.copy(p.m).multiply(s.makeScale(k, k, k))) }); this.punti.mesh.instanceMatrix.needsUpdate = true
-      this.sporco = false
+      this.sporco = false; this.lampioni.passo(this.apre, this.h)
     }
     this.strutture.forEach(x => x.g.visible && x.anima!(t, this.luce.notte))
     const nm = this.nuvole.instanceMatrix.array as Float32Array
@@ -226,23 +264,28 @@ export class Mondo {
     this.fogli.forEach((x, i) => { x.o.rotation.y = t * 1.1 + i; x.o.position.y += Math.sin(t * 2 + i) * 0.0025; x.o.scale.setScalar(sc * 0.9) })
 
     // particelle attorno al punto guardato
-    const ap = this.aria.geometry.attributes.position as THREE.BufferAttribute, st = this.stato.stagione, vy = [1.1, -0.25, 1.7, 1.5][st]
+    const ap = this.aria.geometry.attributes.position as THREE.BufferAttribute, st = this.stato.stagione, mt = this.stato.meteo, piove = mt === 'pioggia' || mt === 'temporale', vy = piove ? 34 : mt === 'neve' ? 3.2 : mt === 'sabbia' ? 0.5 : [1.1, -0.25, 1.7, 1.5][st], vx = piove ? 3 : mt === 'sabbia' ? 21 : mt === 'neve' ? 1 : st === 2 ? 1.5 : 0.4
+    if (mt === 'temporale' && !this.calmo && !this.titolo && Math.random() < dt * 0.09) { this.bagno = 1; this.suFulmine?.() } this.bagno = Math.max(0, this.bagno - dt * 2.6)
     this.aria.position.set(g.x, 0, g.z); this.aria.visible = !this.calmo
-    if (!this.calmo) { for (let i = 0; i < this.ariaV.length; i++) { const v = this.ariaV[i]; let y = ap.getY(i) - dt * vy * (0.5 + v), x = ap.getX(i) + dt * (Math.sin(t * (0.4 + v) + i) * 1.4 + (st === 2 ? 1.5 : 0.4)); if (y < 0) y = 30; if (y > 30) y = 0; if (x > 45) x = -45; ap.setXYZ(i, x, y, ap.getZ(i)) } ap.needsUpdate = true }
-    ;(this.aria.material as THREE.PointsMaterial).opacity = st === 1 ? 0.35 + this.luce.notte * 0.6 : 0.9
+    if (!this.calmo) { for (let i = 0; i < this.ariaV.length; i++) { const v = this.ariaV[i]; let y = ap.getY(i) - dt * vy * (0.5 + v), x = ap.getX(i) + dt * (Math.sin(t * (0.4 + v) + i) * (piove ? 0 : 1.4) + vx * (0.7 + v * 0.6)); if (y < 0) y = 30; if (y > 30) y = 0; if (x > 45) x = -45; ap.setXYZ(i, x, y, ap.getZ(i)) } ap.needsUpdate = true }
+    ;(this.aria.material as THREE.PointsMaterial).opacity = piove ? 0.8 : st === 1 && mt !== 'sabbia' && mt !== 'neve' ? 0.35 + this.luce.notte * 0.6 : 0.9
 
     if (this.scossa > 0) { this.scossa = Math.max(0, this.scossa - dt * 1.7); const f = this.scossa * (Math.sin(this.scossa * 46) > -0.2 ? 1 : 0.2); this.lampo.intensity = f * 900; if (this.fulmine) (this.fulmine.material as THREE.LineBasicMaterial).opacity = f }
+    const dist = this.cam.position.distanceTo(g); if (!this.calmo) this.viavai.passo(dt, t, g, this.luce.notte)
+    if (!this.titolo) this.fauna.passo(this.calmo ? 0 : dt, t, this.cam, g, dist, this.tinta, this.luce.dir, i => this.apre[i]); this.fauna.g.visible = !this.titolo
     // ombre: il sole segue lo sguardo
-    const dist = this.cam.position.distanceTo(g), am = THREE.MathUtils.clamp(dist * 0.85, 26, 95), oc = this.sole.shadow.camera
+    const am = THREE.MathUtils.clamp(dist * 0.85, 26, 95), oc = this.sole.shadow.camera
     if (Math.abs(oc.right - am) > am * 0.08) { oc.left = oc.bottom = -am; oc.right = oc.top = am; oc.updateProjectionMatrix() }
     this.sole.target.position.copy(g); this.sole.position.copy(g).add(this.luce.dir)
     this.r.shadowMap.needsUpdate = true
-    this.r.render(this.scena, this.cam)
+  }
+  private targhe() {
+    const dist = this.cam.position.distanceTo(this.ctl.target)
 
     if (this.suEtichette) {
       const v = new THREE.Vector3()
       this.suEtichette(LUOGHI.map((l, i) => { v.copy(inScena(l.x, l.y, Math.max(0.2, quota(l.x, l.y)) + (l.k === 'citta' ? 2.2 : 1.2))).project(this.cam); return { id: l.id, x: (v.x * 0.5 + 0.5) * this.w, y: (-v.y * 0.5 + 0.5) * this.h, v: this.apre[i] > 0.6 && v.z < 1 && !this.titolo && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.05, vic: dist } }))
     }
   }
-  chiudi() { this.vivo = false; this.ctl.dispose(); this.r.dispose() }
+  chiudi() { this.vivo = false; this.ctl.dispose(); this.film.butta(); this.r.dispose() }
 }

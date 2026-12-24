@@ -42,7 +42,7 @@ nav button::after{content:"";position:absolute;left:8px;right:8px;bottom:7px;hei
 .titolo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}.titolo:has(.come-h2){margin-top:16px}.titolo h1:has(.come-h2){font:inherit;letter-spacing:0}
 
 /* ── plastico ── */
-.scena{position:absolute;inset:0;overflow:hidden;background:#c4e6f3}.scena canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}.scena canvas:active{cursor:grabbing}
+.scena{position:absolute;inset:0;overflow:hidden;background:var(--cielo)}.scena canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}.scena canvas:active{cursor:grabbing}
 .lente{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0b142426,transparent 20% 82%,#0b142420);transition:background .8s}.cinema .lente{background:linear-gradient(#070b1399,#070b1326 34%,#070b13e0)}
 .etichette{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .targa{background:var(--insegna);color:#fff;border-radius:3px;box-shadow:inset 0 3px 0 var(--insegna),inset 0 4px 0 #fffc,0 3px 9px #0b142447;font-weight:650;white-space:nowrap}
@@ -65,7 +65,7 @@ nav button::after{content:"";position:absolute;left:8px;right:8px;bottom:7px;hei
 .riga-azione{grid-template-columns:minmax(0,1fr) auto;align-items:center}.riga-azione span{grid-column:1}.riga-azione em{grid-area:1/2/3/3;font-style:normal;font-weight:650;color:var(--azione)}
 
 /* ── viaggio ── */
-.testata{display:grid;gap:10px}.orologio{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:baseline;padding:14px 16px;background:var(--stagione);color:#fff;border-radius:4px}.orologio b{font-size:19px}.orologio p{grid-column:1/-1;font-size:15.5px;margin-top:4px}
+.testata{display:grid;gap:10px}.orologio{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;padding:10px 16px 10px 10px;background:var(--stagione);color:#fff;border-radius:4px}.orologio b{font-size:19px}.orologio div{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}.orologio p{flex:1 0 100%;font-size:15.5px;margin-top:4px}
 .linea{--l:7px}.linea li{position:relative;padding:0 0 18px 42px}.linea li::before{content:"";position:absolute;left:11px;top:14px;bottom:-14px;width:var(--l);background:var(--filo)}.linea li:last-child::before{display:none}.linea li::after{content:"";position:absolute;left:4px;top:3px;width:21px;height:21px;border-radius:50%;background:var(--carta);border:5px solid var(--filo)}
 .linea button,.linea div{background:none;padding:0;min-height:28px;display:grid;font-weight:450;border-radius:0}.linea b{font-size:17px;line-height:28px;font-weight:700}.linea span{color:var(--tenue);font-size:15px}
 .linea .qui::before,.linea .dopo::before{background:repeating-linear-gradient(var(--riga) 0 8px,transparent 8px 14px)}.linea .qui b{font-size:22px}.linea .qui::after{background:var(--filo);border-color:var(--carta);box-shadow:0 0 0 4px var(--filo);animation:batte 2.2s infinite}.linea .dopo::after{border-color:var(--inchiostro)}.linea .nebbia::after{border-color:var(--nebbia);background:var(--nebbia)}.linea .nebbia b{color:var(--tenue);font-weight:600}

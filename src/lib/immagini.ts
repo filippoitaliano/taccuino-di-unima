@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 const BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'
 export const urlSprite = (id: number, animato = false) => BASE + 'versions/generation-v/black-white/' + (animato ? `animated/${id}.gif` : `${id}.png`)
+export const urlDietro = (id: number) => BASE + `versions/generation-v/black-white/animated/back/${id}.gif`
 export const urlTavola = (id: number) => BASE + `other/official-artwork/${id}.png`
 export const urlVerso = (id: number) => `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/legacy/${id}.ogg`
 export const provaRete = () => new Promise<boolean>(ok => { const i = new Image(), t = setTimeout(() => ok(false), 9000); i.onload = () => { clearTimeout(t); ok(true) }; i.onerror = () => { clearTimeout(t); ok(false) }; i.src = urlSprite(495) })
@@ -16,6 +17,8 @@ export async function salvaMia(k: string, f: Blob | null) {
   await new Promise<void>((ok, no) => { const r = f ? s.put(f, k) : s.delete(k); r.onsuccess = () => ok(); r.onerror = () => no(r.error) })
   if (memo.has(k)) URL.revokeObjectURL(memo.get(k)!); if (f) memo.set(k, URL.createObjectURL(f)); else memo.delete(k); ascolto.forEach(x => x())
 }
-let caricate = false
-async function carica() { if (caricate) return; caricate = true; try { const d = await apri(), s = d.transaction('i').objectStore('i'); const c = s.openCursor(); c.onsuccess = () => { const q = c.result; if (q) { memo.set(String(q.key), URL.createObjectURL(q.value as Blob)); q.continue() } else ascolto.forEach(x => x()) } } catch { /* senza archivio si resta ai sigilli */ } }
+let caricate: Promise<void> | null = null
+const carica = () => (caricate ??= (async () => { try { const d = await apri(), s = d.transaction('i').objectStore('i'); await new Promise<void>((ok, no) => { const c = s.openCursor(); c.onerror = () => no(c.error); c.onsuccess = () => { const q = c.result; if (q) { memo.set(String(q.key), URL.createObjectURL(q.value as Blob)); q.continue() } else { ascolto.forEach(x => x()); ok() } } }) } catch { /* senza archivio si resta ai sigilli */ } })())
+/** Come useMia, ma per la scena 3D: aspetta l'archivio e restituisce l'indirizzo dell'immagine propria, se c'è. */
+export async function trovaMia(k: string) { await carica(); return memo.get(k) ?? null }
 export function useMia(k: string) { const [, n] = useState(0); useEffect(() => { const f = () => n(x => x + 1); ascolto.add(f); void carica(); return () => { ascolto.delete(f) } }, []); return memo.get(k) ?? null }

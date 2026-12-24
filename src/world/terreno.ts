@@ -136,20 +136,20 @@ export function creaOnde(): THREE.BufferGeometry[] {
 }
 /** Acquerello: la tinta del plastico cambia con la stagione. */
 const COLORI: Record<string, string[]> = { // primavera, estate, autunno, inverno
-  bosco: ['#f3b9cd', '#8fce8f', '#ee9d5b', '#dfeaf3'], prato: ['#cfe8a9', '#a9dc9a', '#ecc77c', '#e9f0f5'],
-  citta: ['#e6e3e6', '#e2e6e4', '#e8e0d8', '#e4e9ef'], sabbia: ['#f2d79b', '#f4d38c', '#eccb8d', '#ecdcbd'], roccia: ['#d6d2d8', '#cfd3d0', '#d8cbc0', '#d5dde6'],
+  bosco: ['#eb9dbb', '#5fb56c', '#e2803a', '#dfeaf3'], prato: ['#a5d873', '#74c768', '#e6b04f', '#e9f0f5'],
+  citta: ['#e6e3e6', '#e2e6e4', '#e8e0d8', '#e4e9ef'], sabbia: ['#efc878', '#f2c565', '#e6b769', '#ecdcbd'], roccia: ['#c3bdc8', '#b9c0bb', '#c9b5a5', '#d5dde6'],
 }
 export function dipingi(stagione: number): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = 1536; c.height = Math.round(1536 * DH / DW)
   const g = c.getContext('2d')!, s = c.width / DW
   const X = (x: number) => (x - X0) * s, Y = (y: number) => (y - Y0) * s
-  g.fillStyle = ['#f3f4ec', '#eef4ea', '#f6efe3', '#f3f7fb'][stagione]; g.fillRect(0, 0, c.width, c.height)
+  g.fillStyle = ['#d9e9b8', '#b9deaa', '#eed5a2', '#f3f7fb'][stagione]; g.fillRect(0, 0, c.width, c.height)
   const macchia = (x: number, y: number, r: number, col: string, a: number) => {
     const q = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r * s)
     q.addColorStop(0, col); q.addColorStop(0.65, col); q.addColorStop(1, col + '00'); g.globalAlpha = a; g.fillStyle = q
     g.fillRect(X(x - r), Y(y - r), r * 2 * s, r * 2 * s)
   }
-  for (let i = 0; i < 260; i++) macchia(h2(i, 1) * W, h2(i, 2) * H, 3 + h2(i, 3) * 6, COLORI.prato[stagione], 0.34)
+  for (let i = 0; i < 260; i++) macchia(h2(i, 1) * W, h2(i, 2) * H, 3 + h2(i, 3) * 6, COLORI.prato[stagione], 0.5)
   for (const l of LUOGHI) {
     const k = ['desert-resort', 'relic-castle', 'route-4'].includes(l.id) ? 'sabbia' : l.k === 'bosco' ? 'bosco' : l.k === 'citta' || l.k === 'edificio' ? 'citta' : l.k === 'grotta' ? 'roccia' : 'prato'
     macchia(l.x, l.y, k === 'sabbia' ? 12 : 9, COLORI[k][stagione], k === 'prato' ? 0.5 : 0.8)
@@ -164,4 +164,9 @@ export function dipingi(stagione: number): HTMLCanvasElement {
   for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 11; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n }
   g.putImageData(d, 0, 0)
   return c
+}
+/** Profondità del mare come immagine: 0 a riva, 1 al largo. Serve all'acqua per sapere dove schiarirsi e fare schiuma. */
+export function campoMare(): THREE.DataTexture {
+  const d = new Uint8Array(GW * GH); for (let i = 0; i < d.length; i++) d[i] = griglia[i] >= 0 ? 0 : Math.min(255, (-griglia[i] / 3.4) * 255)
+  const t = new THREE.DataTexture(d, GW, GH, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t
 }

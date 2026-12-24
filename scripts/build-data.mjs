@@ -95,6 +95,7 @@ const evoByVersion = rows => {
     .filter(e => !e.region_id && !e.near_special_rock && !e.used_move_id && !e.known_move_type_id && !e.required_pokemon_form_id)
   return (ok.length ? ok : rows)[0]
 }
+const uova = by(csv('pokemon_egg_groups'), 'species_id'), genere = new Map(csv('pokemon_species_names').filter(x => x.local_language_id === '8').map(x => [x.pokemon_species_id, x.genus]))
 const dex = species.map(s => {
   const id = s.id, base = [0, 0, 0, 0, 0, 0]
   for (const r of stats.get(id)) if (+r.stat_id <= 6) base[+r.stat_id - 1] = +r.base_stat
@@ -110,7 +111,7 @@ const dex = species.map(s => {
     id: +id, n: spNames.get(id), t: ty.map(r => +r.type_id - 1), s: base,
     a: [...new Set([okAb('1'), okAb('2')].filter(Boolean))], h: okAb('3'),
     u: unova.get(id) ?? null, c: +s.capture_rate, f: +s.evolves_from_species_id || null, e: e ? evoText(e) : null,
-    g: +s.gender_rate, cr: +s.growth_rate_id, ht: +pokemon.get(id).height, w: +pokemon.get(id).weight, l: s.is_legendary === '1' || s.is_mythical === '1' ? 1 : 0,
+    g: +s.gender_rate, cr: +s.growth_rate_id, y: stats.get(id).filter(r => +r.stat_id <= 6 && +r.effort).map(r => [+r.stat_id - 1, +r.effort]), gu: (uova.get(id) ?? []).map(r => +r.egg_group_id), gn: genere.get(id)?.replace(/^Pokémon /, ''), ht: +pokemon.get(id).height, w: +pokemon.get(id).weight, l: s.is_legendary === '1' || s.is_mythical === '1' ? 1 : 0,
   }
 })
 

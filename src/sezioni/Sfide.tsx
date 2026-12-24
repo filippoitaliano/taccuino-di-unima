@@ -7,6 +7,7 @@ import { luogo } from '../data/luoghi'
 import { Emblema, MiaImmagine, Ritratto, Tipo, Titolo } from '../ui/base'
 import { Tabellone } from './Squadra'
 import { DallaBorsa } from './Borsa'
+import { ChiPortare } from './Compagni'
 import { suona } from '../lib/suoni'
 import { arriva, sfidaAttiva } from './Viaggio'
 
@@ -29,7 +30,7 @@ function Scheda({ id }: { id: string }) {
     <div className="due"><div><h2>Tipi da portare</h2><div className="tipi">{forti.map(x => <Tipo key={x.t} t={x.t} />)}</div></div>{s.premio && <div><h2>Premio</h2><p>{s.premio}</p></div>}</div>
     {s.sala && <><h2>La palestra</h2><p>{s.sala}</p></>}
     <h2>La sua squadra</h2><ul className="rosa">{sq.map(([p, l, mv], i) => { const d = specie(p); return <li key={i}><button onClick={() => vai({ sez: 'pokedex', pkmn: p })}><Ritratto id={p} modo="vivo" /><b>{d.n}</b><small>Lv. {l}</small><span className="tipi">{d.t.map(t => <Tipo key={t} t={t} solo />)}</span></button><ul>{mv.length ? mv.map(x => <li key={x}><Tipo t={MOSSE[x][1]} solo />{MOSSE[x][0]}</li>) : <li className="nota">Mosse non annotate</li>}</ul></li> })}</ul>
-    <DallaBorsa nemici={sq} contro={s.nome} />
+    <ChiPortare nemici={sq} contro={s.nome} /><DallaBorsa nemici={sq} contro={s.nome} />
     <h2>La tua squadra contro la sua</h2>{st.squadra.length ? <Tabellone nemici={sq} mia={st.squadra} /> : <p>Costruisci la tua squadra e qui vedrai, incontro per incontro, chi mandare in campo. <button className="testo" onClick={() => vai({ sez: 'squadra' })}>Vai alla squadra</button></p>}
     <div className="scelte"><button onClick={() => vai({ sez: 'luoghi', luogo: s.luogo })}>{luogo(s.luogo).n}</button>{s.fine > st.m && s.fine === st.m + 1 && <button className="primario" onClick={() => { vai({ sfida: null }); arriva(s.fine) }}>Ho vinto</button>}</div></section>
 }

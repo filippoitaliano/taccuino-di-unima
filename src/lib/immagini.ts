@@ -3,7 +3,7 @@
 // 2. immagini proprie, salvate soltanto su questo dispositivo.
 import { useEffect, useState } from 'react'
 const BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/'
-export const urlSprite = (id: number, animato = false) => BASE + 'versions/generation-v/black-white/' + (animato ? `animated/${id}.gif` : `${id}.png`)
+export const urlSprite = (id: number, animato = false, cromatico = false) => BASE + 'versions/generation-v/black-white/' + (animato ? 'animated/' : '') + (cromatico ? 'shiny/' : '') + id + (animato ? '.gif' : '.png')
 export const urlDietro = (id: number) => BASE + `versions/generation-v/black-white/animated/back/${id}.gif`
 export const urlTavola = (id: number) => BASE + `other/official-artwork/${id}.png`
 export const urlVerso = (id: number) => `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/legacy/${id}.ogg`

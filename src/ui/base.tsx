@@ -14,12 +14,12 @@ export const Tipo = ({ t, solo, x }: { t: number; solo?: boolean; x?: string }) 
 )
 
 /** Ritratto di una specie: immagine propria, sprite in rete (se accesi) oppure sigillo. */
-export function Ritratto({ id, modo = 'piccolo', coperto }: { id: number; modo?: 'piccolo' | 'vivo' | 'tavola'; coperto?: boolean }) {
+export function Ritratto({ id, modo = 'piccolo', coperto, cromatico }: { id: number; modo?: 'piccolo' | 'vivo' | 'tavola'; coperto?: boolean; cromatico?: boolean }) {
   const rete = useStato(s => s.immagini), calmo = useStato(s => s.calmo), mia = useMia('p' + id), [rotto, setRotto] = useState(false)
   useEffect(() => setRotto(false), [id, rete])
   if (coperto) return <Sigillo id={id} coperto />
   if (mia) return <img className="ritratto mia" src={mia} alt="" />
-  if (rete && !rotto) return <img className={'ritratto ' + modo} loading="lazy" src={modo === 'tavola' ? urlTavola(id) : urlSprite(id, modo === 'vivo' && !calmo)} alt="" onError={() => setRotto(true)} />
+  if (rete && !rotto) return <img className={'ritratto ' + modo} loading="lazy" src={modo === 'tavola' ? urlTavola(id) : urlSprite(id, modo === 'vivo' && !calmo, cromatico)} alt="" onError={() => setRotto(true)} />
   return <Sigillo id={id} />
 }
 /** Pulsante per mettere una propria immagine al posto del sigillo. */

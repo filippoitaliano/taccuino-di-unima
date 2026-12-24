@@ -3,10 +3,13 @@ import { luogo } from '../data/luoghi'
 import { cura, OGGETTI, palline, quanti } from '../lib/borsa'
 import { FERMATE } from '../data/fermate'
 import { abitanti, MOSSE, TIPI, specie, UNICI, visibile } from '../lib/dati'
-import { baseDi, collega, fondi, lega, novita, stessa, useDiretta, useLegame, type Diretta, type InCampo } from '../lib/diretta'
+import { baseDi, collega, fondi, lega, NIENTE_LENTO, novita, stessa, useDiretta, useLegame, useLento, type Diretta, type InCampo } from '../lib/diretta'
 import { apriSav, leggiPartita, type Creatura, type Partita5 } from '../lib/gen5'
 import { efficacia, migliore, mosseConsigliate } from '../lib/lotta'
 import { quanteMedaglie } from '../lib/mappe'
+import { daFile, ricorda, tieni, useCartuccia } from '../lib/cartuccia'
+import { istante, osserva, type Fatto } from '../lib/diario'
+import { Compagni, Medagliere, Pagine } from './Compagni'
 import { accogli, nuovoId, scatta, useSalva, type Scatto } from '../lib/salvataggi'
 import { cieloDi, datiOra, regola, useStato, useTempo, useVista } from '../lib/stato'
 import { NOMI_MOMENTO, STAGIONI } from '../lib/tempo'
@@ -24,16 +27,25 @@ function sincronizza(p: Partita5, mappa: number) {
   if (nuovi.length === 1) { suona.preso(); avvisa(`${specie(nuovi[0]).n} è nel Pokédex.`) }
   if (m !== undefined) arriva(m) // con salvataggio automatico
 }
+/** Se quel Pokémon vive proprio lì, può essere selvatico. */
+const vive = (id: number, loc: string | null) => !!loc && (abitanti(loc, 30, cieloDi(useStato.getState(), useVista.getState().ora).stagione).some(x => x.id === id) || UNICI.some(u => u[0] === id && u[1] === loc && u[2] <= useStato.getState().m))
+/** Fa festa, con discrezione, quando succede qualcosa di grande. */
+function festeggia(l: Fatto[]) {
+  const f = l.find(x => x.k === 'cromatico') ?? l.find(x => x.k === 'evolve'); if (!f?.id || useVista.getState().cinema) return
+  suona.fermata(); useVista.getState().vai({ avviso: { testo: f.k === 'cromatico' ? `Un ${specie(f.id).n} cromatico! Uno su ottomila.` : `${specie(f.da!).n} si è evoluto in ${specie(f.id).n}!`, azione: { nome: 'Guardalo', fai: () => useVista.getState().vai({ vivo: { modo: 'vero', id: f.id! } }) } } })
+}
 /** Il filo che tiene insieme 3DS e taccuino: vive finché l'app è aperta. */
 export function Filo() {
   useEffect(() => {
-    void collega(); let prima: string | null = null
+    void collega(); let prima: string | null = null, messo = 0, ultimo = ''
     const f = (d: Diretta) => {
       const s = useStato.getState(), { legame, segui } = useLegame.getState(); if (d.stato !== 'gioco' || !d.partita || !s.iniziato || !segui || !stessa(legame, d.partita, s.partita)) return regola(null, null)
       regola(d.scarto, d.luogo)
-      sincronizza(d.partita, d.mappa); const v = useVista.getState(); if (d.luogo && d.luogo !== prima) { if (prima && !v.cinema && !v.vivo && !v.luogo && luogo(d.luogo).m <= useStato.getState().m) ilMondo()?.vai(d.luogo, { dist: 40, dur: 2.6 }); prima = d.luogo }
+      sincronizza(d.partita, d.mappa); festeggia(osserva(istante(d, vive)))
+      const l = useLento.getState(), p = d.partita, firma = [p.squadra.map(c => c.pid + ':' + c.exp + ':' + c.st[0]).join(), p.medaglie, p.soldi, p.eventi.length, l.box?.dentro.length, l.pensione?.uovo].join('|'), t = Date.now(); if (firma !== ultimo && t - messo > 4000) { tieni(p, l); messo = t; ultimo = firma }
+      const v = useVista.getState(); if (d.luogo && d.luogo !== prima) { if (prima && !v.cinema && !v.vivo && !v.luogo && luogo(d.luogo).m <= useStato.getState().m) ilMondo()?.vai(d.luogo, { dist: 40, dur: 2.6 }); prima = d.luogo }
     }
-    f(useDiretta.getState()); const via = [useStato.subscribe((a, b) => { if (a.partita !== b.partita) f(useDiretta.getState()) }), useDiretta.subscribe(f), useLegame.subscribe(() => f(useDiretta.getState()))]; return () => via.forEach(x => x())
+    f(useDiretta.getState()); const via = [useStato.subscribe((a, b) => { if (a.partita !== b.partita) f(useDiretta.getState()) }), useDiretta.subscribe(f), useLegame.subscribe(() => f(useDiretta.getState())), useLento.subscribe(() => { messo = 0; ultimo = ''; f(useDiretta.getState()) })]; return () => via.forEach(x => x())
   }, [])
   return null
 }
@@ -81,14 +93,15 @@ function Consiglio({ c, p }: { c: Creatura; p: Partita5 }) {
   const v = [x && (x.che === 'ps' ? `${OGGETTI[x.id]}: torna a ${x.ps} PS` : x.che === 'rianima' ? `${OGGETTI[x.id]} per rianimarlo` : `${OGGETTI[x.id]} per curarlo`), ...(c.ps ? secca.map(y => (y.pp ? `${MOSSE[y.q][0]}: ${y.pp === 1 ? 'resta 1 PP' : `restano ${y.pp} PP`}` : `${MOSSE[y.q][0]}: PP finiti`)) : [])].filter(Boolean)
   return v.length ? <ul className="aiuti">{v.map(t => <li key={t as string}>{t}</li>)}</ul> : null
 }
-function InDiretta({ d, p }: { d: Diretta; p: Partita5 }) {
+function InDiretta({ d, p, schede }: { d: Diretta; p: Partita5; schede: React.ReactNode }) {
   const seguo = useSeguo(), { legame } = useLegame(), s = useStato(), med = quanteMedaglie(p.medaglie), perso = d.stato === 'perso', altra = legame && legame.partita === s.partita && !stessa(legame, p, s.partita), l = d.luogo ? luogo(d.luogo) : null
   const tel = d.indirizzi.find(x => /\/\/(192\.168|10|172)\./.test(x)) ?? d.indirizzi[0]
-  return <section className="sez dal3ds"><header className="testata"><p className={'segnale' + (perso ? ' perso' : '')}>{perso ? 'Collegamento perso' : 'In diretta'}</p><h1>{l?.n ?? 'In viaggio'}</h1><p className="voce">{p.nome}, {p.ore} {p.ore === 1 ? 'ora' : 'ore'} e {p.minuti} minuti di gioco, {p.soldi.toLocaleString('it-IT')} ₽, {med === 0 ? 'nessuna medaglia' : med === 1 ? 'una medaglia' : med + ' medaglie'}.</p>{!perso && <Orario />}</header>
+  return <section className="sez dal3ds"><header className="testata"><p className={'segnale' + (perso ? ' perso' : '')}>{perso ? 'Collegamento perso' : 'In diretta'}</p><h1>{l?.n ?? 'In viaggio'}</h1><p className="voce">{p.nome}, {p.ore} {p.ore === 1 ? 'ora' : 'ore'} e {p.minuti} minuti di gioco, {p.soldi.toLocaleString('it-IT')} ₽, {med === 0 ? 'nessuna medaglia' : med === 1 ? 'una medaglia' : med + ' medaglie'}.</p>{!perso && <Orario />}</header>{seguo && schede}
+    {!perso && seguo && <div className="scelte"><button className="primario" onClick={() => { suona.apri(); useVista.getState().vai({ vivo: { modo: 'diretta' } }) }}>{d.lotta ? 'Guarda la lotta dal vivo' : 'Entra nella scena'}</button></div>}
     {perso && <p>Il 3DS non risponde da un po’: è chiuso, lontano dal Wi-Fi, o hai lasciato il gioco. Riprendo appena torna.</p>}
     {!seguo && <div className="invito"><p>{altra ? `Questo taccuino segue già la partita di ${legame.nome}. Se passi a questa, le due si mescolano: meglio cominciare un taccuino nuovo.` : 'Se il taccuino segue questa partita, squadra, Pokédex e fermate si aggiornano da soli. Prima ne salvo una copia.'}</p><div className="scelte"><button className={altra ? '' : 'primario grande'} onClick={() => comincia(p, d.mappa)}>{altra ? 'Segui comunque questa' : 'Segui questa partita'}</button></div></div>}
     {d.lotta && d.lotta.suo.map((n, i) => <Contro key={n.id + ':' + i} n={n} squadra={p.squadra} />)}{d.lotta?.solo && d.lotta.suo[0] && <QualeBall n={d.lotta.suo[0]} p={p} loc={d.luogo} />}
-    <h2>Con te adesso</h2><ul className="equipaggio">{p.squadra.map((c, i) => c.uovo ? <li key={i} className="uovo"><i aria-hidden /><div><b>Un uovo</b></div></li> : <li key={i} className={c.ps ? '' : 'ko'}><button onClick={() => useVista.getState().vai({ sez: 'pokedex', pkmn: c.id })}><Ritratto id={c.id} modo="vivo" /><div><b>{c.nome || specie(c.id).n}{c.cromatico && <em>cromatico</em>}</b><small>Lv. {c.liv}{c.ps === 0 ? ', esausto' : c.stato ? ', ' + c.stato : ''}{c.tiene && OGGETTI[c.tiene] ? ', tiene ' + OGGETTI[c.tiene] : ''}</small><Vita c={c} /><Consiglio c={c} p={p} /></div><span className="ps">{c.ps}<small>/{c.psMax}</small></span></button></li>)}</ul>
+    <h2>Con te adesso</h2><ul className="equipaggio">{p.squadra.map((c, i) => c.uovo ? <li key={i} className="uovo"><i aria-hidden /><div><b>Un uovo</b></div></li> : <li key={i} className={c.ps ? '' : 'ko'}><button onClick={() => { suona.apri(); useVista.getState().vai({ carta: { c, dove: null } }) }}><Ritratto id={c.id} modo="vivo" cromatico={c.cromatico} /><div><b>{c.nome || specie(c.id).n}{c.cromatico && <em>cromatico</em>}</b><small>Lv. {c.liv}{c.ps === 0 ? ', esausto' : c.stato ? ', ' + c.stato : ''}{c.tiene && OGGETTI[c.tiene] ? ', tiene ' + OGGETTI[c.tiene] : ''}</small><Vita c={c} /><Consiglio c={c} p={p} /></div><span className="ps">{c.ps}<small>/{c.psMax}</small></span></button></li>)}</ul>
     {!d.lotta && d.luogo && seguo && <QuiIntorno loc={d.luogo} p={p} />}
     {seguo && p.borsa.length > 0 && <div className="scelte"><button onClick={() => useVista.getState().vai({ sez: 'strumenti' })}>Apri la borsa</button>{quanti(p.borsa, 421) > 0 && <button onClick={() => useVista.getState().vai({ sez: 'viaggio' })}>Dove andare adesso</button>}</div>}
     {seguo && <p className="nota">Il taccuino segue questa partita e salva da solo a ogni fermata. <button className="testo" onClick={() => { useLegame.setState({ segui: false }); suona.tic() }}>Smetti di seguirla</button></p>}
@@ -96,13 +109,22 @@ function InDiretta({ d, p }: { d: Diretta; p: Partita5 }) {
 }
 /** Legge un .sav e lo mette tra i salvataggi, senza toccare il taccuino aperto. */
 export async function daSav(f: File): Promise<Scatto> {
-  const p = leggiPartita(apriSav(new Uint8Array(await f.arrayBuffer()))), dati = fondi(baseDi(datiOra(), p), p), ora = new Date(), s: Scatto = { id: nuovoId(), genere: 'mano', quando: ora.getTime(), nome: 'Dalla cartuccia', cielo: cieloDi(dati, ora), dati }, r = accogli([s])
-  if (!r.ok) throw Error('Il browser non lascia spazio per un altro salvataggio.'); return useSalva.getState().lista.find(x => x.id === s.id) ?? s
+  const grezzo = apriSav(new Uint8Array(await f.arrayBuffer())), p = leggiPartita(grezzo), dati = fondi(baseDi(datiOra(), p), p), ora = new Date(), s: Scatto = { id: nuovoId(), genere: 'mano', quando: ora.getTime(), nome: 'Dalla cartuccia', cielo: cieloDi(dati, ora), dati }, r = accogli([s])
+  tieni(p, daFile(grezzo)); if (!r.ok) throw Error('Il browser non lascia spazio per un altro salvataggio.'); return useSalva.getState().lista.find(x => x.id === s.id) ?? s
 }
+const PAGINE = [['adesso', 'Adesso'], ['compagni', 'Compagni'], ['medaglie', 'Medagliere'], ['diario', 'Diario']] as const
 export function Dal3ds() {
-  const d = useDiretta(), [passi, setPassi] = useState(false)
-  if (d.partita && (d.stato === 'gioco' || d.stato === 'perso')) return <InDiretta d={d} p={d.partita} />
-  return <section className="sez dal3ds"><Titolo>Dal 3DS</Titolo>
+  const d = useDiretta(), l = useLento(), ferma = useCartuccia(s => s.c), viva = !!d.partita && (d.stato === 'gioco' || d.stato === 'perso'), [pag, setPag] = useState<(typeof PAGINE)[number][0]>('adesso')
+  // finché il gioco è aperto si guarda quello che arriva adesso; altrimenti l'ultima cosa che si è saputa
+  const k = viva && !(ferma && ferma.tid === d.partita!.tid && ferma.nome === d.partita!.nome) ? ricorda(d.partita!, l ?? NIENTE_LENTO) : ferma
+  const schede = k && <div className="schede" role="tablist">{PAGINE.map(([x, n]) => <button key={x} role="tab" aria-selected={pag === x} onClick={() => { suona.tic(); setPag(x) }}>{n}</button>)}</div>
+  if (k && pag !== 'adesso') return <section className="sez dal3ds"><header className="testata"><h1>{pag === 'compagni' ? 'Compagni' : pag === 'medaglie' ? 'Medagliere' : 'Diario'}</h1>{!viva && <p className="nota">La partita di {k.nome}, vista l’ultima volta il {new Date(k.quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}.</p>}</header>{schede}{pag === 'compagni' ? <Compagni k={k} key={k.tid} /> : pag === 'medaglie' ? <Medagliere k={k} /> : <Pagine k={k} />}</section>
+  if (viva) return <InDiretta d={d} p={d.partita!} schede={schede} />
+  return <Attesa d={d} schede={schede} />
+}
+function Attesa({ d, schede }: { d: Diretta; schede: React.ReactNode }) {
+  const [passi, setPassi] = useState(false)
+  return <section className="sez dal3ds"><Titolo>Dal 3DS</Titolo>{schede}
     {d.ponte ? <div className="attesa"><i aria-hidden /><div><b>{d.stato === 'titolo' ? 'Il 3DS è in rete' : d.stato === 'occupato' ? 'Il ponte è già aperto altrove' : 'Aspetto il 3DS'}</b><p>{d.stato === 'titolo' ? 'Apri la tua partita: appena si carica, la vedi qui.' : d.stato === 'occupato' ? 'Chiudi l’altra finestra in cui gira il taccuino, poi riavvia questa.' : 'Accendi Pokémon Bianco sul 3DS, sulla stessa rete Wi-Fi di questo computer. Ci mette fino a mezzo minuto.'}</p></div></div>
       : <p className="grande-testo">La tua partita vera può entrare nel taccuino: dove sei, chi hai in squadra, contro chi stai lottando.</p>}
     <h2>Subito, con il file del salvataggio</h2><p>Copia dalla scheda SD il file <b>.sav</b> di Pokémon Bianco. Con TWiLight di solito sta nella cartella «saves», accanto al gioco. Il taccuino lo legge soltanto.</p>
@@ -116,5 +138,5 @@ export function StrisciaViva() {
   const n = d.lotta?.suo[0]
   return <button className={'striscia targa' + (n ? ' lotta' : '')} aria-label="Apri la diretta dal 3DS" onClick={() => { suona.tic(); vai({ sez: 'diretta' }) }}>
     {n ? <><span className="rivale"><Ritratto id={n.id} modo="vivo" /><span><b>{specie(n.id).n}</b><small>Lv. {n.liv}</small><Vita c={n} /></span></span></> : <b className="segnale">{d.luogo ? luogo(d.luogo).n : 'In diretta'}</b>}
-    <span className="sei">{p.squadra.filter(c => !c.uovo).map((c, i) => <span key={i} className={c.ps ? '' : 'ko'}><Ritratto id={c.id} modo="vivo" /><Vita c={c} /></span>)}</span></button>
+    <span className="sei">{p.squadra.filter(c => !c.uovo).map((c, i) => <span key={i} className={c.ps ? '' : 'ko'}><Ritratto id={c.id} modo="vivo" cromatico={c.cromatico} /><Vita c={c} /></span>)}</span></button>
 }

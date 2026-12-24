@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { FERMATE, ULTIMA } from '../data/fermate'
 import type { Sfida } from '../data/sfide'
+import type { Creatura } from './gen5'
 import { FOGLI, LEGGENDE } from '../data/leggende'
 import { SFIDE } from '../data/sfide'
 import { OGGETTI, type Borsa } from './borsa'
@@ -32,12 +33,12 @@ export const useStato = create<Salvataggio & Azioni>()(persist((set) => ({
 export const useM = () => useStato(s => (s.libero ? ULTIMA : s.m))
 
 // navigazione (non salvata)
-interface Vista { sez: Sezione; luogo: string | null; pkmn: number | null; sfida: string | null; cinema: { tipo: 'leggenda'; id: string } | { tipo: 'fermata'; m: number } | { tipo: 'foglio'; id: string } | null; ora: Date; /** dove si trova davvero chi gioca, se il 3DS lo dice */ dove: string | null; /** il tempo segue l'orologio del 3DS */ dal3ds: boolean; vivo: Vivo | null; cielo: boolean; avviso: Avviso | null }
+interface Vista { sez: Sezione; luogo: string | null; pkmn: number | null; sfida: string | null; cinema: { tipo: 'leggenda'; id: string } | { tipo: 'fermata'; m: number } | { tipo: 'foglio'; id: string } | { tipo: 'diario' } | null; /** la carta di un compagno vero, aperta sopra tutto */ carta: { c: Creatura; dove: string | null } | null; ora: Date; /** dove si trova davvero chi gioca, se il 3DS lo dice */ dove: string | null; /** il tempo segue l'orologio del 3DS */ dal3ds: boolean; vivo: Vivo | null; cielo: boolean; avviso: Avviso | null }
 /** Messaggio breve in fondo allo schermo, con un'azione facoltativa per tornare indietro. */
 export interface Avviso { testo: string; azione?: { nome: string; fai: () => void } }
 /** Scene ad altezza d'occhi: incontro in natura, grandezza reale, foto di gruppo, prova di una lotta. */
-export type Vivo = { modo: 'incontro'; loc: string } | { modo: 'gruppo'; loc: string } | { modo: 'vero'; id: number } | { modo: 'lotta'; sfida: Sfida['id'] }
-export const useVista = create<Vista & { vai: (p: Partial<Vista>) => void }>(set => ({ sez: 'viaggio', luogo: null, pkmn: null, sfida: null, cinema: null, vivo: null, cielo: false, avviso: null, ora: new Date(), dove: null, dal3ds: false, vai: p => set(p) }))
+export type Vivo = { modo: 'incontro'; loc: string } | { modo: 'gruppo'; loc: string } | { modo: 'vero'; id: number } | { modo: 'diretta' } | { modo: 'lotta'; sfida: Sfida['id'] }
+export const useVista = create<Vista & { vai: (p: Partial<Vista>) => void }>(set => ({ sez: 'viaggio', luogo: null, pkmn: null, sfida: null, cinema: null, carta: null, vivo: null, cielo: false, avviso: null, ora: new Date(), dove: null, dal3ds: false, vai: p => set(p) }))
 /** L'ora di Unima: quella di questo dispositivo, o quella del 3DS quando il taccuino lo segue. */
 let scarto = 0
 export const adesso = () => new Date(Date.now() + scarto)

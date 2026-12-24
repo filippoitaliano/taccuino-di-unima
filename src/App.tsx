@@ -18,6 +18,7 @@ import { Strumenti } from './sezioni/Strumenti'
 import { Salvataggi, salvaOra } from './sezioni/Salvataggi'
 import { Dal3ds, Filo, StrisciaViva } from './sezioni/Dal3ds'
 import { Opzioni } from './sezioni/Opzioni'
+import { CartaAperta } from './ui/Carta'
 import { AvvisoBreve } from './ui/AvvisoBreve'
 import { scatta, useSalva } from './lib/salvataggi'
 
@@ -51,7 +52,7 @@ export function App() {
         <nav aria-label="Sezioni">{SEZ.map(([k, n]) => <button key={k} className={v.sez === k ? 'si' : ''} aria-current={v.sez === k ? 'page' : undefined} onClick={() => apri(k)}>{n}</button>)}</nav>
         <Aria /><div className="contenuto" ref={pan} key={v.sez}>{s.iniziato && <Sez />}</div>
       </aside>
-      <Filo /><Cinema />
+      <Filo /><Cinema /><CartaAperta />
       <AvvisoBreve />
       {v.vivo && <Suspense fallback={<div className="dalvivo" />}><Vivo scelta={v.vivo} key={JSON.stringify(v.vivo)} /></Suspense>}
     </div>

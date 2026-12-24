@@ -4,6 +4,7 @@ import { persist } from 'zustand/middleware'
 import { FERMATE } from '../data/fermate'
 import { SFIDE } from '../data/sfide'
 import { raccolti } from './borsa'
+import { giaFatti } from './cartuccia'
 import { DEX, specie } from './dati'
 import { DIM, leggiBox, leggiInizio, leggiPartita, leggiPensione, type Deposito, type Partita5, type Pensione } from './gen5'
 import { fermataDi, luogoDiMappa } from './mappe'
@@ -54,7 +55,7 @@ export function fondi(s: Salvataggio, p: Partita5, mappa = p.mappa): Salvataggio
   const m = Math.max(s.m, fermataDi({ ...p, mappa })), segna = (gia: Record<number, 1>, ids: number[]) => { const nuovi = ids.filter(i => !gia[i]); return nuovi.length ? { ...gia, ...Object.fromEntries(nuovi.map(i => [i, 1 as const])) } : gia }
   const squadra = p.squadra.filter(c => !c.uovo).map(c => ({ id: c.id, liv: c.liv, mosse: c.mosse, ...(c.tiene ? { tiene: c.tiene } : {}) })), radice = (id: number) => { let r = specie(id); while (r.f) r = specie(r.f); return r.id }
   const suoi = STARTER.filter(([, id]) => p.presi.includes(id) || squadra.some(c => radice(c.id) === id)), presi = segna(s.presi, p.presi), vinte = SFIDE.filter(x => x.fine <= m && !s.vinte.includes(x.id)).map(x => x.id)
-  const presa = raccolti(p.borsa).filter(k => !s.fatti[k])
+  const presa = [...new Set([...raccolti(p.borsa), ...giaFatti(p.eventi)])].filter(k => !s.fatti[k])
   return {
     ...s, m, presi, visti: segna(s.visti, [...p.visti, ...p.presi]), squadra: !p.intera || !squadra.length || JSON.stringify(squadra) === JSON.stringify(s.squadra) ? s.squadra : squadra, vinte: vinte.length ? [...s.vinte, ...vinte] : s.vinte,
     fatti: presa.length ? { ...s.fatti, ...Object.fromEntries(presa.map(k => [k, 1 as const])) } : s.fatti,

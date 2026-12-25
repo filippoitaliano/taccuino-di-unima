@@ -14,12 +14,12 @@ export interface Membro { id: number; liv: number; mosse: number[]; /** strument
 export type Sezione = 'viaggio' | 'luoghi' | 'pokedex' | 'squadra' | 'sfide' | 'leggende' | 'enciclopedia' | 'strumenti' | 'diretta' | 'salvataggi' | 'opzioni'
 export interface Salvataggio {
   partita: string // distingue un viaggio dall'altro
-  iniziato: boolean; nome: string; starter: 'erba' | 'fuoco' | 'acqua'; m: number; libero: boolean
+  iniziato: boolean; nome: string; /** chi si è scelto all'inizio dell'avventura; null se non si sa ancora */ eroe: 'm' | 'f' | null; starter: 'erba' | 'fuoco' | 'acqua'; m: number; libero: boolean
   visti: Record<number, 1>; presi: Record<number, 1>; squadra: Membro[]; /** la borsa della cartuccia, se è stata letta */ borsa: Borsa; fatti: Record<string, 1>; trovati: string[]; letti: string[]; /** voci dell'enciclopedia già lette */ voci: string[]; vinte: string[]
   immagini: boolean; audio: boolean; calmo: boolean; tema: 'auto' | 'chiaro' | 'scuro'; stagione: number | null; momento: Momento | null; meteo: Meteo | null; record: number; effetti: boolean
 }
 export const VUOTO: Salvataggio = {
-  partita: '', iniziato: false, nome: '', starter: 'erba', m: 0, libero: false, visti: {}, presi: {}, squadra: [], borsa: [], fatti: {}, trovati: [], letti: [], voci: [], vinte: [],
+  partita: '', iniziato: false, nome: '', eroe: null, starter: 'erba', m: 0, libero: false, visti: {}, presi: {}, squadra: [], borsa: [], fatti: {}, trovati: [], letti: [], voci: [], vinte: [],
   immagini: false, audio: false, calmo: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, tema: 'auto', stagione: null, momento: null, meteo: null, record: 0, effetti: true,
 }
 export const CHIAVE = 'taccuino-di-unima'
@@ -62,7 +62,7 @@ export function pulisci(x: unknown): Salvataggio {
   const specie = (v: unknown) => Object.fromEntries(Object.keys(oggetto(v)).filter(k => SPECIE.has(+k)).map(k => [k, 1])) as Record<number, 1>, si = (k: 'libero' | 'immagini' | 'audio' | 'calmo' | 'effetti') => (typeof d[k] === 'boolean' ? (d[k] as boolean) : VUOTO[k])
   const presi = specie(d.presi)
   return {
-    partita: typeof d.partita === 'string' ? d.partita.slice(0, 40) : '', iniziato: d.iniziato !== false, nome: (typeof d.nome === 'string' ? d.nome.trim().slice(0, 14) : '') || 'Viandante',
+    partita: typeof d.partita === 'string' ? d.partita.slice(0, 40) : '', iniziato: d.iniziato !== false, nome: (typeof d.nome === 'string' ? d.nome.trim().slice(0, 14) : '') || 'Viandante', eroe: d.eroe === 'm' || d.eroe === 'f' ? d.eroe : null,
     starter: d.starter === 'fuoco' || d.starter === 'acqua' ? d.starter : 'erba', m: INCHIODA(d.m, 0, ULTIMA, 0), libero: si('libero'), presi, visti: { ...specie(d.visti), ...presi },
     squadra: lista(d.squadra).map(oggetto).filter(q => SPECIE.has(q.id as number)).slice(0, 6).map(q => ({ id: q.id as number, liv: INCHIODA(q.liv, 1, 100, 5), mosse: [...new Set(lista(q.mosse).filter((n): n is number => typeof n === 'number' && !!MOSSE[n]))].slice(0, 4), ...(typeof q.tiene === 'number' && Object.hasOwn(OGGETTI, String(q.tiene)) ? { tiene: q.tiene } : {}) })),
     borsa: [...new Map(lista(d.borsa).filter((q): q is [number, number] => Array.isArray(q) && Object.hasOwn(OGGETTI, String(q[0])) && typeof q[1] === 'number' && q[1] >= 1).map(q => [Number(q[0]), INCHIODA(q[1], 1, 999, 1)] as [number, number]))].slice(0, 700),

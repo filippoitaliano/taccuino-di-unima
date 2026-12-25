@@ -1,7 +1,7 @@
-// Il rilievo del plastico: un campo di altezze disegnato a mano, tagliato in strati di carta.
+// Il rilievo del plastico: un campo di altezze disegnato a mano, modellato come un plastico.
 import * as THREE from 'three'
 import { contours } from 'd3-contour'
-import { LUOGHI } from '../data/luoghi'
+import { LUOGHI, STRADE, luogo } from '../data/luoghi'
 
 export const W = 160, H = 112            // piano dei luoghi
 const X0 = -12, Y0 = -12, DW = 184, DH = 136, CELLA = 0.8
@@ -77,11 +77,27 @@ for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
   const bordo = Math.min(i, j, GW - 1 - i, GH - 1 - j)
   griglia[j * GW + i] = bordo < 2 ? -9 : campo(X0 + (i + 0.5) * CELLA, Y0 + (j + 0.5) * CELLA)
 }
-export function quota(x: number, y: number) { // altezza del foglio più alto in quel punto
-  const i = Math.floor((x - X0) / CELLA), j = Math.floor((y - Y0) / CELLA)
-  if (i < 0 || j < 0 || i >= GW || j >= GH) return -1
-  const f = griglia[j * GW + i]
-  return f < 0 ? -1 : (Math.min(LIVELLI - 1, Math.floor(f)) + 1) * PASSO
+const fine = 2, CF = CELLA / fine, FW = GW * fine, FH = GH * fine
+{ // una lisciata: colline senza grana e coste senza gradini
+  for (let giro = 0; giro < 2; giro++) { const p = griglia.slice(); for (let j = 1; j < GH - 1; j++) for (let i = 1; i < GW - 1; i++) { const k = j * GW + i; griglia[k] = (p[k] * 4 + (p[k - 1] + p[k + 1] + p[k - GW] + p[k + GW]) * 2 + p[k - GW - 1] + p[k - GW + 1] + p[k + GW - 1] + p[k + GW + 1]) / 16 } }
+}
+/** Il campo ricamminato più fitto, con una curva (Catmull-Rom) fra un punto e l'altro. */
+const fitta = new Float32Array(FW * FH)
+{ const c = (a: number, b: number, d: number, e: number, t: number) => b + 0.5 * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a))), P = (i: number, j: number) => griglia[Math.min(GH - 1, Math.max(0, j)) * GW + Math.min(GW - 1, Math.max(0, i))]
+  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const u = (i + 0.5) / fine - 0.5, v = (j + 0.5) / fine - 0.5, a = Math.floor(u), b = Math.floor(v), x = u - a, r = (n: number) => c(P(a - 1, b + n), P(a, b + n), P(a + 1, b + n), P(a + 2, b + n), x); fitta[j * FW + i] = c(r(-1), r(0), r(1), r(2), v - b) } }
+/** Dal campo all'altezza: spiaggia dolce sulla riva, poi colline continue, con un accenno di terrazze come nel gioco. */
+function rilievo(f: number) {
+  if (f < 0) return f * 1.1
+  const g = Math.min(LIVELLI - 0.5, f), i = Math.floor(g), t = g - i, su = i + t + (liscio(0.12, 0.88, t) - t) * 0.55
+  return (su + 0.5) * PASSO * liscio(-0.12, 0.5, g) + 0.02
+}
+const alture = Float32Array.from(fitta, (f, k) => { const x = X0 + ((k % FW) + 0.5) * CF, y = Y0 + (Math.floor(k / FW) + 0.5) * CF, erto = liscio(3, 6.5, f); return rilievo(f) + (erto ? erto * (Math.abs(rumore(x * 0.45, y * 0.45) - 0.5) * -1.7 + 0.35 + (rumore(x * 1.1, y * 1.1) - 0.5) * 0.5) : 0) }) // sulle vette, qualche cresta
+/** Quanto è alto il terreno in un punto; -1 in mare. */
+export function quota(x: number, y: number) {
+  const u = (x - X0) / CF - 0.5, v = (y - Y0) / CF - 0.5, i = Math.floor(u), j = Math.floor(v)
+  if (i < 0 || j < 0 || i >= FW - 1 || j >= FH - 1) return -1
+  const a = u - i, b = v - j, k = j * FW + i, h = (alture[k] * (1 - a) + alture[k + 1] * a) * (1 - b) + (alture[k + FW] * (1 - a) + alture[k + FW + 1] * a) * b
+  return h <= 0.02 ? -1 : h
 }
 export const inScena = (x: number, y: number, h = 0) => new THREE.Vector3(x - W / 2, h, y - H / 2)
 export const uvDi = (x: number, y: number): [number, number] => [(x - X0) / DW, 1 - (y - Y0) / DH]
@@ -89,35 +105,31 @@ export const DOMINIO = { X0, Y0, DW, DH }
 
 const aCoord = (p: number[]) => new THREE.Vector2(X0 + p[0] * CELLA, Y0 + p[1] * CELLA)
 
-export function creaStrati(): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = []
-  const gen = contours().size([GW, GH]).smooth(true)
-  for (let k = 0; k < LIVELLI; k++) {
-    const forma = gen.contour(griglia as unknown as number[], k === 0 ? 0.001 : k)
-    for (const poli of forma.coordinates) {
-      if (poli[0].length < 7) continue
-      const s = new THREE.Shape(poli[0].map(aCoord))
-      s.holes.push(...poli.slice(1).filter(b => b.length > 6).map(b => new THREE.Path(b.map(aCoord))))
-      const g = new THREE.ExtrudeGeometry(s, { depth: PASSO, bevelEnabled: false, curveSegments: 1 })
-      const P = g.attributes.position, N = g.attributes.normal
-      const chiaro = 0.93 + k * 0.007
-      for (let i = 0; i < P.count; i++) {
-        const x = P.getX(i), y = P.getY(i), z = P.getZ(i)
-        pos.push(x - W / 2, (k + 1) * PASSO - z, y - H / 2)
-        nor.push(N.getX(i), -N.getZ(i), N.getY(i))
-        uv.push(...uvDi(x, y))
-        const lato = Math.abs(N.getZ(i)) < 0.5 ? 0.9 : 1
-        col.push(chiaro * lato, chiaro * lato, chiaro * lato)
-      }
-      g.dispose()
-    }
+/** Il terreno: una superficie sola e liscia. Le conche sono un po' più scure delle creste, come se la luce ci arrivasse meno. */
+export function creaTerreno(): THREE.BufferGeometry {
+  const n = FW * FH, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), idx: number[] = [], h = (i: number, j: number) => alture[Math.min(FH - 1, Math.max(0, j)) * FW + Math.min(FW - 1, Math.max(0, i))]
+  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) {
+    const k = j * FW + i, x = X0 + (i + 0.5) * CF, y = Y0 + (j + 0.5) * CF, q = alture[k]; pos.set([x - W / 2, Math.max(-3, q), y - H / 2], k * 3); uv.set(uvDi(x, y), k * 2)
+    let m = 0; for (const [a, b] of [[4, 0], [-4, 0], [0, 4], [0, -4], [8, 0], [-8, 0], [0, 8], [0, -8]]) m += Math.max(0, h(i + a, j + b)); const c = Math.min(1.06, Math.max(0.78, 0.98 + (Math.max(0, q) - m / 8) * 0.22)); col.set([c, c, c], k * 3)
+    if (i < FW - 1 && j < FH - 1 && Math.max(fitta[k], fitta[k + 1], fitta[k + FW], fitta[k + FW + 1]) > -0.4) idx.push(k, k + FW, k + 1, k + 1, k + FW, k + FW + 1)
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-  return g
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g
+}
+/** Ponti: da, a, altezza a metà campata. */
+export const PONTI: Record<string, { da: [number, number]; a: [number, number]; alt: number }> = {
+  'skyarrow-bridge': { da: [73.5, 76.5], a: [62.5, 87], alt: 3.1 }, 'driftveil-drawbridge': { da: [47.6, 56.6], a: [36.4, 57.4], alt: 1.9 }, 'tubeline-bridge': { da: [67.4, 20], a: [74.8, 22], alt: 1.6 }, 'village-bridge': { da: [102, 29.6], a: [110, 29.4], alt: 1.7 }, 'marvelous-bridge': { da: [94.4, 55], a: [107.8, 53.6], alt: 3 },
+}
+export interface Tappa { u: number; x: number; y: number; ang: number; /** altezza dell'impalcato, se si è su un ponte */ h?: number }
+/** La strada fra due luoghi: una curva morbida, che sui ponti segue l'impalcato. La usano il sentiero dipinto, il filo cucito e chi cammina. */
+export function strada(a: string, b: string): Tappa[] {
+  const A = luogo(a), B = luogo(b), pa = PONTI[a], pb = PONTI[b], meta = (p: { da: [number, number]; a: [number, number] }, u: number) => ({ x: p.da[0] + (p.a[0] - p.da[0]) * u, y: p.da[1] + (p.a[1] - p.da[1]) * u })
+  const capo = (p: typeof pa, l: { x: number; y: number }) => (Math.hypot(p.da[0] - l.x, p.da[1] - l.y) < Math.hypot(p.a[0] - l.x, p.a[1] - l.y) ? 0 : 1), linea: { x: number; y: number; h?: number }[] = []
+  const campata = (p: typeof pa, da: number, al: number) => { for (let k = 0; k <= 12; k++) { const u = da + ((al - da) * k) / 12; linea.push({ ...meta(p, u), h: 1.1 * (1 - u) ** 2 + 2 * u * (1 - u) * (p.alt * 2 - 0.9) + 1.1 * u * u }) } }
+  const da = pa ? meta(pa, capo(pa, B)) : A, al = pb ? meta(pb, capo(pb, A)) : B, L = Math.hypot(al.x - da.x, al.y - da.y) || 1, px = -(al.y - da.y) / L, py = (al.x - da.x) / L, arco = Math.sin(A.x * 3 + B.y) * Math.min(2, L * 0.14)
+  if (pa) campata(pa, 0.5, capo(pa, B)); for (let k = 0; k <= 24; k++) { const u = k / 24, e = Math.sin(u * Math.PI) * arco; linea.push({ x: da.x + (al.x - da.x) * u + px * e, y: da.y + (al.y - da.y) * u + py * e }) } if (pb) campata(pb, capo(pb, A), 0.5)
+  const s = [0]; for (let k = 1; k < linea.length; k++) s.push(s[k - 1] + Math.hypot(linea[k].x - linea[k - 1].x, linea[k].y - linea[k - 1].y)); const T = s[s.length - 1], n = Math.max(2, Math.floor(T / 1.15)), out: Tappa[] = []
+  for (let i = 0, k = 1; i <= n; i++) { const q = (T * i) / n; while (k < s.length - 1 && s[k] < q) k++; const P = linea[k - 1], Q = linea[k], t = s[k] > s[k - 1] ? (q - s[k - 1]) / (s[k] - s[k - 1]) : 0, hp = P.h ?? (Q.h !== undefined ? Q.h : undefined); out.push({ u: i / n, x: P.x + (Q.x - P.x) * t, y: P.y + (Q.y - P.y) * t, ang: -Math.atan2(Q.y - P.y, Q.x - P.x), ...(hp !== undefined && Q.h !== undefined ? { h: hp + (Q.h - hp) * t } : {}) }) }
+  return out
 }
 /** Linee di costa concentriche, come nelle carte nautiche. */
 export function creaOnde(): THREE.BufferGeometry[] {
@@ -136,33 +148,34 @@ export function creaOnde(): THREE.BufferGeometry[] {
 }
 /** Acquerello: la tinta del plastico cambia con la stagione. */
 const COLORI: Record<string, string[]> = { // primavera, estate, autunno, inverno
-  bosco: ['#eb9dbb', '#5fb56c', '#e2803a', '#dfeaf3'], prato: ['#a5d873', '#74c768', '#e6b04f', '#e9f0f5'],
-  citta: ['#e6e3e6', '#e2e6e4', '#e8e0d8', '#e4e9ef'], sabbia: ['#efc878', '#f2c565', '#e6b769', '#ecdcbd'], roccia: ['#c3bdc8', '#b9c0bb', '#c9b5a5', '#d5dde6'],
+  bosco: ['#8fc96e', '#4f9f55', '#c98a45', '#dfeaf3'], prato: ['#9ed56c', '#6cc05c', '#d9b455', '#e9f0f5'],
+  citta: ['#e9dfcd', '#e6dcc8', '#e6d5bd', '#e4e6ea'], sabbia: ['#f0cd84', '#f2c971', '#eabd72', '#ecdcbd'], roccia: ['#b9b98f', '#a3ad83', '#c2a684', '#d5dde6'],
 }
+const FIORI = [['#fff3fa', '#ff9fc4', '#ffe36e'], ['#ffffff', '#ffe04d', '#f7768e'], ['#e2673a', '#f3c04b', '#b9452f'], ['#ffffff', '#ffffff', '#d5e6f2']]
 export function dipingi(stagione: number): HTMLCanvasElement {
-  const c = document.createElement('canvas'); c.width = 1536; c.height = Math.round(1536 * DH / DW)
+  const c = document.createElement('canvas'); c.width = 2560; c.height = Math.round(2560 * DH / DW)
   const g = c.getContext('2d')!, s = c.width / DW
   const X = (x: number) => (x - X0) * s, Y = (y: number) => (y - Y0) * s
-  g.fillStyle = ['#d9e9b8', '#b9deaa', '#eed5a2', '#f3f7fb'][stagione]; g.fillRect(0, 0, c.width, c.height)
-  const macchia = (x: number, y: number, r: number, col: string, a: number) => {
+  g.fillStyle = ['#b5dd84', '#86c96b', '#dfbd68', '#f1f6fa'][stagione]; g.fillRect(0, 0, c.width, c.height)
+  const macchia = (x: number, y: number, r: number, col: string, a: number, bordo = 0.45) => {
     const q = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r * s)
-    q.addColorStop(0, col); q.addColorStop(0.65, col); q.addColorStop(1, col + '00'); g.globalAlpha = a; g.fillStyle = q
+    q.addColorStop(0, col); q.addColorStop(bordo, col); q.addColorStop(1, col + '00'); g.globalAlpha = a; g.fillStyle = q
     g.fillRect(X(x - r), Y(y - r), r * 2 * s, r * 2 * s)
   }
-  for (let i = 0; i < 260; i++) macchia(h2(i, 1) * W, h2(i, 2) * H, 3 + h2(i, 3) * 6, COLORI.prato[stagione], 0.5)
-  for (const l of LUOGHI) {
-    const k = ['desert-resort', 'relic-castle', 'route-4'].includes(l.id) ? 'sabbia' : l.k === 'bosco' ? 'bosco' : l.k === 'citta' || l.k === 'edificio' ? 'citta' : l.k === 'grotta' ? 'roccia' : 'prato'
-    macchia(l.x, l.y, k === 'sabbia' ? 12 : 9, COLORI[k][stagione], k === 'prato' ? 0.5 : 0.8)
-  }
-  for (const [x, y, r] of VETTE) macchia(x, y, r, COLORI.roccia[stagione], 0.55)
+  const toni = [['#9ed56c', '#c6e58c', '#83c667'], ['#6cc05c', '#9ad46b', '#54ab55'], ['#d9b455', '#e9cb74', '#c7964a'], ['#e9f0f5', '#ffffff', '#dbe7ef']][stagione]
+  for (let i = 0; i < 520; i++) macchia(X0 + h2(i, 1) * DW, Y0 + h2(i, 2) * DH, 2 + h2(i, 3) * 6, toni[i % 3], 0.42, 0.2)
+  const terra = (l: { id: string; k: string }) => (['desert-resort', 'relic-castle', 'route-4'].includes(l.id) ? 'sabbia' : l.k === 'bosco' ? 'bosco' : l.k === 'citta' || l.k === 'edificio' ? 'citta' : l.k === 'grotta' ? 'roccia' : 'prato')
+  for (const l of LUOGHI) { const k = terra(l); macchia(l.x, l.y, k === 'sabbia' ? 12 : k === 'citta' ? 7.6 : 9, COLORI[k][stagione], k === 'prato' ? 0.5 : k === 'citta' ? 0.95 : 0.8, k === 'citta' ? 0.7 : 0.55) }
+  for (const [x, y, r] of VETTE) macchia(x, y, r, COLORI.roccia[stagione], 0.45)
   if (stagione === 3) for (const [x, y] of [[36, 18], [50, 16], [62, 14], [118, 12], [97, 10], [82, 16]]) macchia(x, y, 14, '#ffffff', 0.85)
-  g.globalAlpha = 1 // reticolo da carta geografica e fibra della carta
-  g.strokeStyle = 'rgba(30,45,60,.07)'; g.lineWidth = 1
-  for (let x = X0; x < X0 + DW; x += 8) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), c.height); g.stroke() }
-  for (let y = Y0; y < Y0 + DH; y += 8) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(c.width, Y(y)); g.stroke() }
-  const d = g.getImageData(0, 0, c.width, c.height)
-  for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - 0.5) * 11; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n }
-  g.putImageData(d, 0, 0)
+  // piazze lastricate, sfumate verso i prati
+  for (const l of LUOGHI) if (l.k === 'citta') for (let a = -7; a < 7; a += 0.55) for (let b = -7; b < 7; b += 0.55) { const d = Math.hypot(a, b), n = h2(l.x + a, l.y + b); if (d > 6.4 - n * 1.6) continue; g.globalAlpha = 0.16 + n * 0.16; g.fillStyle = n > 0.5 ? '#ffffff' : '#b59f80'; g.fillRect(X(l.x + a) + 0.7, Y(l.y + b) + 0.7, 0.55 * s - 1.4, 0.55 * s - 1.4) }
+  // sentieri di terra battuta: un bordo scuro, poi il chiaro
+  g.lineCap = g.lineJoin = 'round'
+  for (const [largo, col, a] of [[1.75, ['#a3c06a', '#6fa552', '#b98a47', '#cfdae3'][stagione], 0.6], [1.35, ['#ecd9a8', '#ebd49c', '#e8c994', '#e6e2da'][stagione], 0.95], [0.8, ['#f5e8c4', '#f4e2b6', '#f2dab0', '#f3f1ec'][stagione], 0.6]] as [number, string, number][]) { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = largo * s; for (const [A, B] of STRADE) { g.beginPath(); strada(A, B).forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.stroke() } }
+  // fiori e ciuffi, a gruppetti
+  for (let i = 0; i < 2600; i++) { const a = Math.floor(h2(i, 9) * 420), x = X0 + h2(a, 5) * DW + (h2(i, 6) - 0.5) * 5, y = Y0 + h2(a, 7) * DH + (h2(i, 8) - 0.5) * 5; if (LUOGHI.some(l => ['citta', 'sabbia', 'roccia'].includes(terra(l)) && Math.hypot(l.x - x, l.y - y) < 7.5)) continue; g.globalAlpha = 0.85; g.fillStyle = FIORI[stagione][a % 3]; g.beginPath(); g.arc(X(x), Y(y), s * (0.07 + h2(i, 4) * 0.06), 0, 7); g.fill() }
+  g.globalAlpha = 1
   return c
 }
 /** Profondità del mare come immagine: 0 a riva, 1 al largo. Serve all'acqua per sapere dove schiarirsi e fare schiuma. */

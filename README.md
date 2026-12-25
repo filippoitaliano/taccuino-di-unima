@@ -7,7 +7,7 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 ## Cosa c'è dentro
 
 - **Plastico 3D** di Unima in carta: mare mosso, vento, barchette, stormi, lampioni di notte. I Pokémon delle zone già aperte ci passeggiano sopra e il tuo compagno ti aspetta alla fermata. Nascosti in giro, 18 fogli luminosi da trovare.
-- **Mappa a tutto schermo**: le pagine sono una card che si apre quando serve e si chiude con ✕, Esc o trascinandola giù. Quando arrivi in un posto la mappa ci vola vicino, sceglie il lato da cui si vede meglio e ci gira intorno.
+- **Mappa a tutto schermo**: le pagine sono una card che si apre quando serve e si chiude con ✕, Esc o trascinandola giù. Quando arrivi in un posto la mappa si avvicina con calma e si ferma, col nord in alto. Al posto del segnalino c'è il tuo personaggio, ragazzo o ragazza, che cammina lungo le strade col compagno dietro.
 - **Dal vivo**: scene 3D ad altezza d'occhi, ognuna col suo ambiente. Scendi nell'erba alta e incontri chi vive davvero lì, con le percentuali giuste; vedi ogni Pokémon a grandezza reale accanto a te; provi la lotta contro capipalestra e rivali; scatti la foto di gruppo della squadra.
 - **Il cielo**: ora, stagione e tempo colorano tutta l'app, dalle pagine alla musica. Sono 112 atmosfere, seguono l'orologio oppure si scelgono dalla finestrella in alto.
 - **Viaggio**: 31 fermate, dalla prima scelta al ritorno alla Lega, disegnate come una linea della metropolitana.

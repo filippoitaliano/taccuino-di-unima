@@ -61,14 +61,14 @@ export function fondi(s: Salvataggio, p: Partita5, mappa = p.mappa): Salvataggio
   const suoi = STARTER.filter(([, id]) => p.presi.includes(id) || squadra.some(c => radice(c.id) === id)), presi = segna(s.presi, p.presi), vinte = SFIDE.filter(x => x.fine <= m && !s.vinte.includes(x.id)).map(x => x.id)
   const presa = [...new Set([...raccolti(p.borsa), ...giaFatti(p.eventi)])].filter(k => !s.fatti[k])
   return {
-    ...s, m, presi, visti: segna(s.visti, [...p.visti, ...p.presi]), squadra: !p.intera || !squadra.length || JSON.stringify(squadra) === JSON.stringify(s.squadra) ? s.squadra : squadra, vinte: vinte.length ? [...s.vinte, ...vinte] : s.vinte,
+    ...s, m, eroe: s.eroe ?? p.eroe, presi, visti: segna(s.visti, [...p.visti, ...p.presi]), squadra: !p.intera || !squadra.length || JSON.stringify(squadra) === JSON.stringify(s.squadra) ? s.squadra : squadra, vinte: vinte.length ? [...s.vinte, ...vinte] : s.vinte,
     fatti: presa.length ? { ...s.fatti, ...Object.fromEntries(presa.map(k => [k, 1 as const])) } : s.fatti,
     borsa: JSON.stringify(p.borsa) === JSON.stringify(s.borsa) ? s.borsa : p.borsa, // questa sì che si aggiorna in tutti i sensi: gli oggetti si consumano
     ...(s.iniziato ? {} : { iniziato: true, nome: p.nome.slice(0, 14) || 'Viandante', partita: 'cartuccia-' + p.tid.toString(36) + Date.now().toString(36) }), ...(!s.iniziato && suoi.length === 1 ? { starter: suoi[0][0] } : {}),
   }
 }
 /** Solo i campi che cambiano davvero, per non riscrivere il taccuino a ogni secondo di gioco. */
-export function novita(s: Salvataggio, p: Partita5, mappa?: number): Partial<Salvataggio> { const n = fondi(s, p, mappa); return Object.fromEntries((['visti', 'presi', 'squadra', 'borsa', 'fatti', 'vinte', 'm'] as const).filter(k => n[k] !== s[k]).map(k => [k, n[k]])) }
+export function novita(s: Salvataggio, p: Partita5, mappa?: number): Partial<Salvataggio> { const n = fondi(s, p, mappa); return Object.fromEntries((['visti', 'presi', 'squadra', 'borsa', 'fatti', 'vinte', 'm', 'eroe'] as const).filter(k => n[k] !== s[k]).map(k => [k, n[k]])) }
 
 /** Quale partita della cartuccia segue quale taccuino. */
 export interface Legame { tid: number; nome: string; partita: string }

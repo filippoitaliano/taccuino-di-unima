@@ -73,7 +73,7 @@ function scatole() {
 function cammina(d: Diretta) {
   if (!d.luogo || d.luogo === zona) return
   const era = zona, loc = d.luogo, v = useVista.getState(); zona = loc; clearTimeout(attesa); if (!puo('mappa') || luogo(loc).m > useStato.getState().m) return
-  if (!v.cinema) ilMondo()?.visita(loc, era)
+  if (!v.cinema) ilMondo()?.visita(loc)
   if (era && v.aperta && v.sez === 'luoghi' && v.luogo === era) v.vai({ luogo: loc }) // chi leggeva del posto di prima ora legge di questo
   if (era) attesa = setTimeout(() => { const t = Date.now(); if (zona === loc && t - (viste.get(loc) ?? 0) > 90000) { viste.set(loc, t); useRegia.setState({ zona: { loc, n: ++conta } }) } }, 1100) // avanti e indietro sul confine non basta
 }

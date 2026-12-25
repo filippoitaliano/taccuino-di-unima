@@ -1,4 +1,4 @@
-// L'inquadratura migliore di un posto: gira intorno al bersaglio e, per ogni direzione, trova quanto si può scendere senza che un monte, un palazzo o una nuvola coprano la vista.
+// L'inquadratura migliore di un posto: per ogni direzione intorno al bersaglio, trova quanto si può scendere senza che un monte, un palazzo o una nuvola coprano la vista.
 export const PASSI = 36 // una direzione ogni dieci gradi
 const GIRO = Math.PI * 2, BASSO = 1.1, ALTO = 0.5
 export interface Punto { x: number; y: number; z: number }
@@ -12,9 +12,11 @@ export function panorama(a: Punto, dist: number, raggio: number, cima: (x: numbe
 }
 /** L'inclinazione in una direzione qualunque. */
 export function inclina(p: Float32Array, az: number) { const q = ((((az / GIRO) % 1) + 1) % 1) * PASSI, i = Math.floor(q), u = q - i; return p[i % PASSI] * (1 - u) + p[(i + 1) % PASSI] * u }
-/** Da dove guardare: dove si vede più da vicino e, a parità, arrivando dalla strada che si è fatta. */
-export function migliorLato(p: Float32Array, da: number | null): number {
-  let b = 0, voto = -Infinity; for (let k = 0; k < PASSI; k++) { const az = (k / PASSI) * GIRO, v = p[k] * 1.5 + (da === null ? 0 : 0.3 * Math.cos(az - da)) + 0.14 * Math.cos(az); if (v > voto) { voto = v; b = az } } return b
+/** Da dove guardare: il lato da cui si vede meglio, ma senza allontanarsi dal nord più di una ventina di gradi. Chi ha girato la mappa da sé ritrova il suo verso. */
+export const LARGO = 0.42
+export function migliorLato(p: Float32Array, ora: number): number {
+  const mio = versoCorto(0, ora), centro = Math.abs(mio) <= LARGO + 0.15 ? 0 : mio, resta = Math.max(centro - LARGO, Math.min(centro + LARGO, mio)); let b = resta, voto = -Infinity
+  for (let k = -6; k <= 6; k++) { const az = centro + (k / 6) * LARGO, v = inclina(p, az) * 1.5 - 0.22 * Math.abs(az - resta) - 0.08 * Math.abs(az - centro); if (v > voto + 1e-6) { voto = v; b = az } } return b
 }
 /** L'angolo più corto da `a` a `b`, col segno. */
 export const versoCorto = (a: number, b: number) => { const d = (((b - a) % GIRO) + GIRO * 1.5) % GIRO - Math.PI; return d < -Math.PI + 1e-9 ? Math.PI : d }

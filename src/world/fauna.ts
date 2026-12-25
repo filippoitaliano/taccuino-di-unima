@@ -5,10 +5,10 @@ import { abitanti, specie } from '../lib/dati'
 import { H, W, quota } from './terreno'
 import { Pupazzo, prendiFoglio } from './pupazzi'
 
-interface Bestia { id: number; loc: number; x: number; y: number; tx: number; ty: number; h: number; attesa: number; passo: number; vola: boolean; acqua: boolean; fase: number; mole: number; p: Pupazzo | null; chiesto: boolean; nasce: number; compagno?: boolean }
+interface Bestia { id: number; loc: number; x: number; y: number; tx: number; ty: number; h: number; attesa: number; passo: number; vola: boolean; acqua: boolean; fase: number; mole: number; p: Pupazzo | null; chiesto: boolean; nasce: number; compagno?: boolean; segue?: boolean }
 const VOLANTE = 2, mole = (id: number) => 1.15 + 0.95 * Math.min(1, Math.sqrt(specie(id).ht / 22))
 export class Fauna {
-  g = new THREE.Group(); private b: Bestia[] = []; private rete = false; private v = new THREE.Vector3()
+  g = new THREE.Group(); /** chi gioca: il compagno gli va dietro */ guida: { x: number; y: number; h: number } | null = null; private b: Bestia[] = []; private rete = false; private v = new THREE.Vector3()
   /** Ricalcola chi c'è: solo specie delle zone già raggiunte. */
   imposta(m: number, stagione: number, rete: boolean, aperti: (i: number) => boolean, compagno: { id: number; x: number; y: number } | null) {
     const vecchie = new Map(this.b.map(b => [b.loc + ':' + b.id + (b.compagno ? 'c' : ''), b])), cambio = rete !== this.rete; this.rete = rete; this.b = []
@@ -40,14 +40,17 @@ export class Fauna {
       b.nasce = THREE.MathUtils.clamp(b.nasce + (si ? dt * 1.8 : -dt * 3), 0, 1); b.p.g.visible = b.nasce > 0; if (!b.p.g.visible) return
       // passeggia a saltelli, poi si ferma a guardarsi intorno
       const dx = b.tx - b.x, dy = b.ty - b.y, L = Math.hypot(dx, dy)
-      if (L > 0.12) {
+      if (b.compagno && this.guida) {
+        const u = this.guida, ux = u.x - b.x, uy = u.y - b.y, D = Math.hypot(ux, uy); b.tx = b.x; b.ty = b.y
+        if (D > 14) { b.x = u.x; b.y = u.y; b.h = u.h; b.nasce = 0.2 } else if (D > (b.segue ? 0.06 : 0.35)) { b.segue = true; const v = Math.min(D, dt * Math.max(1.3, D * 3)); b.x += (ux / D) * v; b.y += (uy / D) * v; b.passo += dt * 9; this.v.set(ux, 0, uy).applyQuaternion(cam.quaternion.clone().invert()); if (Math.abs(this.v.x) > 0.05) b.p.specchio = this.v.x > 0 ? -1 : 1 } else b.segue = false
+      } else if (L > 0.12) {
         const v = (b.vola ? 1.5 : b.acqua ? 0.8 : 1.05) * dt, nx = b.x + (dx / L) * v, ny = b.y + (dy / L) * v, q = quota(nx, ny)
         if (!b.vola && (b.acqua ? q > 0 : q < 0 || Math.abs(q - b.h) > 0.7)) { b.tx = b.x; b.ty = b.y } else { b.x = nx; b.y = ny; b.passo += dt * 8.5; this.v.set(dx, 0, dy).applyQuaternion(cam.quaternion.clone().invert()); if (Math.abs(this.v.x) > 0.05) b.p.specchio = this.v.x > 0 ? -1 : 1 }
       } else if ((b.attesa -= dt) < 0) {
         b.attesa = 1.5 + Math.random() * 5; const c = b.loc >= 0 ? LUOGHI[b.loc] : { x: b.x, y: b.y }, r = b.compagno ? 1.4 : b.acqua ? 3 : 2.2, a = Math.random() * 6.28, px = b.x + Math.cos(a) * r, py = b.y + Math.sin(a) * r
         if (b.compagno || b.acqua || Math.hypot(px - c.x, py - c.y) < 6) { b.tx = px; b.ty = py }
       }
-      const fermo = L <= 0.12, q = b.acqua ? 0.02 : Math.max(0.1, quota(b.x, b.y)); b.h += (q - b.h) * Math.min(1, dt * 9)
+      const segue = b.compagno && this.guida, fermo = segue ? !b.segue : L <= 0.12, q = segue ? Math.max(this.guida!.h, quota(b.x, b.y)) : b.acqua ? 0.02 : Math.max(0.1, quota(b.x, b.y)); b.h += (q - b.h) * Math.min(1, dt * 9)
       const salto = fermo || b.vola || b.acqua ? 0 : Math.abs(Math.sin(b.passo)) * 0.42, ent = b.nasce < 1 ? Math.sin(b.nasce * Math.PI) * 1.5 : 0, s = scala * (b.compagno ? 1.12 : 1) * (b.nasce < 1 ? 0.2 + 0.8 * b.nasce : 1)
       b.p.g.position.set(b.x - W / 2, b.h, b.y - H / 2); b.p.g.scale.setScalar(s)
       b.p.alza = ent + salto + (b.vola ? 1.5 + Math.sin(t * 1.9 + b.fase) * 0.35 : b.acqua ? -0.22 + Math.sin(t * 1.4 + b.fase) * 0.1 : 0)

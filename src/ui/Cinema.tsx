@@ -20,7 +20,7 @@ export function Cinema() {
 }
 function Racconto({ id }: { id: string }) {
   const l = LEGGENDE.find(x => x.id === id)!, [i, setI] = useState(0), p = l.passi[i], vai = useVista(v => v.vai), ult = i === l.passi.length - 1
-  useEffect(() => { ilMondo()?.vai(p.l, { dist: 27 + (i % 2) * 7, az: (i % 3) * 0.55 - 0.5, pol: 1.02, dur: 3.2 }) }, [i, p.l])
+  useEffect(() => { ilMondo()?.vai(p.l, { dist: 27 + (i % 2) * 7, az: (i % 3) * 0.24 - 0.24, pol: 1.02, dur: 3.6 }) }, [i, p.l])
   const avanti = () => { suona.tic(); if (!ult) setI(i + 1); else { const s = useStato.getState(); if (!s.letti.includes(id)) s.set({ letti: [...s.letti, id] }); vai({ cinema: null }) } }
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') avanti(); if (e.key === 'ArrowLeft' && i) setI(i - 1) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) })
   return <div className="racconto"><h2>{l.titolo}</h2><p key={i} className="voce">{p.t}</p>
@@ -29,7 +29,7 @@ function Racconto({ id }: { id: string }) {
 /** Il viaggio vero, rivisto dall'alto: va avanti da solo, una tappa dopo l'altra. */
 function Rivivi() {
   const d = useDiario(s => s.d), [passi] = useState(() => (d ? passiDiario(d) : [])), [i, setI] = useState(0), [fermo, setFermo] = useState(false), p = passi[i], vai = useVista(v => v.vai), ult = i === passi.length - 1
-  useEffect(() => { if (!p) return; const w = ilMondo(); w?.vai(p.l, { dist: 25 + (i % 3) * 6, az: (i % 5) * 0.4 - 0.8, pol: 0.98, dur: 2.8 }); if (i) suona.tic(); if (fermo || ult) return; const t = setTimeout(() => setI(i + 1), 3400 + p.t.length * 38); return () => clearTimeout(t) }, [i, p, fermo, ult])
+  useEffect(() => { if (!p) return; const w = ilMondo(); w?.vai(p.l, { dist: 25 + (i % 3) * 6, az: (i % 3) * 0.24 - 0.24, pol: 0.98, dur: 3 }); if (i) suona.tic(); if (fermo || ult) return; const t = setTimeout(() => setI(i + 1), 3400 + p.t.length * 38); return () => clearTimeout(t) }, [i, p, fermo, ult])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'ArrowRight' && !ult) setI(i + 1); if (e.key === 'ArrowLeft' && i) setI(i - 1); if (e.key === ' ') { e.preventDefault(); setFermo(!fermo) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) })
   if (!p) return null
   return <div className="racconto rivivi"><h2>Il tuo viaggio</h2><div className="riga-rivivi" key={i}>{p.chi && <Ritratto id={p.chi} modo="vivo" />}<p className="voce">{p.t}</p></div><div className="passi"><button className="chiaro" onClick={() => vai({ cinema: null })}>Chiudi</button><span>{passi.map((_, k) => <i key={k} className={k <= i ? 'si' : ''} />)}</span><span className="destra">{ult ? <button className="primario" autoFocus onClick={() => vai({ cinema: null })}>Fine</button> : <><button className="chiaro" onClick={() => setFermo(!fermo)}>{fermo ? 'Riprendi' : 'Ferma'}</button><button className="primario" autoFocus onClick={() => setI(i + 1)}>Avanti</button></>}</span></div></div>

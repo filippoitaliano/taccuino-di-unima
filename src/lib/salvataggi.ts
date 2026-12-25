@@ -49,8 +49,8 @@ export const rinomina = (id: string, nome: string) => scrivi(leggi().map(s => (s
 export const svuota = () => scrivi([])
 
 // ── il viaggio e le preferenze sono due cose diverse: caricare riporta indietro il primo, non tocca le seconde ──
-const VIAGGIO = ['partita', 'nome', 'starter', 'm', 'visti', 'presi', 'squadra', 'fatti', 'trovati', 'letti', 'vinte'] as const
-function viaggio(d: Salvataggio) { return Object.fromEntries(VIAGGIO.map(k => [k, d[k]])) as Pick<Salvataggio, (typeof VIAGGIO)[number]> }
+const VIAGGIO = ['partita', 'nome', 'eroe', 'starter', 'm', 'visti', 'presi', 'squadra', 'fatti', 'trovati', 'letti', 'vinte'] as const
+function viaggio(d: Salvataggio) { return Object.fromEntries(VIAGGIO.map(k => [k, d[k] ?? null])) as Pick<Salvataggio, (typeof VIAGGIO)[number]> }
 /** Carica un'istantanea. Restituisce come tornare esattamente a com'era. */
 export function carica(s: Scatto): () => void {
   const prima = datiOra(), copia = prima.iniziato && !leggi().some(x => uguali(x.dati, prima)) ? scatta('prima', 'Prima di caricare') : null, d = structuredClone(s.dati)

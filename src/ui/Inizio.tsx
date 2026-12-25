@@ -1,3 +1,4 @@
+import { ScegliEroe } from './Eroe'
 import { useEffect, useState } from 'react'
 import { FERMATE, ULTIMA } from '../data/fermate'
 import { SFIDE } from '../data/sfide'
@@ -43,7 +44,7 @@ export function Inizio() {
         {dal3ds && <button className="primario grande dal-vero" onClick={() => { suona.apri(); setVero(true); setPasso(4) }}>Riprendi la partita di {dal3ds.nome} dal 3DS</button>}
         <div className="scelte"><button className={dal3ds ? 'grande' : 'primario grande'} onClick={() => { musica(true); s.set({ audio: true }); ilMondo()?.tuono('nuvema-town'); setPasso(1) }}>Comincia con la musica</button><button className="grande" onClick={() => { ilMondo()?.tuono('nuvema-town'); setPasso(1) }}>Comincia in silenzio</button></div><button className="testo riprendi" onClick={() => { suona.tic(); setPasso(9) }}>{salvati ? 'Riprendi un salvataggio' : 'Ho già un salvataggio'}</button></div>}
       {passo > 0 && <div className="foglio">
-        {passo === 1 && <form className="domanda" onSubmit={e => { e.preventDefault(); suona.apri(); setPasso(2) }}><h2>Come ti chiami?</h2><p>Lo scrivo in copertina. Resta su questo dispositivo.</p><input id="nome" value={nome} maxLength={14} autoFocus autoComplete="off" placeholder="Il tuo nome" onChange={e => setNome(e.target.value)} /><div className="scelte"><button className="primario">Avanti</button></div></form>}
+        {passo === 1 && <form className="domanda" onSubmit={e => { e.preventDefault(); suona.apri(); setPasso(2) }}><h2>Chi parte per il viaggio?</h2><ScegliEroe v={s.eroe} f={e => { suona.tic(); s.set({ eroe: e }) }} /><p>Sarà il tuo personaggio sulla mappa. Il nome va in copertina e resta su questo dispositivo.</p><input id="nome" value={nome} maxLength={14} autoFocus autoComplete="off" aria-label="Il tuo nome" placeholder="Il tuo nome" onChange={e => setNome(e.target.value)} /><div className="scelte"><button className="primario">Avanti</button></div></form>}
         {passo === 2 && <div className="domanda"><h2>Chi è il tuo primo compagno, {nome.trim() || 'viandante'}?</h2><div className="starter">{STARTER.map(([k, id]) => <button key={k} className={s.starter === k ? 'si' : ''} aria-pressed={s.starter === k} onClick={() => { suona.tic(); s.set({ starter: k }) }}><Ritratto id={id} modo="tavola" /><b>{specie(id).n}</b><Tipo t={specie(id).t[0]} /></button>)}</div><div className="scelte"><button className="primario" onClick={() => { suona.apri(); setPasso(3) }}>Andiamo</button></div></div>}
         {passo === 9 && <Riprendi indietro={() => setPasso(0)} />}
         {passo === 3 && <Intervista fine={x => { setM(x); setPasso(4) }} />}

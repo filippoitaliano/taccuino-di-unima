@@ -1,59 +1,7 @@
-// Edifici, alberi e strutture: forme di carta originali, istanziate per luogo così da "aprirsi" come un libro pop-up.
+// Ponti, torri e monumenti: forme originali, una per luogo, che si "aprono" come un libro pop-up.
 import * as THREE from 'three'
-import { LUOGHI, luogo } from '../data/luoghi'
-import { quota, inScena } from './terreno'
-
-const rnd = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
-export interface Pezzo { loc: number; m: THREE.Matrix4 }
-export const cassa = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
-
-type Citta = { n: number; r: number; min: number; max: number; lato: number; vuoto?: number }
-const CITTA: Record<string, Citta> = {
-  'nuvema-town': { n: 7, r: 4.6, min: 0.6, max: 1, lato: 1.1 }, 'accumula-town': { n: 16, r: 4.4, min: 0.7, max: 1.6, lato: 1 }, 'striaton-city': { n: 24, r: 5, min: 0.8, max: 1.9, lato: 1 },
-  'nacrene-city': { n: 18, r: 5, min: 0.8, max: 1.3, lato: 1.5 }, 'castelia-city': { n: 74, r: 6.6, min: 2.2, max: 8.4, lato: 1.05 }, 'nimbasa-city': { n: 34, r: 5.8, min: 1, max: 3, lato: 1.15, vuoto: 2 },
-  'driftveil-city': { n: 26, r: 5.2, min: 0.8, max: 1.9, lato: 1.25 }, 'mistralton-city': { n: 13, r: 5.2, min: 0.7, max: 1.4, lato: 1.5, vuoto: 1.6 }, 'icirrus-city': { n: 17, r: 5, min: 0.7, max: 1.4, lato: 1 },
-  'opelucid-city': { n: 34, r: 5.6, min: 1, max: 3.2, lato: 1.15 }, 'lacunosa-town': { n: 13, r: 3.4, min: 0.7, max: 1.2, lato: 1 }, 'undella-town': { n: 11, r: 4.4, min: 0.7, max: 1.4, lato: 1.2 },
-  'anville-town': { n: 8, r: 3.6, min: 0.6, max: 1, lato: 1.1 }, 'cold-storage': { n: 10, r: 4, min: 0.9, max: 1.3, lato: 2 }, 'route-9': { n: 3, r: 2, min: 1.6, max: 2.2, lato: 2.6 },
-  'dreamyard': { n: 9, r: 3, min: 0.3, max: 1.3, lato: 1 }, 'p2-laboratory': { n: 3, r: 1.6, min: 0.8, max: 1.3, lato: 1.5 }, 'desert-resort': { n: 10, r: 4.6, min: 0.3, max: 1.5, lato: 0.8 },
-  'relic-castle': { n: 12, r: 3.6, min: 0.4, max: 2, lato: 0.9 }, 'route-4': { n: 7, r: 4, min: 0.6, max: 1.2, lato: 1.1 },
-}
-const FORESTE: [string, number, number][] = [['pinwheel-forest', 90, 6.5], ['rumination-field', 26, 4], ['lostlorn-forest', 60, 5.5], ['white-forest', 105, 7.5], ['entralink', 18, 3], ['giant-chasm', 22, 4]]
-
-export function creaPezzi() {
-  const case_: Pezzo[] = [], tetti: Pezzo[] = [], alberi: Pezzo[] = []
-  const M = (x: number, y: number, h: number, sx: number, sy: number, sz: number, rot = 0) =>
-    new THREE.Matrix4().compose(inScena(x, y, h), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(sx, sy, sz))
-  LUOGHI.forEach((l, i) => {
-    const r = rnd(977 + i * 131)
-    const c = CITTA[l.id]
-    if (c) {
-      const presi: [number, number, number][] = []
-      for (let t = 0; t < c.n * 14 && presi.length < c.n; t++) {
-        const a = r() * 6.283, q = Math.sqrt(r()) * c.r, x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q * 0.86, w = c.lato * (0.75 + r() * 0.5)
-        if (q < (c.vuoto ?? 0.8) || presi.some(p => Math.hypot(p[0] - x, p[1] - y) < (p[2] + w) * 0.62)) continue
-        const g = Math.min(quota(x - w / 2, y - w / 2), quota(x + w / 2, y + w / 2), quota(x, y))
-        if (g < 0) continue
-        presi.push([x, y, w])
-        const centro = 1 - q / c.r, h = c.min + (c.max - c.min) * Math.pow(r(), 1.5) * (0.35 + centro * 0.9)
-        const d = w * (0.8 + r() * 0.4)
-        case_.push({ loc: i, m: M(x, y, g, w, h, d) })
-        if (h > 3.6 && r() > 0.35) case_.push({ loc: i, m: M(x, y, g + h, w * 0.62, h * 0.24, d * 0.62) })
-        else if (h < 2 && !['cold-storage', 'desert-resort', 'relic-castle', 'dreamyard', 'route-9'].includes(l.id)) tetti.push({ loc: i, m: M(x, y, g + h, w * 0.8, 0.5 + r() * 0.3, d * 0.8, Math.PI / 4) })
-      }
-    }
-    const f = FORESTE.find(q => q[0] === l.id)
-    const n = f ? f[1] : l.k === 'percorso' ? 13 : l.k === 'citta' ? 6 : l.k === 'rovina' && !['desert-resort', 'relic-castle', 'abyssal-ruins'].includes(l.id) ? 10 : 0
-    for (let t = 0, k = 0; t < n * 6 && k < n; t++) {
-      const a = r() * 6.283, q = f ? Math.sqrt(r()) * f[2] : 1.8 + r() * 4.2, x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q
-      if (q < (f ? 1.2 : 1.7) || LUOGHI.some(o => o !== l && Math.hypot(o.x - x, o.y - y) < 1.9)) continue
-      const g = quota(x, y); if (g < 0 || g > 5.5) continue
-      if (l.id === 'giant-chasm' && Math.hypot(x - l.x, y - l.y) > 4) continue
-      const s = 0.62 + r() * 0.6
-      alberi.push({ loc: i, m: M(x, y, g, s, s * (1.1 + r() * 0.7), s, r() * 3) }); k++
-    }
-  })
-  return { case_, tetti, alberi }
-}
+import { luogo } from '../data/luoghi'
+import { PONTI, quota, inScena } from './terreno'
 
 export function alberoGeo() { // due coni di carta sovrapposti
   const parti = [new THREE.CylinderGeometry(0.09, 0.12, 0.5, 5).translate(0, 0.25, 0), new THREE.ConeGeometry(0.62, 1.15, 7).translate(0, 0.95, 0), new THREE.ConeGeometry(0.44, 0.95, 7).translate(0, 1.5, 0)]
@@ -97,11 +45,7 @@ export function creaStrutture(mat: (c: string, o?: Partial<THREE.MeshStandardMat
     if (stile === 'arco') for (const z of [-0.7, 0.7]) { const o = agg(g, new THREE.TorusGeometry(L * 0.33, 0.12, 6, 30, Math.PI), grigio, 0, alt * 0.35, z); o.scale.y = 0.62 }
     out.push({ loc: id, g })
   }
-  ponte('skyarrow-bridge', [73.5, 76.5], [62.5, 87], 3.1, 'cavi')
-  ponte('driftveil-drawbridge', [47.6, 56.6], [36.4, 57.4], 1.9, 'arco')
-  ponte('tubeline-bridge', [67.4, 20], [74.8, 22], 1.6, 'tubo')
-  ponte('village-bridge', [102, 29.6], [110, 29.4], 1.7, 'case')
-  ponte('marvelous-bridge', [94.4, 55], [107.8, 53.6], 3, 'cavi')
+  for (const [id, stile] of [['skyarrow-bridge', 'cavi'], ['driftveil-drawbridge', 'arco'], ['tubeline-bridge', 'tubo'], ['village-bridge', 'case'], ['marvelous-bridge', 'cavi']] as const) { const p = PONTI[id]; ponte(id, p.da, p.a, p.alt, stile) }
 
   { // Torre antica: dischi sfalsati che salgono a spirale
     const g = nuovo('dragonspiral-tower')

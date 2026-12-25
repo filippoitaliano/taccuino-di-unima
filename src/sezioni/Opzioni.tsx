@@ -3,16 +3,19 @@ import { useStato, useVista } from '../lib/stato'
 import { scatta } from '../lib/salvataggi'
 import { musica } from '../lib/suoni'
 import { provaRete } from '../lib/immagini'
+import { useAuto } from '../lib/auto'
 import { STAGIONI, NOMI_METEO, NOMI_MOMENTO, type Meteo, type Momento } from '../lib/tempo'
 import { Titolo } from '../ui/base'
 
 export function Opzioni() {
-  const s = useStato(), vai = useVista(v => v.vai), [msg, setMsg] = useState(''), [img, setImg] = useState(''), [sic, setSic] = useState(false)
+  const s = useStato(), auto = useAuto(), vai = useVista(v => v.vai), [msg, setMsg] = useState(''), [img, setImg] = useState(''), [sic, setSic] = useState(false)
   const Int = ({ id, t, d, v, f }: { id: string; t: string; d: string; v: boolean; f: (x: boolean) => void }) => <label key={id} className="interruttore" htmlFor={id}><span><b>{t}</b>{d}</span><input id={id} type="checkbox" role="switch" checked={v} onChange={e => f(e.target.checked)} /></label>
   return <section className="sez"><Titolo>Opzioni</Titolo>
     {Int({ id: 'o-mus', t: 'Musica e suoni', d: 'Una colonna sonora originale che cambia con stagione, ora e tempo.', v: s.audio, f: x => { s.set({ audio: x }); musica(x) } })}
     {Int({ id: 'o-img', t: 'Sprite in diretta da PokeAPI', d: 'Il tuo browser li carica dalla rete. L’app non ne contiene copie.', v: s.immagini, f: async x => { setImg(''); if (!x) { s.set({ immagini: false }); return } setImg('Controllo la connessione…'); if (await provaRete()) { s.set({ immagini: true }); setImg('') } else setImg('Da qui l’archivio non si raggiunge. Succede dentro le anteprime protette: prova dall’app installata sul tuo sito.') } })}{img && <p role="status">{img}</p>}
     {Int({ id: 'o-lib', t: 'Togli tutte le nuvole', d: 'Mostra ogni luogo, leggenda e sfida, finale compreso.', v: s.libero, f: x => s.set({ libero: x }) })}
+    {Int({ id: 'o-auto', t: 'Il taccuino si muove da solo', d: 'Mentre giochi sul 3DS apre le lotte, mostra quello che trovi e segue i tuoi passi. Spento, aggiorna i dati in silenzio e aspetta te.', v: auto.acceso, f: x => useAuto.setState({ acceso: x }) })}
+    <div className={'automatismi' + (auto.acceso ? '' : ' fermi')} inert={!auto.acceso}>{Int({ id: 'o-auto-s', t: 'Entra nelle lotte e nell’erba', d: 'Appena sbuca un Pokémon si apre la scena, e anche le evoluzioni si guardano dal vivo.', v: auto.scene, f: x => useAuto.setState({ scene: x }) })}{Int({ id: 'o-auto-a', t: 'Mostra quello che succede', d: 'Oggetti trovati, catture, livelli, mosse nuove, medaglie.', v: auto.annunci, f: x => useAuto.setState({ annunci: x }) })}{Int({ id: 'o-auto-m', t: 'La mappa mi segue', d: 'Quando cambi zona vola lì vicino, trova il lato migliore e ci gira intorno. Se la tocchi, si ferma.', v: auto.mappa, f: x => useAuto.setState({ mappa: x }) })}</div>
     {Int({ id: 'o-eff', t: 'Effetti da modellino', d: 'Sfocature, bagliori e colori da pellicola. Spegnili se il plastico va a scatti.', v: s.effetti, f: x => s.set({ effetti: x }) })}
     {Int({ id: 'o-cal', t: 'Meno movimento', d: 'Niente voli di camera, particelle e animazioni.', v: s.calmo, f: x => s.set({ calmo: x }) })}
     <div className="modulo"><label>Pagine<select id="o-tema" value={s.tema} onChange={e => s.set({ tema: e.target.value as 'auto' })}><option value="auto">Seguono il cielo</option><option value="chiaro">Sempre chiaro</option><option value="scuro">Sempre scuro</option></select></label>

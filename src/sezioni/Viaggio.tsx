@@ -16,9 +16,11 @@ import { ComeCiArrivi } from './Borsa'
 import { Ritratto, Timbro, TIPO_MEDAGLIA } from '../ui/base'
 
 export const sfidaAttiva = (m: number, starter: string) => SFIDE.filter(s => s.m <= m && s.fine > m && (!s.starter || s.starter === starter))
-export function arriva(m: number) {
+/** `festa`: si apre la scena della fermata. Senza, basta un avviso. */
+export function arriva(m: number, festa = true) {
   if (m <= useStato.getState().m || m > ULTIMA) return
   avanza(m) // con salvataggio automatico
+  if (!festa) { useVista.getState().vai({ avviso: { testo: `Nuova fermata: ${FERMATE[m].nome}.`, azione: { nome: 'Guarda', fai: () => useVista.getState().vai({ cinema: { tipo: 'fermata', m } }) } } }); return }
   suona.fermata(); useVista.getState().vai({ cinema: { tipo: 'fermata', m }, luogo: null })
   ilMondo()?.vai(FERMATE[m].luogo, { dist: 40, dur: 3.6, pol: 1 }); if ([21, 24, 27, 29].includes(m)) setTimeout(() => ilMondo()?.tuono(FERMATE[m].luogo), 2600)
 }

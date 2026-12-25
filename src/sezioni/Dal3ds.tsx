@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { luogo } from '../data/luoghi'
-import { cura, OGGETTI, palline, quanti } from '../lib/borsa'
+import { cura, OGGETTI, quanti } from '../lib/borsa'
+import { puo } from '../lib/auto'
+import { ballPer, colpiMigliori, vive } from '../lib/consigli'
 import { FERMATE } from '../data/fermate'
-import { abitanti, MOSSE, TIPI, specie, UNICI, visibile } from '../lib/dati'
+import { abitanti, MOSSE, TIPI, specie, visibile } from '../lib/dati'
 import { abbina, baseDi, cerca3ds, collega, fondi, lega, NIENTE_LENTO, novita, SERVIZIO, stessa, useAbbinato, useDiretta, useLegame, useLento, vicini, type Diretta, type InCampo, type Vicino } from '../lib/diretta'
 import { apriSav, leggiPartita, type Creatura, type Partita5 } from '../lib/gen5'
-import { efficacia, migliore, mosseConsigliate } from '../lib/lotta'
+import { efficacia } from '../lib/lotta'
 import { quanteMedaglie } from '../lib/mappe'
 import { daFile, ricorda, tieni, useCartuccia } from '../lib/cartuccia'
 import { istante, osserva, type Fatto } from '../lib/diario'
@@ -15,6 +17,7 @@ import { cieloDi, datiOra, regola, useStato, useTempo, useVista } from '../lib/s
 import { NOMI_MOMENTO, STAGIONI } from '../lib/tempo'
 import { suona } from '../lib/suoni'
 import { ilMondo } from '../ui/Scena'
+import { chiudi, dimenticaTutto, lascia, segui as segueLaPartita } from '../ui/regista'
 import { Ritratto, Tipo, Titolo } from '../ui/base'
 import { Palla } from '../ui/palla'
 import { arriva } from './Viaggio'
@@ -24,26 +27,25 @@ const avvisa = (testo: string) => useVista.getState().vai({ avviso: { testo } })
 function sincronizza(p: Partita5, mappa: number) {
   const s = useStato.getState(), { m, ...resto } = novita(s, p, mappa), nuovi = resto.presi ? p.presi.filter(i => !s.presi[i]) : []
   if (Object.keys(resto).length) s.set(resto)
-  if (nuovi.length === 1) { suona.preso(); avvisa(`${specie(nuovi[0]).n} è nel Pokédex.`) }
-  if (m !== undefined) arriva(m) // con salvataggio automatico
+  if (nuovi.length === 1 && !puo('annunci')) avvisa(`${specie(nuovi[0]).n} è nel Pokédex.`) // altrimenti ci pensano gli annunci
+  if (m !== undefined) { if (puo('annunci')) chiudi(); arriva(m, puo('annunci')) } // con salvataggio automatico
 }
-/** Se quel Pokémon vive proprio lì, può essere selvatico. */
-const vive = (id: number, loc: string | null) => !!loc && (abitanti(loc, 30, cieloDi(useStato.getState(), useVista.getState().ora).stagione).some(x => x.id === id) || UNICI.some(u => u[0] === id && u[1] === loc && u[2] <= useStato.getState().m))
+const viveQui = (id: number, loc: string | null) => { const s = useStato.getState(); return vive(id, loc, cieloDi(s, useVista.getState().ora).stagione, s.m) }
 /** Fa festa, con discrezione, quando succede qualcosa di grande. */
 function festeggia(l: Fatto[]) {
-  const f = l.find(x => x.k === 'cromatico') ?? l.find(x => x.k === 'evolve'); if (!f?.id || useVista.getState().cinema) return
+  const f = l.find(x => x.k === 'cromatico') ?? l.find(x => x.k === 'evolve'); if (!f?.id || useVista.getState().cinema || puo('annunci')) return
   suona.fermata(); useVista.getState().vai({ avviso: { testo: f.k === 'cromatico' ? `Un ${specie(f.id).n} cromatico! Uno su ottomila.` : `${specie(f.da!).n} si è evoluto in ${specie(f.id).n}!`, azione: { nome: 'Guardalo', fai: () => useVista.getState().vai({ vivo: { modo: 'vero', id: f.id! } }) } } })
 }
 /** Il filo che tiene insieme 3DS e taccuino: vive finché l'app è aperta. */
 export function Filo() {
   useEffect(() => {
-    void collega(); let prima: string | null = null, messo = 0, ultimo = ''
+    void collega(); let messo = 0, ultimo = '', chi = ''
     const f = (d: Diretta) => {
-      const s = useStato.getState(), { legame, segui } = useLegame.getState(); if (d.stato !== 'gioco' || !d.partita || !s.iniziato || !segui || !stessa(legame, d.partita, s.partita)) return regola(null, null)
+      const s = useStato.getState(), { legame, segui } = useLegame.getState(); if (d.stato !== 'gioco' || !d.partita || !s.iniziato || !segui || !stessa(legame, d.partita, s.partita)) { lascia(); return regola(null, null) }
+      if (chi !== s.partita + d.partita.tid) { if (chi) dimenticaTutto(); chi = s.partita + d.partita.tid }
       regola(d.scarto, d.luogo)
-      sincronizza(d.partita, d.mappa); festeggia(osserva(istante(d, vive)))
+      sincronizza(d.partita, d.mappa); festeggia(osserva(istante(d, viveQui))); segueLaPartita(d)
       const l = useLento.getState(), p = d.partita, firma = [p.squadra.map(c => c.pid + ':' + c.exp + ':' + c.st[0]).join(), p.medaglie, p.soldi, p.eventi.length, l.box?.dentro.length, l.pensione?.uovo].join('|'), t = Date.now(); if (firma !== ultimo && t - messo > 4000) { tieni(p, l); messo = t; ultimo = firma }
-      const v = useVista.getState(); if (d.luogo && d.luogo !== prima) { if (prima && !v.cinema && !v.vivo && !v.luogo && luogo(d.luogo).m <= useStato.getState().m) ilMondo()?.vai(d.luogo, { dist: 40, dur: 2.6 }); prima = d.luogo }
     }
     f(useDiretta.getState()); const via = [useStato.subscribe((a, b) => { if (a.partita !== b.partita) f(useDiretta.getState()) }), useDiretta.subscribe(f), useLegame.subscribe(() => f(useDiretta.getState())), useLento.subscribe(() => { messo = 0; ultimo = ''; f(useDiretta.getState()) })]; return () => via.forEach(x => x())
   }, [])
@@ -62,12 +64,11 @@ const colorePs = (ps: number, max: number) => (ps * 2 > max ? '#2f9e58' : ps * 5
 export const Vita = ({ c }: { c: { ps: number; psMax: number } }) => <span className="vita" role="img" aria-label={`${c.ps} PS su ${c.psMax}`}><i style={{ width: (c.psMax ? Math.max(c.ps ? 3 : 0, (c.ps / c.psMax) * 100) : 0) + '%', background: colorePs(c.ps, c.psMax) }} /></span>
 
 function Contro({ n, squadra }: { n: InCampo; squadra: Creatura[] }) {
-  const d = specie(n.id), teme = TIPI.map((_, t) => ({ t, x: efficacia(t, d.t) })).filter(x => x.x > 1).sort((a, b) => b.x - a.x), lui = { id: n.id, liv: n.liv, mosse: mosseConsigliate(n.id, n.liv) }, resta = n.psMax ? (n.ps / n.psMax) * 100 : 0
-  const idee = squadra.filter(c => c.ps > 0 && !c.uovo && c.mosse.length).map(c => { const b = migliore({ id: c.id, liv: c.liv, mosse: c.mosse }, lui); return { c, b, colpi: b.d > 0 ? Math.max(1, Math.ceil(resta / b.d)) : Infinity } }).filter(x => x.colpi < Infinity).sort((a, b) => a.colpi - b.colpi || b.b.d - a.b.d).slice(0, 3)
+  const d = specie(n.id), teme = TIPI.map((_, t) => ({ t, x: efficacia(t, d.t) })).filter(x => x.x > 1).sort((a, b) => b.x - a.x), idee = colpiMigliori(n, squadra)
   return <div className="contro"><button className="sfidante" onClick={() => useVista.getState().vai({ sez: 'pokedex', pkmn: n.id })} aria-label={`Apri la scheda di ${d.n}`}><Ritratto id={n.id} modo="vivo" /></button>
     <div className="dati"><h2>{d.n} <small>Lv. {n.liv}</small></h2><Vita c={n} /><div className="tipi">{d.t.map(t => <Tipo key={t} t={t} />)}</div></div>
     {n.ps > 0 && <><div className="teme"><h3>Teme</h3><div className="tipi">{teme.map(x => <Tipo key={x.t} t={x.t} x={x.x > 2 ? '×4' : undefined} />)}</div></div>
-      {idee.length > 0 && <div className="mosse"><h3>I tuoi colpi migliori</h3><ul>{idee.map((x, i) => <li key={i}><Ritratto id={x.c.id} modo="vivo" /><div><b>{MOSSE[x.b.mossa][0]}</b><small>{x.c.nome || specie(x.c.id).n}</small></div><span>{x.colpi === 1 ? 'basta un colpo' : x.colpi + ' colpi'}</span></li>)}</ul></div>}</>}</div>
+      {idee.length > 0 && <div className="mosse"><h3>I tuoi colpi migliori</h3><ul>{idee.map((x, i) => <li key={i}><Ritratto id={x.c.id} modo="vivo" /><div><b>{MOSSE[x.mossa][0]}</b><small>{x.c.nome || specie(x.c.id).n}</small></div><span>{x.colpi === 1 ? 'basta un colpo' : x.colpi + ' colpi'}</span></li>)}</ul></div>}</>}</div>
 }
 /** Fuori dall'edizione inglese il gioco non dice con certezza se la lotta è in doppio: lo dice chi gioca, così la panchina resta una sorpresa. */
 function InDoppio({ forse, squadra }: { forse: InCampo[]; squadra: Creatura[] }) {
@@ -76,8 +77,8 @@ function InDoppio({ forse, squadra }: { forse: InCampo[]; squadra: Creatura[] })
 }
 /** Se chi hai davanti vive proprio qui, quale Ball tirare. */
 function QualeBall({ n, p, loc }: { n: InCampo; p: Partita5; loc: string | null }) {
-  const { stagione, momento } = useTempo(), m = useStato(s => s.m); if (!loc || !n.ps || !(abitanti(loc, 30, stagione).some(x => x.id === n.id) || UNICI.some(u => u[0] === n.id && u[1] === loc && u[2] <= m))) return null
-  const preso = p.presi.includes(n.id), l = palline(p.borsa, n, { preso, buio: momento === 'notte' || luogo(loc).k === 'grotta' }), v = l.filter(x => !x.primo).slice(0, 3), velox = l.find(x => x.primo)
+  const { stagione, momento } = useTempo(), m = useStato(s => s.m); if (!loc || !n.ps || !vive(n.id, loc, stagione, m)) return null
+  const { preso, v, velox } = ballPer(n, p, loc, momento)
   return <div className={'lancio' + (preso ? '' : ' nuovo')}><h3>{preso ? 'Se è selvatico, ce l’hai già' : 'Se è selvatico, non ce l’hai ancora!'}</h3>{v.length ? <ul>{v.map((x, i) => <li key={x.id} className={i ? '' : 'primo'}><Palla id={x.id} gira={!i && !preso} /><b>{OGGETTI[x.id]}</b><em>{x.p >= 0.995 ? 100 : (x.p * 100).toFixed(x.p < 0.1 ? 1 : 0)}%</em><small>{x.n === 1 ? 'ultima' : 'ne hai ' + x.n}</small></li>)}</ul> : <p>Non hai Ball in borsa.</p>}{velox && <p className="nota">Al primo turno la Velox Ball: {Math.round(velox.p * 100)}%.</p>}{v.length > 0 && v[0].p < 0.5 && n.ps * 2 > n.psMax && <p className="nota">Indeboliscilo, o addormentalo: sale di molto.</p>}</div>
 }
 /** Quello che resta da fare nel posto in cui sei. */
@@ -151,7 +152,7 @@ function Attesa({ d, schede }: { d: Diretta; schede: React.ReactNode }) {
 }
 /** Striscia sulla mappa: la squadra vera, e chi hai davanti. */
 export function StrisciaViva() {
-  const d = useDiretta(), vai = useVista(v => v.vai), sez = useVista(v => v.sez), p = d.partita; if (d.stato !== 'gioco' || !p || sez === 'diretta') return null
+  const d = useDiretta(), vai = useVista(v => v.vai), giaLi = useVista(v => v.aperta && v.sez === 'diretta'), p = d.partita; if (d.stato !== 'gioco' || !p || giaLi) return null
   const n = d.lotta?.suo[0]
   return <button className={'striscia targa' + (n ? ' lotta' : '')} aria-label="Apri la diretta dal 3DS" onClick={() => { suona.tic(); vai({ sez: 'diretta' }) }}>
     {n ? <><span className="rivale"><Ritratto id={n.id} modo="vivo" /><span><b>{specie(n.id).n}</b><small>Lv. {n.liv}</small><Vita c={n} /></span></span></> : <b className="segnale">{d.luogo ? luogo(d.luogo).n : 'In diretta'}</b>}

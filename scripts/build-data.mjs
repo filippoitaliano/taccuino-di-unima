@@ -162,7 +162,12 @@ for (const [k, team] of Object.entries(JSON.parse(fs.readFileSync(path.join(impo
 }
 
 // ── oggetti: numero usato dal gioco di quinta generazione → nome italiano ──
-const nomiOgg = names('item_names', 'item_id'), oggetti = Object.fromEntries(csv('item_game_indices').filter(x => +x.generation_id === GEN && +x.game_index > 0 && nomiOgg.has(x.item_id)).map(x => [+x.game_index, nomiOgg.get(x.item_id)]).sort((a, b) => a[0] - b[0]))
+// (nella tabella il numero 356 compare due volte: è la MT29, non la chiave dell'ascensore di Kanto)
+const numeri = csv('item_game_indices').filter(x => +x.generation_id === GEN && +x.game_index > 0 && itemById.get(x.item_id)?.identifier !== 'lift-key')
+const nomiOgg = names('item_names', 'item_id'), oggetti = Object.fromEntries(numeri.filter(x => nomiOgg.has(x.item_id)).map(x => [+x.game_index, nomiOgg.get(x.item_id)]).sort((a, b) => a[0] - b[0]))
+
+/** numero del gioco → nome dell'immagine nell'archivio di PokeAPI; per MT e MN l'immagine dipende dal tipo della mossa */
+const itemslug = Object.fromEntries(numeri.filter(x => oggetti[+x.game_index]).map(x => [+x.game_index, itemById.get(x.item_id).identifier]).filter(x => !/^(tm|hm)\d/.test(x[1])).sort((a, b) => a[0] - b[0]))
 
 // ── tavole per leggere i Pokémon della cartuccia: esperienza, nature, abilità ──
 const ST = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 }, nomiNat = names('nature_names', 'nature_id'), nomiAb = names('ability_names', 'ability_id'), exp = {}
@@ -172,7 +177,7 @@ const tavole = { exp, nature: csv('natures').sort((a, b) => a.game_index - b.gam
 const movesOut = Object.fromEntries([...used].map(m => [m, moves.get(m)]))
 const tm = Object.fromEntries([...machine].map(([m, n]) => [n, +m]).sort((a, b) => a[0] - b[0]))
 fs.mkdirSync(out, { recursive: true })
-for (const [f, v] of Object.entries({ dex, moves: movesOut, learn, encounters, chart, tm, bosses, items: oggetti, tavole })) {
+for (const [f, v] of Object.entries({ dex, moves: movesOut, learn, encounters, chart, tm, bosses, items: oggetti, itemslug, tavole })) {
   const s = Array.isArray(v) && typeof v[0] === 'object' ? '[\n' + v.map(x => JSON.stringify(x)).join(',\n') + '\n]' : JSON.stringify(v)
   fs.writeFileSync(path.join(out, f + '.json'), s); console.log(f, (s.length / 1024).toFixed(0) + ' KB')
 }

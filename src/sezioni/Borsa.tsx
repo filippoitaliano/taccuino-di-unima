@@ -1,4 +1,6 @@
 // La borsa della cartuccia, e tutto quello che si può consigliare sapendo che cosa c'è dentro.
+import { aCheServe } from '../lib/oggetti'
+import { Oggetto } from '../ui/oggetto'
 import { useMemo } from 'react'
 import { FERMATE } from '../data/fermate'
 import { luogo } from '../data/luoghi'
@@ -44,7 +46,7 @@ export function DallaBorsa({ nemici, contro }: { nemici: [number, number, number
 export function LaBorsa() {
   const borsa = useStato(s => s.borsa), squadra = useStato(s => s.squadra), m = useM(), vai = useVista(v => v.vai), t = tasche(borsa), mn = leMN(borsa, squadra), nome = (i: number) => specie(squadra[i].id).n
   if (!borsa.length) return <><p className="grande-testo">Se il taccuino legge la tua cartuccia, qui trovi la borsa vera e quello che puoi farci.</p><div className="scelte"><button className="primario" onClick={() => vai({ sez: 'diretta' })}>Collega il 3DS o apri un .sav</button></div></>
-  const Lista = ({ l, titolo }: { l: Borsa; titolo: string }) => l.length > 0 && <><h2>{titolo}</h2><ul className="tasca">{l.map(([id, n]) => <li key={id}><b>{OGGETTI[id]}</b><Quanti n={n} /></li>)}</ul></>
+  const Lista = ({ l, titolo }: { l: Borsa; titolo: string }) => l.length > 0 && <><h2>{titolo}</h2><ul className="tasca">{l.map(([id, n]) => <li key={id}><Oggetto id={id} /><div><b>{OGGETTI[id]}</b><small>{aCheServe(id)}</small></div><Quanti n={n} /></li>)}</ul></>
   const ho = mn.filter(x => x.ho), restano = 6 - ho.length
   return <>{t.ball.length > 0 && <><h2>Ball</h2><ul className="rastrelliera">{t.ball.map(([id, n]) => <li key={id}><Palla id={id} /><b>{OGGETTI[id]}</b><Quanti n={n} /></li>)}</ul></>}
     <h2>Mosse da viaggio</h2>{ho.length > 0 ? <ul className="viaggio-mn">{ho.map(x => { const posti = conMN(x.n, m); return <li key={x.n} className={x.sa !== null ? 'pronta' : ''}><span className="sigla">MN0{x.n}</span><div><b>{MOSSE[x.mossa][0]}</b><span>{x.sa !== null ? `La usa ${nome(x.sa)}.` : x.puo.length ? `Può impararla ${nomi(x.puo.map(nome))}.` : 'Nessuno in squadra può impararla.'}{x.n === 2 && x.sa !== null ? ` Puoi atterrare in ${FERMATE.map(f => f.luogo).filter((l, i, a) => a.indexOf(l) === i && luogo(l).k === 'citta' && raggiunta(l, m)).length} città.` : ''}</span>{posti.map(p => <button key={p.l + p.i} className="testo" onClick={() => vai({ sez: 'luoghi', luogo: p.l })}>{luogo(p.l).n}: {p.t}</button>)}</div></li> })}</ul> : <p>Nessuna MN, per ora.</p>}{restano > 0 && ho.length > 0 && <p className="nota">{restano === 1 ? 'Ne manca una' : `Ne mancano ${restano}`}: arrivano con il viaggio.</p>}

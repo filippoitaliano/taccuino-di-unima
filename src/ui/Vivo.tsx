@@ -5,7 +5,7 @@ import type { Foglio } from '../world/pupazzi'
 import { FERMATE } from '../data/fermate'
 import { luogo } from '../data/luoghi'
 import { SFIDE, squadraDi, type Sfida } from '../data/sfide'
-import { MOSSE, abitanti, specie, type Abitante } from '../lib/dati'
+import { MOSSE, specie, type Abitante } from '../lib/dati'
 import { cattura, type Combattente } from '../lib/lotta'
 import { simula, type Evento } from '../lib/duello'
 import { urlVerso } from '../lib/immagini'
@@ -13,30 +13,32 @@ import { useStato, useTempo, useVista, type Vivo as Scelta } from '../lib/stato'
 import { NOMI_METEO, NOMI_MOMENTO, STAGIONI, meteoDi } from '../lib/tempo'
 import { suona } from '../lib/suoni'
 import { useDiretta } from '../lib/diretta'
-import { Tipo, TINTE } from './base'
+import { Ritratto, Tipo, TINTE } from './base'
+import { Palla } from './palla'
+import { catturato, useRegia } from './regista'
+import { chiSbuca } from './sbuca'
+import { ballPer, chiamalo, colpiMigliori } from '../lib/consigli'
+import { efficacia } from '../lib/lotta'
+import { OGGETTI } from '../lib/borsa'
+import { TIPI } from '../lib/dati'
 
 const verso = (id: number) => { const s = useStato.getState(); if (s.immagini && s.audio) { const a = new Audio(urlVerso(id)); a.volume = 0.35; a.play().catch(() => {}) } }
-const ACQUA = (z: string) => /^surf|rod|bridge/.test(z), TERRA = (z: string) => !/surf|rod|bridge/.test(z)
-/** Chi può sbucare qui: a terra o in acqua, secondo il luogo. */
-export function chiSbuca(loc: string, m: number, stagione: number) {
-  const mare = biomaDi(luogo(loc)) === 'mare', a = abitanti(loc, m, stagione, mare ? ACQUA : TERRA); return a.length ? a : abitanti(loc, m, stagione)
-}
 export default function Vivo({ scelta }: { scelta: Scelta }) {
   const tela = useRef<HTMLCanvasElement>(null), [t, setT] = useState<Teatro | null>(null), [senza, setSenza] = useState(false), vai = useVista(v => v.vai), calmo = useStato(s => s.calmo), effetti = useStato(s => s.effetti), tempo = useTempo()
-  const quaggiu = useDiretta(d => d.luogo), loc = scelta.modo === 'incontro' || scelta.modo === 'gruppo' ? scelta.loc : scelta.modo === 'lotta' ? SFIDE.find(x => x.id === scelta.sfida)!.luogo : scelta.modo === 'diretta' && quaggiu ? quaggiu : FERMATE[useStato.getState().m].luogo, l = luogo(loc)
+  const quaggiu = useDiretta(d => d.luogo), loc = scelta.modo === 'incontro' || scelta.modo === 'gruppo' ? scelta.loc : scelta.modo === 'lotta' ? SFIDE.find(x => x.id === scelta.sfida)!.luogo : (scelta.modo === 'diretta' || scelta.modo === 'evolve') && quaggiu ? quaggiu : FERMATE[useStato.getState().m].luogo, l = luogo(loc)
   const manuale = useStato(s => s.meteo), meteo = manuale ?? meteoDi(loc, tempo.stagione, tempo.ora)
   useEffect(() => { let w: Teatro; try { w = new Teatro(tela.current!, calmo, effetti) } catch { setSenza(true); return } w.misura(); w.suTuono = suona.tuono; const ro = new ResizeObserver(() => w.misura()); ro.observe(tela.current!.parentElement!); if (import.meta.env.DEV) Object.assign(window, { __vivo: w }); setT(w); return () => { ro.disconnect(); w.chiudi(); setT(null) } }, [calmo, effetti])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') vai({ vivo: null }) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [vai])
-  const sf = scelta.modo === 'lotta' ? SFIDE.find(x => x.id === scelta.sfida)! : null
+  const rivale = useRegia(r => r.rivale), sf = scelta.modo === 'lotta' ? SFIDE.find(x => x.id === scelta.sfida)! : scelta.modo === 'diretta' ? rivale : null
   const scen: Scenario = { bioma: sf && l.k === 'citta' && sf.tipo !== undefined ? 'palestra' : biomaDi(l), tipo: sf?.tipo, stagione: tempo.stagione, momento: tempo.momento, meteo, seme: [...loc].reduce((a, c) => a + c.charCodeAt(0), 0) }
   const chiave = [scen.bioma, scen.tipo, scen.stagione, scen.momento, scen.meteo, scen.seme].join()
   useEffect(() => { t?.prepara(scen) }, [t, chiave]) // eslint-disable-line react-hooks/exhaustive-deps
-  const casa = useRef<HTMLDivElement>(null); useEffect(() => { if (!t || !casa.current) return; const ro = new ResizeObserver(() => { t.margine = casa.current?.querySelector<HTMLElement>('.regia')?.offsetHeight ?? 0 }), mo = new MutationObserver(() => { const e = casa.current?.querySelector('.regia'); if (e) ro.observe(e) }); mo.observe(casa.current, { childList: true, subtree: true }); const e = casa.current.querySelector('.regia'); if (e) ro.observe(e); return () => { ro.disconnect(); mo.disconnect() } }, [t])
+  const casa = useRef<HTMLDivElement>(null); useEffect(() => { if (!t || !casa.current) return; const ro = new ResizeObserver(() => { const h = casa.current?.querySelector<HTMLElement>('.regia')?.offsetHeight ?? 0; t.margine = h; casa.current?.style.setProperty('--regia', h + 'px') }), mo = new MutationObserver(() => { const e = casa.current?.querySelector('.regia'); if (e) ro.observe(e) }); mo.observe(casa.current, { childList: true, subtree: true }); const e = casa.current.querySelector('.regia'); if (e) ro.observe(e); return () => { ro.disconnect(); mo.disconnect() } }, [t])
   const scatta = async () => { const b = await t!.foto(); if (!b) return; suona.foglio(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `unima-${loc}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
   return <div className="dalvivo" ref={casa} role="dialog" aria-modal="true" aria-label={'Dal vivo: ' + l.n}><div className="palco"><canvas ref={tela} aria-hidden /></div>
     <header><div className="targa insegna"><b>{sf ? sf.nome : l.n}</b><span>{STAGIONI[tempo.stagione]}, {NOMI_MOMENTO[tempo.momento].toLowerCase()}, {NOMI_METEO[meteo].toLowerCase()}</span></div><div className="comandi"><button onClick={scatta} disabled={!t} aria-label="Scatta una foto"><svg viewBox="0 0 20 20" aria-hidden><path d="M2 6h4l1.5-2h5L14 6h4v10H2z" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="10" cy="11" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button><button autoFocus onClick={() => vai({ vivo: null })} aria-label="Esci dalla scena">✕</button></div></header>
-    {senza && <div className="regia"><p>Questo dispositivo non riesce a mostrare le scene in 3D.</p></div>}
-    {t && (scelta.modo === 'incontro' ? <Incontro t={t} loc={scelta.loc} /> : scelta.modo === 'vero' ? <Vero t={t} id={scelta.id} /> : scelta.modo === 'gruppo' ? <Gruppo t={t} /> : scelta.modo === 'diretta' ? <Diretta t={t} /> : <Lotta t={t} sfida={scelta.sfida} />)}
+    {scelta.modo === 'diretta' && scelta.sola && !calmo && <i className="lampo" aria-hidden />}{senza && <div className="regia"><p>Questo dispositivo non riesce a mostrare le scene in 3D.</p></div>}
+    {t && (scelta.modo === 'incontro' ? <Incontro t={t} loc={scelta.loc} /> : scelta.modo === 'evolve' ? <Evolve t={t} {...scelta} /> : scelta.modo === 'vero' ? <Vero t={t} id={scelta.id} /> : scelta.modo === 'gruppo' ? <Gruppo t={t} /> : scelta.modo === 'diretta' ? <Diretta t={t} /> : <Lotta t={t} sfida={scelta.sfida} />)}
   </div>
 }
 
@@ -69,17 +71,65 @@ function Incontro({ t, loc }: { t: Teatro; loc: string }) {
 const Targa = ({ n, mia, nome }: { n: { id: number; ps: number; psMax: number; liv: number }; mia: boolean; nome: string }) => { const v = n.psMax ? n.ps / n.psMax : 0; return <div className={'targa stato ' + (mia ? 'mia' : 'sua')} style={{ borderColor: TINTE[specie(n.id).t[0]] }}><b>{nome}</b><small>Lv. {n.liv}</small><div className="ps"><i style={{ transform: `scaleX(${v})` }} className={v < 0.2 ? 'poco' : v < 0.5 ? 'meta' : ''} /></div>{mia && <span className="numeri">{n.ps}/{n.psMax}</span>}</div> }
 /** La lotta vera, mentre succede sul 3DS. Quando non si lotta, il primo della squadra passeggia nel posto in cui sei. */
 function Diretta({ t }: { t: Teatro }) {
-  const p = useDiretta(d => d.partita), L = useDiretta(d => d.lotta), stato = useDiretta(d => d.stato), rete = useStato(s => s.immagini), str = innerWidth / innerHeight < 0.8, X = str ? 1.2 : 1.95
+  const p = useDiretta(d => d.partita), vera = useDiretta(d => d.lotta), qui = useDiretta(d => d.luogo), stato = useDiretta(d => d.stato), rete = useStato(s => s.immagini), str = innerWidth / innerHeight < 0.8, X = str ? 1.2 : 1.95
+  // la lotta resta in scena un momento anche dopo la fine, per raccontare com'è andata
+  const [L, setL] = useState(vera), [accesa, setAccesa] = useState(!!vera), [giro, setGiro] = useState(0); if (vera && vera !== L) setL(vera); if (!!vera !== accesa) { setAccesa(!!vera); if (vera) setGiro(giro + 1) }
   const primo = p?.squadra.find(c => !c.uovo && c.ps > 0), io = L ? L.mio[0] ?? null : primo ? { id: primo.id, ps: primo.ps, psMax: primo.psMax, liv: primo.liv } : null, lui = L?.suo[0] ?? null
   const mio = useRef<{ k: string; a: Attore } | null>(null), suo = useRef<{ k: string; a: Attore } | null>(null), psM = useRef(0), psS = useRef(0), [voce, setVoce] = useState(''), nomeMio = io && (p?.squadra.find(c => c.id === io.id && c.psMax === io.psMax)?.nome || specie(io.id).n)
-  const kM = io ? [io.id, io.psMax, !!L].join() : '', kS = lui ? [lui.id, lui.psMax, lui.liv].join() : ''
-  useEffect(() => { t.via(); t.radura(L ? 4.6 : 1.4, L ? 0.7 : 1); t.inquadra(L ? { d: str ? 12 : 9.6, h: 2.1, my: str ? 0.6 : 1.15, x: 0, mx: 0 } : { d: str ? 8 : 6.6, h: 1.4, my: str ? 0.4 : 0.9, x: 0, mx: 0 }); return () => { t.via(); mio.current = suo.current = null } }, [t, !L]) // eslint-disable-line react-hooks/exhaustive-deps
-  const entra = (r: typeof mio, k: string, id: number, x: number, z: number, o: { posa?: 'dietro'; alto: number }) => { let via = false; if (r.current) { t.togli(r.current.a); r.current = null } if (!k) return () => {}; suona.lancia(); void t.entra(id, { rete, x, z, modo: 'cala', ...o }).then(a => { if (via) { t.togli(a); return } r.current = { k, a }; verso(id) }); return () => { via = true } }
+  const kM = io ? [io.id, io.psMax, !!L].join() : '', kS = lui ? [lui.id, lui.psMax, lui.liv, giro].join() : ''
+  useEffect(() => { t.via(); t.radura(L ? 4.6 : 1.2, L ? 0.7 : 1); t.inquadra(L ? { d: str ? 12 : 9.6, h: 2.1, my: str ? 0.6 : 1.15, x: 0, mx: 0 } : { d: str ? 8 : 6.6, h: 1.4, my: str ? 0.4 : 0.9, x: 0, mx: 0 }); return () => { t.via(); mio.current = suo.current = null } }, [t, !L]) // eslint-disable-line react-hooks/exhaustive-deps
+  const entra = (r: typeof mio, k: string, id: number, x: number, z: number, o: { posa?: 'dietro'; alto: number; modo?: 'balzo' | 'cala' }) => { let via = false; if (r.current) { t.togli(r.current.a); r.current = null } if (!k) return () => {}; suona.lancia(); void t.entra(id, { rete, x, z, modo: 'cala', ...o }).then(a => { if (via) { t.togli(a); return } r.current = { k, a }; verso(id) }); return () => { via = true } }
   useEffect(() => { if (!io) return; psM.current = io.ps; return entra(mio, kM, io.id, L ? -X : 0, L ? 1.1 : 0, L ? { posa: 'dietro', alto: t.altezza(io.id) * 0.82 } : { alto: t.altezza(io.id) }) }, [t, kM, rete]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!lui) { if (suo.current) { t.togli(suo.current.a); suo.current = null } return } psS.current = lui.ps; setVoce(`Ecco ${specie(lui.id).n}!`); return entra(suo, kS, lui.id, X, -1.6, { alto: t.altezza(lui.id) }) }, [t, kS, rete]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!lui) { if (suo.current) { t.togli(suo.current.a); suo.current = null } return } psS.current = lui.ps; const selvatico = useRegia.getState().selvatico; setVoce(selvatico ? `Un ${specie(lui.id).n} selvatico!` : `Ecco ${specie(lui.id).n}!`); if (selvatico) suona.fruscio(); return entra(suo, kS, lui.id, X, -1.6, { alto: t.altezza(lui.id), modo: selvatico ? 'balzo' : 'cala' }) }, [t, kS, rete]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const q = psS.current - (lui?.ps ?? 0); if (!lui || !io) return; psS.current = lui.ps; const a = mio.current?.a, b = suo.current?.a; if (q <= 0 || !b) return; setVoce(`${nomeMio} colpisce: ${Math.round((q / lui.psMax) * 100)}% in meno.`); const ko = lui.ps === 0, fine = async () => { suona.colpo(); if (a) await t.attacca(a, b, specie(io.id).t[0], Math.min(1, q / lui.psMax)); if (ko && suo.current?.a === b) { suo.current = null; await t.esausto(b); setVoce(`${specie(lui.id).n} è esausto!`) } }; void fine() }, [lui?.ps]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const q = psM.current - (io?.ps ?? 0); if (!io || !lui) return; psM.current = io.ps; const a = suo.current?.a, b = mio.current?.a; if (q <= 0 || !b) return; setVoce(`${specie(lui.id).n} colpisce ${nomeMio}.`); const ko = io.ps === 0; void (async () => { suona.colpo(); if (a) await t.attacca(a, b, specie(lui.id).t[0], Math.min(1, q / io.psMax)); if (ko && mio.current?.a === b) { mio.current = null; await t.esausto(b) } })() }, [io?.ps]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <>{L && lui && <Targa n={lui} mia={false} nome={specie(lui.id).n} />}{L && io && <Targa n={io} mia nome={nomeMio!} />}<div className="regia" aria-live="polite"><p className="voce">{stato !== 'gioco' ? 'Il 3DS non risponde. Riprendo appena torna.' : L ? voce || 'La lotta è cominciata sul tuo 3DS.' : io ? `${nomeMio} cammina con te. Appena comincia una lotta sul 3DS, la vedi qui.` : 'Aspetto la tua squadra.'}</p></div></>
+  // com'è finita: preso, sconfitto o scappato
+  useEffect(() => {
+    useRegia.setState({ occupata: !!L }); if (vera || !L) return
+    let via = false; const n = L.suo[0], resto = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms)), nome = n ? specie(n.id).n : ''
+    void (async () => {
+      if (n && n.ps > 0) {
+        for (let i = 0; i < 6 && !via && !catturato(n.id); i++) await resto(400) // il Pokédex e la squadra arrivano un attimo dopo
+        if (via) return; const a = suo.current?.a
+        if (catturato(n.id)) { setVoce('Lanci la Ball…'); if (a) { suo.current = null; await Promise.race([t.lancia(a, 3, true, k => suona[k]()), resto(9000)]) } if (via) return; setVoce(`Preso! ${nome} viaggia con te.`); await resto(1100) }
+        else { setVoce(useRegia.getState().selvatico ? 'L’incontro è finito.' : 'La lotta è finita.'); if (a && useRegia.getState().selvatico) { suo.current = null; suona.fruscio(); t.fai(0.7, k => { a.p.g.position.x = a.x + k * k * 5; a.p.opaco(1 - k) }, () => t.togli(a)) } await resto(1300) }
+      } else { const b = mio.current?.a; setVoce('Hai vinto!'); suona.apri(); if (b) t.scoppia(b.x, 2, b.z, ['#ffd34d', '#ffffff', '#8fd0ff'], 60, 5); await resto(1700) }
+      if (!via) setL(null)
+    })(); return () => { via = true }
+  }, [vera, !L]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { useRegia.setState({ occupata: false }) }, [])
+  // nell'erba si aspetta: ogni tanto qualcosa si muove
+  useEffect(() => { if (L) return; const g = setInterval(() => { if (document.hidden) return; const x = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 1.8), z = -1 + Math.random() * 1.6; suona.fruscio(); t.fai(0.9, k => t.fruscio(x, z, Math.sin(k * Math.PI))) }, 5200); return () => clearInterval(g) }, [t, !L]) // eslint-disable-line react-hooks/exhaustive-deps
+  return <>{L && lui && <Targa n={lui} mia={false} nome={specie(lui.id).n} />}{L && io && <Targa n={io} mia nome={nomeMio!} />}<div className="regia" aria-live="polite"><p className="voce">{stato !== 'gioco' ? 'Il 3DS non risponde. Riprendo appena torna.' : L ? voce || 'La lotta è cominciata sul tuo 3DS.' : io ? `${nomeMio} cammina con te.` : 'Aspetto la tua squadra.'}</p>
+    {L ? vera && lui && lui.ps > 0 && p && <Suggerimenti n={lui} p={p} loc={qui} /> : qui && stato === 'gioco' && <NellErba loc={qui} />}</div></>
+}
+/** In lotta, l'essenziale: i suoi punti deboli, il colpo giusto, la Ball giusta. */
+function Suggerimenti({ n, p, loc }: { n: { id: number; ps: number; psMax: number; liv: number }; p: NonNullable<ReturnType<typeof useDiretta.getState>['partita']>; loc: string | null }) {
+  const { momento } = useTempo(), selvatico = useRegia(r => r.selvatico), d = specie(n.id), teme = TIPI.map((_, i) => ({ i, x: efficacia(i, d.t) })).filter(x => x.x > 1).sort((a, b) => b.x - a.x), idee = colpiMigliori(n, p.squadra, 2), ball = selvatico && loc ? ballPer(n, p, loc, momento) : null, b = ball?.v[0]
+  return <><div className="dritte">{teme.length > 0 && <div><small>Teme</small><span className="tipi">{teme.slice(0, 5).map(x => <Tipo key={x.i} t={x.i} />)}</span></div>}
+    {idee.map(x => <div key={x.c.pid}><small>{chiamalo(x.c)}</small><b>{MOSSE[x.mossa][0]}</b><em>{x.colpi === 1 ? 'basta un colpo' : x.colpi + ' colpi'}</em></div>)}
+    {ball && <div className={ball.preso ? '' : 'manca'}><small>{ball.preso ? 'Ce l’hai già' : 'Non ce l’hai ancora!'}</small>{b ? <><b><Palla id={b.id} />{OGGETTI[b.id]}</b><em>{Math.max(1, Math.round(b.p * 100))}%</em></> : <b>Nessuna Ball</b>}</div>}</div>
+    <div className="scelte"><button onClick={() => useVista.getState().vai({ vivo: null, sez: 'diretta' })}>Tutti i consigli</button></div></>
+}
+/** Tra l'erba: chi può sbucare qui, adesso, e chi ti manca ancora. */
+function NellErba({ loc }: { loc: string }) {
+  const m = useM2(), { stagione } = useTempo(), presi = useStato(s => s.presi), erba = useRegia(r => r.erba), vai = useVista(v => v.vai), gente = luogo(loc).m <= m ? chiSbuca(loc, m, stagione) : [], tot = gente.reduce((a, x) => a + x.peso, 0), manca = gente.filter(x => !presi[x.id]).length
+  return <>{gente.length > 0 ? <><p>{manca ? `Qui ${manca === 1 ? 'te ne manca uno' : `te ne mancano ${manca}`}. Appena sbuca qualcuno sul 3DS, lo vedi qui.` : 'Qui li hai già presi tutti. Appena comincia una lotta sul 3DS, la vedi qui.'}</p><ul className="chi-vive">{[...gente].sort((a, b) => +!!presi[a.id] - +!!presi[b.id] || b.peso - a.peso).slice(0, 9).map(x => <li key={x.id} className={presi[x.id] ? 'preso' : ''} title={specie(x.id).n}><Ritratto id={x.id} modo="vivo" /><small>{Math.max(1, Math.round((x.peso / tot) * 100))}%</small></li>)}</ul></> : <p>Appena comincia una lotta sul 3DS, la vedi qui.</p>}
+    <div className="scelte">{erba && <button className="primario" onClick={() => { suona.tic(); vai({ vivo: { modo: 'diretta' } }); useRegia.setState({ erba: null }) }}>Resta nell’erba</button>}<button onClick={() => { suona.tic(); vai({ vivo: null }) }}>Torna alla mappa</button></div>{erba && <i className="conto" style={{ animationDuration: erba.fino - erba.dal + 'ms' }} key={erba.dal} aria-hidden />}</>
+}
+/** L'evoluzione, come merita: luce bianca, un attimo di silenzio, e un Pokémon nuovo. */
+function Evolve({ t, da, id, nome }: { t: Teatro; da: number; id: number; nome: string }) {
+  const rete = useStato(s => s.immagini), vai = useVista(v => v.vai), [fatto, setFatto] = useState(false), d = specie(id), p = specie(da), chi = nome && nome !== p.n ? nome : p.n
+  useEffect(() => { let via = false; t.via(); setFatto(false); const str = innerWidth / innerHeight < 0.8, alto = t.altezza(id) + (d.t.includes(2) ? 0.45 : 0); t.radura(1.7, 1); t.inquadra({ d: Math.max(str ? 8 : 6.4, alto * 3.1), h: 1.5, my: alto * (str ? 0.28 : 0.46), x: 0, mx: 0 }); t.gira(0)
+    void (async () => {
+      void import('../world/pupazzi').then(x => x.prendiFoglio(id, rete)); const a = await t.entra(da, { rete, modo: 'subito' }); if (via) { t.togli(a); return } verso(da); await t.attendi(1.5); if (via) return
+      suona.dentro(); await new Promise<void>(ok => t.fai(3.1, k => { a.p.bianco = Math.min(1, k * 1.5); a.p.g.scale.setScalar(1 + Math.sin(k * k * 58) * 0.09 * k); if (Math.random() < 0.3) t.scoppia((Math.random() - 0.5) * 2.4, 0.1, (Math.random() - 0.5) * 1.4, ['#ffffff', '#ffe48a'], 2, 3.4) }, ok)); if (via) return
+      const b = await t.entra(id, { rete, modo: 'subito' }); if (via) { t.togli(b); return } b.p.bianco = 1; t.togli(a); suona.fermata(); t.scoppia(0, alto * 0.5, 0.2, ['#ffffff', '#ffd34d', TINTE[d.t[0]], TINTE[d.t[1] ?? d.t[0]]], 130, 7); setFatto(true); verso(id)
+      t.fai(1.2, k => { b.p.bianco = 1 - k; b.p.g.scale.setScalar(0.5 + 0.5 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.12) }, () => { b.p.bianco = 0; b.p.g.scale.setScalar(1) })
+      await t.attendi(9); if (!via && useVista.getState().vivo?.modo === 'evolve') vai({ vivo: null })
+    })(); return () => { via = true; t.via() } }, [t, da, id, rete]) // eslint-disable-line react-hooks/exhaustive-deps
+  const su = d.s.map((x, i) => x - p.s[i])
+  return <div className="regia" aria-live="polite">{fatto ? <><div className="nome-vivo"><h2>{d.n}</h2><div className="tipi">{d.t.map(x => <Tipo key={x} t={x} />)}</div></div><p>{chi} si è evoluto in {d.n}!{su.some(x => x > 0) ? ` Adesso ${su.indexOf(Math.max(...su)) === 5 ? 'corre' : su.indexOf(Math.max(...su)) === 0 || su.indexOf(Math.max(...su)) === 2 || su.indexOf(Math.max(...su)) === 4 ? 'resiste' : 'colpisce'} molto di più.` : ''}</p><div className="scelte"><button className="primario" onClick={() => vai({ vivo: null, sez: 'pokedex', pkmn: id })}>Apri la sua scheda</button><button onClick={() => vai({ vivo: { modo: 'vero', id } })}>Quanto è grande?</button><button onClick={() => vai({ vivo: null })}>Continua</button></div></> : <p className="voce">Che succede? {chi} si sta evolvendo…</p>}</div>
 }
 const useM2 = () => useStato(s => (s.libero ? FERMATE.length - 1 : s.m))
 

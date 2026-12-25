@@ -13,3 +13,8 @@ it('nessun nome di stile è definito in due fogli diversi', () => {
   expect(dove.size).toBeGreaterThan(100)
   expect([...dove].filter(([c, f]) => f.size > 1 && !VOLUTI.includes(c)).map(([c, f]) => `${c}: ${[...f].join(', ')}`)).toEqual([])
 })
+it('nessuna animazione è definita due volte', () => {
+  const dove = new Map<string, string[]>()
+  for (const f of readdirSync('src').filter(f => f.endsWith('.css'))) for (const [, n] of readFileSync('src/' + f, 'utf8').matchAll(/@keyframes ([\w-]+)/g)) dove.set(n, [...(dove.get(n) ?? []), f])
+  expect([...dove].filter(([, f]) => new Set(f).size > 1).map(([n, f]) => `${n}: ${f.join(', ')}`)).toEqual([])
+})

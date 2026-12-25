@@ -7,6 +7,7 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 ## Cosa c'è dentro
 
 - **Plastico 3D** di Unima in carta: mare mosso, vento, barchette, stormi, lampioni di notte. I Pokémon delle zone già aperte ci passeggiano sopra e il tuo compagno ti aspetta alla fermata. Nascosti in giro, 18 fogli luminosi da trovare.
+- **Mappa a tutto schermo**: le pagine sono una card che si apre quando serve e si chiude con ✕, Esc o trascinandola giù. Quando arrivi in un posto la mappa ci vola vicino, sceglie il lato da cui si vede meglio e ci gira intorno.
 - **Dal vivo**: scene 3D ad altezza d'occhi, ognuna col suo ambiente. Scendi nell'erba alta e incontri chi vive davvero lì, con le percentuali giuste; vedi ogni Pokémon a grandezza reale accanto a te; provi la lotta contro capipalestra e rivali; scatti la foto di gruppo della squadra.
 - **Il cielo**: ora, stagione e tempo colorano tutta l'app, dalle pagine alla musica. Sono 112 atmosfere, seguono l'orologio oppure si scelgono dalla finestrella in alto.
 - **Viaggio**: 31 fermate, dalla prima scelta al ritorno alla Lega, disegnate come una linea della metropolitana.
@@ -63,6 +64,8 @@ La sezione «Dal 3DS» mostra luogo, squadra con i PS veri e avversario in lotta
 Con la borsa e l’orologio della console consiglia anche la Ball giusta, le cure, le MT da insegnare, chi manca nella zona e la strada più breve, in volo se qualcuno conosce Volo. Il meteo del gioco non viene letto: il cielo del taccuino è un’atmosfera, tranne la sabbia del deserto.
 
 Dalla partita arrivano anche i compagni uno per uno (natura, talento, punti base, dove vi siete conosciuti), i Box del PC, la Pensione e gli incontri unici già fatti. Il diario annota catture, evoluzioni e medaglie, e «Rivivi il viaggio» le ripercorre sul plastico. In «Sfide» si vede chi portare tra tutti i Pokémon che hai, e la lotta in corso si può guardare dal vivo in 3D.
+
+Mentre giochi il taccuino **si muove da solo**: entra nelle lotte e nell’erba, mostra oggetti, catture, livelli ed evoluzioni, segue i tuoi spostamenti. Non interrompe chi sta scrivendo e non riapre quello che hai chiuso a mano. Si spegne tutto insieme con il fulmine sulla mappa, o una parte alla volta in «Opzioni». Il 3DS non dice quando si calpesta l’erba: la scena si apre quando sbuca un Pokémon. La regia è in `src/ui/regista.ts`, il confronto tra un momento e l’altro in `src/lib/eventi.ts`.
 
 - **Con il file .sav**, da subito: si apre in «Salvataggi» o in «Dal 3DS». Viene letto nel browser e resta sul dispositivo.
 - **In diretta**: serve un modulo sulla scheda SD. Il 3DS si collega da solo al sito; in alternativa, a un computer di casa con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Su un 3DS vero il collegamento funziona; lotte, medaglie e Box sono ancora da provare lì.

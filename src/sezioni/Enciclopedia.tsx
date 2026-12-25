@@ -1,3 +1,5 @@
+import { aCheServe } from '../lib/oggetti'
+import { Oggetto } from '../ui/oggetto'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CATEGORIE, VOCI, voce, type Categoria, type Voce } from '../data/enciclopedia'
 import { ABILITA_TESTI } from '../data/abilita'
@@ -106,7 +108,7 @@ function Cose({ da }: { da: string }) {
   const borsa = useStato(s => s.borsa), [q, setQ] = useState(da), [mie, setMie] = useState(false), testi = useMemo(() => Object.keys(OGGETTI).filter(i => !/^M[TN]\d/.test(OGGETTI[i])), [])
   const l = testi.filter(i => (!q ? !!STRUMENTI_TESTI[OGGETTI[i]] || mie : minus(OGGETTI[i]).includes(minus(q))) && (!mie || quanti(borsa, +i))).sort((a, b) => +!STRUMENTI_TESTI[OGGETTI[a]] - +!STRUMENTI_TESTI[OGGETTI[b]] || OGGETTI[a].localeCompare(OGGETTI[b]))
   return <><input id="cerca-strumento" type="search" placeholder="Cerca uno strumento" value={q} onChange={e => setQ(e.target.value)} aria-label="Cerca uno strumento" />{borsa.length > 0 && <div className="segmenti"><button className={mie ? '' : 'si'} aria-pressed={!mie} onClick={() => setMie(false)}>Tutti</button><button className={mie ? 'si' : ''} aria-pressed={mie} onClick={() => setMie(true)}>Nella tua borsa</button></div>}
-    <ul className="diz testi fermi">{l.slice(0, 90).map(i => { const n = quanti(borsa, +i); return <li key={i}><div><b>{OGGETTI[i]}{n > 0 && <em>Ne hai {n}</em>}</b><span>{STRUMENTI_TESTI[OGGETTI[i]] ?? 'Su questo non ho ancora scritto niente.'}</span></div></li> })}</ul>{!l.length && <p className="nota">Nessuno strumento con questo nome.</p>}</>
+    <ul className="diz testi fermi">{l.slice(0, 90).map(i => { const n = quanti(borsa, +i); return <li key={i} className="con-figura"><Oggetto id={+i} /><div><b>{OGGETTI[i]}{n > 0 && <em>Ne hai {n}</em>}</b><span>{aCheServe(+i)}</span></div></li> })}</ul>{!l.length && <p className="nota">Nessuno strumento con questo nome.</p>}</>
 }
 function Allenarsi() {
   const m = useM(), { stagione } = useTempo(), vai = useVista(v => v.vai), [s, setS] = useState(5), l = doveAllenarsi(s, m, stagione), max = Math.max(0.01, ...l.map(x => x.media))

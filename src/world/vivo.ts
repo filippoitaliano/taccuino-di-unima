@@ -1,6 +1,6 @@
 // Dal vivo: un diorama ad altezza d'occhi. Quinte di carta, erba al vento, cielo e luce dell'ora vera.
+import { biomaDi, type Bioma } from '../lib/bioma'
 import * as THREE from 'three'
-import type { Luogo } from '../data/luoghi'
 import { specie } from '../lib/dati'
 import { GRIGIO, type Meteo, type Momento } from '../lib/tempo'
 import { TINTE } from '../ui/tinte'
@@ -8,10 +8,7 @@ import { alberoGeo, unisci } from './oggetti'
 import { Pellicola } from './pellicola'
 import { Pupazzo, prendiFoglio, type Posa } from './pupazzi'
 
-export type Bioma = 'prato' | 'bosco' | 'grotta' | 'cristalli' | 'deserto' | 'mare' | 'citta' | 'torre' | 'rovina' | 'palestra' | 'palazzo'
 const C = (h: THREE.ColorRepresentation) => new THREE.Color(h)
-const PER_LUOGO: Record<string, Bioma> = { 'desert-resort': 'deserto', 'route-4': 'deserto', 'relic-castle': 'rovina', 'chargestone-cave': 'cristalli', 'celestial-tower': 'torre', 'dragonspiral-tower': 'torre', 'cold-storage': 'citta', 'dreamyard': 'citta', 'ns-castle': 'palazzo', 'pokemon-league': 'palazzo', 'abyssal-ruins': 'mare', 'entralink': 'bosco', 'rumination-field': 'bosco' }
-export const biomaDi = (l: Luogo): Bioma => PER_LUOGO[l.id] ?? ({ citta: 'citta', percorso: 'prato', grotta: 'grotta', bosco: 'bosco', edificio: 'citta', ponte: 'mare', acqua: 'mare', rovina: 'prato' } as const)[l.k]
 const CIELO: Record<Momento, { su: string; giu: string; sole: string; i: number; dir: [number, number, number]; amb: number; suolo: string; notte: number }> = {
   mattino: { su: '#6fb6e6', giu: '#ffdcb8', sole: '#ffd9a8', i: 2.5, dir: [16, 9, 6], amb: 1.3, suolo: '#a8b48c', notte: 0 },
   giorno: { su: '#2f9be0', giu: '#cdeefa', sole: '#fff3da', i: 2.8, dir: [9, 17, 9], amb: 1.35, suolo: '#9fb78c', notte: 0 },
@@ -247,4 +244,5 @@ export class Vivo {
   }
   chiudi() { this.vivo = false; this.via(); this.svuota(); this.film.butta(); this.r.dispose() }
 }
-export type { Attore }
+export type { Attore, Bioma }
+export { biomaDi }

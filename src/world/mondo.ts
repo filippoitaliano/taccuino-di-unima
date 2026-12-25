@@ -3,6 +3,7 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { LUOGHI, STRADE, luogo } from '../data/luoghi'
 import { FERMATE } from '../data/fermate'
 import { FOGLI } from '../data/leggende'
+import { inclina, migliorLato, panorama, versoCorto } from './panorama'
 import { creaStrati, creaOnde, dipingi, quota, inScena, W, H } from './terreno'
 import { creaPezzi, creaStrutture, cassa, alberoGeo, type Pezzo, type Struttura } from './oggetti'
 import { Pellicola } from './pellicola'
@@ -27,7 +28,7 @@ function luceDi(o: Momento, w: Meteo): Luce {
 }
 const NEBBIA: Record<Meteo, [number, number]> = { sereno: [130, 300], nuvole: [110, 270], pioggia: [70, 200], temporale: [60, 180], neve: [70, 200], nebbia: [30, 105], sabbia: [40, 130] }
 export interface StatoMondo { m: number; stagione: number; momento: Momento; meteo: Meteo; trovati: string[]; tutto: boolean; rete: boolean; compagno: number | null; /** dove si trova davvero chi gioca, se il 3DS lo dice */ dove: string | null }
-interface Volo { t: number; dur: number; da: THREE.Vector3; a: THREE.Vector3; cda: THREE.Vector3; ca: THREE.Vector3; fine?: () => void }
+interface Volo { t: number; dur: number; da: THREE.Vector3; a: THREE.Vector3; cda: THREE.Vector3; ca: THREE.Vector3; fine?: () => void; /** gira intorno al bersaglio mentre si avvicina: direzione, inclinazione e distanza, prima e dopo */ sfera?: { az: number; gira: number; p0: number; p1: number; d0: number; d1: number } }
 const molla = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t) * Math.cos(t * 9.5))
 const dolce = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
@@ -44,7 +45,8 @@ export class Mondo {
   private segna = new THREE.Group(); private anello: THREE.Mesh; private fogli: { id: string; o: THREE.Group; l: number }[] = []
   private aria: THREE.Points; private ariaV: Float32Array; private stato: StatoMondo = { m: 0, stagione: 0, momento: 'giorno', meteo: 'sereno', trovati: [], tutto: false, rete: false, compagno: null, dove: null }
   private volo: Volo | null = null; private vivo = true; private t0 = performance.now(); private t = 0; private w = 1; private h = 1; private lento = 0; private dpr: number
-  private margine = { dx: 0 }; private fulmine: THREE.Line | null = null; private scossa = 0; titolo = false; calmo: boolean; pausa = false; fisso = false
+  private margine = { dx: 0, dy: 0, x: 0, y: 0 }; // dove deve stare il centro, e dove sta adesso
+  private fulmine: THREE.Line | null = null; private scossa = 0; titolo = false; calmo: boolean; pausa = false; fisso = false
   suEtichette: ((p: { id: string; x: number; y: number; v: boolean; vic: number }[]) => void) | null = null
   suFoglio: ((id: string) => void) | null = null; suTocco: (() => void) | null = null; suPokemon: ((id: number, loc: string | null) => void) | null = null
 
@@ -146,7 +148,7 @@ export class Mondo {
 
     const c = new MapControls(this.cam, tela); this.ctl = c
     c.enableDamping = true; c.dampingFactor = 0.08; c.minDistance = 16; c.maxDistance = 135; c.minPolarAngle = 0.2; c.maxPolarAngle = 1.12; c.zoomToCursor = true; c.screenSpacePanning = false
-    c.addEventListener('start', () => { this.volo = null; this.suTocco?.() })
+    c.addEventListener('start', () => { this.volo = null; this.orbita = null; this.suTocco?.() })
     this.vai('nuvema-town', { dist: 60, subito: true })
     let giu = { x: 0, y: 0 }
     tela.addEventListener('pointerdown', e => { giu = { x: e.clientX, y: e.clientY } })
@@ -186,27 +188,53 @@ export class Mondo {
   set effetti(v: boolean) { this.film.accesa = v; this.misura() }
   private sporco = true; private casa = new THREE.Vector3()
 
-  margini(dx: number) { this.margine.dx = dx; this.misura() }
+  /** Quanto spazio copre la card, a destra e in basso: il centro della scena si sposta di conseguenza, con calma. */
+  margini(dx: number, dy = 0) { this.margine.dx = dx; this.margine.dy = dy; if (this.calmo) { this.margine.x = dx; this.margine.y = dy; this.sposta() } }
+  private sposta() { const m = this.margine; if (Math.abs(m.x) > 0.5 || Math.abs(m.y) > 0.5) this.cam.setViewOffset(this.w, this.h, m.x / 2, m.y / 2, this.w, this.h); else this.cam.clearViewOffset() }
   misura() {
     const b = this.tela.parentElement!.getBoundingClientRect(); this.w = Math.max(1, b.width); this.h = Math.max(1, b.height)
     this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.fov = this.w / this.h < 0.9 ? 44 : 34
-    if (this.margine.dx) this.cam.setViewOffset(this.w, this.h, this.margine.dx / 2, 0, this.w, this.h); else this.cam.clearViewOffset()
+    this.sposta()
     this.cam.updateProjectionMatrix(); this.film?.misura(this.w, this.h)
   }
   /** Vola su un luogo. az = angolo, pol = inclinazione. */
   vai(id: string, o: { dist?: number; az?: number; pol?: number; subito?: boolean; dur?: number; fine?: () => void } = {}) {
-    const l = luogo(id); if (!l) return
+    const l = luogo(id); if (!l) return; this.orbita = null
     const dist = o.dist ?? 44, az = o.az ?? 0, pol = o.pol ?? 0.86, a = inScena(l.x, l.y, Math.max(0, quota(l.x, l.y)))
     const ca = a.clone().add(new THREE.Vector3(Math.sin(az) * Math.sin(pol), Math.cos(pol), Math.cos(az) * Math.sin(pol)).multiplyScalar(dist))
     if (o.subito || this.calmo) { this.ctl.target.copy(a); this.cam.position.copy(ca); this.volo = null; o.fine?.(); return }
     const d = this.ctl.target.distanceTo(a)
     this.volo = { t: 0, dur: o.dur ?? Math.min(3.2, 1.1 + d * 0.022), da: this.ctl.target.clone(), a, cda: this.cam.position.clone(), ca, fine: o.fine }
   }
-  zoom(k: number) { const v = this.cam.position.clone().sub(this.ctl.target); const L = THREE.MathUtils.clamp(v.length() * k, 16, 135); this.volo = { t: 0, dur: 0.45, da: this.ctl.target.clone(), a: this.ctl.target.clone(), cda: this.cam.position.clone(), ca: this.ctl.target.clone().add(v.setLength(L)) } }
+  /** Che cosa c'è in ogni punto del plastico, e quanto è alto. */
+  private rilievo: Float32Array | null = null; private orbita: { a: THREE.Vector3; dist: number; prof: Float32Array; az: number; verso: number; resta: number; t: number } | null = null
+  private cime() {
+    if (!this.rilievo) {
+      const g = (this.rilievo = new Float32Array(W * H)), alza = (x: number, y: number, h: number) => { const i = Math.round(x), j = Math.round(y); if (i >= 0 && j >= 0 && i < W && j < H) g[j * W + i] = Math.max(g[j * W + i], h) }
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) g[j * W + i] = Math.max(0, quota(i, j))
+      for (const { mesh, pezzi } of this.ist.slice(0, 3)) { mesh.geometry.computeBoundingBox(); const su = mesh.geometry.boundingBox!.max.y; for (const { m } of pezzi) { const e = m.elements, h = e[13] + su * e[5]; for (const [dx, dy] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) alza(e[12] + W / 2 + dx, e[14] + H / 2 + dy, h) } }
+      for (const s of this.strutture) { const b = this.ingombro(s.g); if (b.max.x - b.min.x < 6 && b.max.z - b.min.z < 6) for (let x = b.min.x; x <= b.max.x; x += 0.8) for (let z = b.min.z; z <= b.max.z; z += 0.8) alza(x + W / 2, z + H / 2, b.max.y) } // i ponti si guardano attraverso
+    }
+    const g = this.rilievo.slice(); this.puff.forEach(p => { if (this.bersaglio[p.loc]) return; const r = Math.ceil(p.s); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = Math.round(p.x) + i, y = Math.round(p.z) + j; if (i * i + j * j <= p.s * p.s && x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = Math.max(g[y * W + x], p.y + p.s * 0.8) } })
+    return (x: number, z: number) => { const i = Math.round(x + W / 2), j = Math.round(z + H / 2); return i < 0 || j < 0 || i >= W || j >= H ? 0 : g[j * W + i] }
+  }
+  private ingombro(o: THREE.Object3D) { const s = o.scale.x; o.scale.setScalar(1); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); o.scale.setScalar(s); o.updateMatrixWorld(true); return b }
+  /** Si avvicina a un posto girandogli intorno, dal lato da cui si vede meglio, e poi ci gira attorno piano finché non si tocca la mappa. `da`: il posto da cui si arriva. */
+  visita(id: string, da: string | null = null) {
+    const l = luogo(id), i = LUOGHI.indexOf(l); if (!l) return
+    let r = 2.5, su = 0, suoi = 2.5; for (const p of this.ist[2].pezzi) if (p.loc === i) suoi = Math.max(suoi, Math.hypot(p.m.elements[12] + W / 2 - l.x, p.m.elements[14] + H / 2 - l.y))
+    for (const p of [...this.ist[0].pezzi, ...this.ist[1].pezzi]) if (p.loc === i) { const e = p.m.elements; r = Math.max(r, Math.hypot(e[12] + W / 2 - l.x, e[14] + H / 2 - l.y)); su = Math.max(su, e[13] + e[5]) } for (const s of this.strutture) if (s.loc === id) { const b = this.ingombro(s.g); su = Math.max(su, b.max.y); const mezza = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2; r = Math.max(r, Math.min(9, mezza * 0.8)); suoi = Math.max(suoi, mezza + 0.6) }
+    const base = Math.max(0, quota(l.x, l.y)), alto = Math.max(0, su - base), stretto = this.w / this.h < 0.9, dist = THREE.MathUtils.clamp((9 + Math.min(9, r) * 1.05 + alto * 0.95) * (stretto ? 1.16 : 1), 17, stretto ? 36 : 31)
+    const a = inScena(l.x, l.y, base + Math.min(3.4, alto * 0.36)), prof = panorama(a, dist, Math.min(9, Math.max(r, suoi)) + 0.6, this.cime()), v = da && da !== id ? luogo(da) : null, az1 = migliorLato(prof, v ? Math.atan2(v.x - l.x, v.y - l.y) : null)
+    const ora = this.cam.position.clone().sub(this.ctl.target), d0 = ora.length(), az0 = Math.atan2(ora.x, ora.z), p0 = Math.acos(THREE.MathUtils.clamp(ora.y / d0, -1, 1)), gira = versoCorto(az0, az1), p1 = inclina(prof, az1), ca = a.clone().add(new THREE.Vector3().setFromSphericalCoords(dist, p1, az1))
+    if (this.calmo) { this.ctl.target.copy(a); this.cam.position.copy(ca); this.volo = this.orbita = null; return }
+    this.orbita = { a, dist, prof, az: az1, verso: gira < 0 ? -1 : 1, resta: Math.PI * 2, t: 0 }; this.volo = { t: 0, dur: THREE.MathUtils.clamp(2.6 + this.ctl.target.distanceTo(a) * 0.03, 2.8, 5), da: this.ctl.target.clone(), a, cda: this.cam.position.clone(), ca, sfera: { az: az0, gira, p0, p1, d0, d1: dist } }
+  }
+  zoom(k: number) { this.orbita = null; const v = this.cam.position.clone().sub(this.ctl.target); const L = THREE.MathUtils.clamp(v.length() * k, 16, 135); this.volo = { t: 0, dur: 0.45, da: this.ctl.target.clone(), a: this.ctl.target.clone(), cda: this.cam.position.clone(), ca: this.ctl.target.clone().add(v.setLength(L)) } }
   /** Disegna la strada da fare: un'onda di carta che corre sui percorsi, e un arco con l'aeroplanino se conviene volare. */
   private via: { g: THREE.Group; perle: THREE.InstancedMesh; p: THREE.Vector3[]; aereo: THREE.Group | null; curva: THREE.QuadraticBezierCurve3 | null; vive: number } | null = null
   traccia(passi: string[] | null, da: string | null = null) {
-    if (this.via) { this.scena.remove(this.via.g); this.via.g.traverse(o => { if (o instanceof THREE.Mesh || o instanceof THREE.Line) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }); this.via.perle.dispose(); this.via = null } if (!passi?.length) return
+    if (this.via) { this.scena.remove(this.via.g); this.via.g.traverse(o => { if (o instanceof THREE.Mesh || o instanceof THREE.Line) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }); this.via.perle.dispose(); this.via = null } if (!passi?.length) return; this.orbita = null
     const su = (id: string, h = 0.6) => { const l = luogo(id); return inScena(l.x, l.y, Math.max(0.1, quota(l.x, l.y)) + h) }, p = [su(passi[0])], g = new THREE.Group()
     for (let i = 1; i < passi.length; i++) { const a = LUOGHI.findIndex(l => l.id === passi[i - 1]), b = LUOGHI.findIndex(l => l.id === passi[i]), tratto = this.punti.p.filter(x => (x.a === a && x.b === b) || (x.a === b && x.b === a)).sort((x, y) => (x.a === a ? x.d - y.d : y.d - x.d)); for (const x of tratto) p.push(new THREE.Vector3().setFromMatrixPosition(x.m).setY(x.m.elements[13] + 0.42)); p.push(su(passi[i])) }
     const perle = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 10, 7), new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false }), p.length); perle.frustumCulled = false; g.add(perle); let aereo: THREE.Group | null = null, curva: THREE.QuadraticBezierCurve3 | null = null
@@ -256,10 +284,14 @@ export class Mondo {
     this.t += dt; const t = this.calmo ? 0 : this.t; this.uT.value = t
     this.applicaLuce(luceDi(this.stato.momento, this.stato.meteo), this.calmo ? 1 : 1 - Math.exp(-dt * 1.6))
 
+    const mg = this.margine; if (Math.abs(mg.dx - mg.x) + Math.abs(mg.dy - mg.y) > 0.4) { const k = 1 - Math.exp(-dt * 6); mg.x += (mg.dx - mg.x) * k; mg.y += (mg.dy - mg.y) * k; this.sposta(); this.cam.updateProjectionMatrix() }
     if (this.volo) {
       const v = this.volo; v.t = Math.min(1, v.t + dt / v.dur); const e = dolce(v.t), d = v.da.distanceTo(v.a)
-      this.ctl.target.lerpVectors(v.da, v.a, e); this.cam.position.lerpVectors(v.cda, v.ca, e); this.cam.position.y += Math.sin(e * Math.PI) * Math.min(18, d * 0.2)
+      this.ctl.target.lerpVectors(v.da, v.a, e); const q = v.sfera, salto = Math.sin(e * Math.PI)
+      if (q) this.cam.position.setFromSphericalCoords(THREE.MathUtils.lerp(q.d0, q.d1, e) + salto * Math.min(22, d * 0.3), Math.max(0.25, THREE.MathUtils.lerp(q.p0, q.p1, e) - salto * Math.min(0.3, 0.06 + d * 0.008)), q.az + q.gira * e).add(this.ctl.target)
+      else { this.cam.position.lerpVectors(v.cda, v.ca, e); this.cam.position.y += salto * Math.min(18, d * 0.2) }
       if (v.t >= 1) { this.volo = null; v.fine?.() }
+    } else if (this.orbita && !this.titolo && !this.calmo) { const o = this.orbita, passo = dt * 0.17 * Math.min(1, (o.t += dt) / 2.5, o.resta / 0.6 + 0.04); o.az += passo * o.verso; o.resta -= passo; this.ctl.target.copy(o.a); this.cam.position.setFromSphericalCoords(o.dist, inclina(o.prof, o.az), o.az).add(o.a); if (o.resta <= 0) this.orbita = null
     } else if (this.titolo && !this.calmo) { const v = this.cam.position.clone().sub(this.ctl.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.022); this.cam.position.copy(this.ctl.target).add(v) }
     const g = this.ctl.target; g.x = THREE.MathUtils.clamp(g.x, -W / 2, W / 2); g.z = THREE.MathUtils.clamp(g.z, -H / 2, H / 2)
     this.ctl.enabled = !this.volo && !this.titolo; this.ctl.update()

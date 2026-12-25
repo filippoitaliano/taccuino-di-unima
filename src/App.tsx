@@ -17,7 +17,11 @@ import { Leggende } from './sezioni/Leggende'
 import { Enciclopedia } from './sezioni/Enciclopedia'
 import { Strumenti } from './sezioni/Strumenti'
 import { Salvataggi, salvaOra } from './sezioni/Salvataggi'
-import { Dal3ds, Filo, StrisciaViva } from './sezioni/Dal3ds'
+import { Dal3ds, Filo, StrisciaViva, useLuogoVivo, useSeguo } from './sezioni/Dal3ds'
+import { Eventi } from './ui/Eventi'
+import { useAuto } from './lib/auto'
+import { useRegia } from './ui/regista'
+import { luogo } from './data/luoghi'
 import { Opzioni } from './sezioni/Opzioni'
 import { CartaAperta } from './ui/Carta'
 import { AvvisoBreve } from './ui/AvvisoBreve'
@@ -25,6 +29,8 @@ import { scatta, useSalva } from './lib/salvataggi'
 
 const Vivo = lazy(() => import('./ui/Vivo')), Planetario = lazy(() => import('./ui/Planetario'))
 const SEZ: [Sezione, string, () => React.ReactNode][] = [['viaggio', 'Viaggio', Viaggio], ['luoghi', 'Luoghi', Luoghi], ['pokedex', 'Pokédex', Pokedex], ['squadra', 'Squadra', Squadra], ['sfide', 'Sfide', Sfide], ['leggende', 'Leggende', Leggende], ['enciclopedia', 'Enciclopedia', Enciclopedia], ['strumenti', 'Strumenti', Strumenti], ['diretta', 'Dal 3DS', Dal3ds], ['salvataggi', 'Salvataggi', Salvataggi], ['opzioni', 'Opzioni', Opzioni]]
+/** Con la card chiusa l'indirizzo torna pulito: ricaricando la pagina si ritrova la mappa intera. */
+const senzaSegno = () => history.replaceState(null, '', location.pathname + location.search)
 export function App() {
   const s = useStato(), v = useVista(), { stagione, momento, meteo } = useTempo(), pan = useRef<HTMLDivElement>(null), [largo, setLargo] = useState(innerWidth), [alt, setAlt] = useState(54), [pieno, setPieno] = useState(false)
   const { scuro, css } = tavolozza(stagione, momento, meteo, s.tema), telefono = largo < 900, Sez = SEZ.find(x => x[0] === v.sez)![2]
@@ -37,23 +43,26 @@ export function App() {
   useEffect(() => { const f = () => { const h = location.hash.slice(1) as Sezione; if (SEZ.some(x => x[0] === h)) useVista.getState().vai({ sez: h }) }; f(); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => { if (s.iniziato && !useSalva.getState().lista.length) scatta('tappa') }, [s.iniziato]) // chi gioca già da prima trova subito una prima istantanea
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && useStato.getState().iniziato) { e.preventDefault(); salvaOra() } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
-  const apri = (k: Sezione) => { suona.tic(); v.vai({ sez: k, ...(v.sez === k ? { luogo: null, pkmn: null, sfida: null, voce: null } : k === 'luoghi' ? { luogo: null } : {}) }); history.replaceState(null, '', '#' + k) }
-  const larghezza = pieno ? Math.min(980, largo * 0.68) : Math.min(560, largo * 0.44), nascosto = !s.iniziato || !!v.cinema
-  const cardine = (e: React.PointerEvent) => { const el = e.currentTarget; el.setPointerCapture(e.pointerId); const mv = (q: PointerEvent) => setAlt(Math.min(90, Math.max(22, 100 - (q.clientY / innerHeight) * 100))), su = () => { el.removeEventListener('pointermove', mv as EventListener); el.removeEventListener('pointerup', su) }; el.addEventListener('pointermove', mv as EventListener); el.addEventListener('pointerup', su) }
+  const cartello = useRegia(r => !!r.zona), nascosto = !s.iniziato || !!v.cinema, aperta = v.aperta && !nascosto, dove = useLuogoVivo(), seguo = useSeguo(), auto = useAuto(a => a.acceso), larghezza = pieno ? Math.min(980, largo * 0.62) : Math.min(520, largo * 0.42)
+  const chiudi = () => { suona.tic(); v.vai({ aperta: false }); senzaSegno() }
+  /** Un tocco apre la card, un altro torna all'elenco o la richiude. */
+  const apri = (k: Sezione) => { const stessa = v.sez === k, dentro = v.luogo || v.pkmn || v.sfida || v.voce; if (stessa && aperta && !dentro) return chiudi(); suona.tic(); v.vai({ sez: k, ...(stessa && aperta ? { luogo: null, pkmn: null, sfida: null, voce: null } : k === 'luoghi' && !stessa ? { luogo: null } : {}) }); history.replaceState(null, '', '#' + k) }
+  useEffect(() => { const f = (e: KeyboardEvent) => { const x = useVista.getState(); if (e.key !== 'Escape' || !x.aperta || x.vivo || x.cinema || x.carta || x.planetario) return; if (x.cielo) x.vai({ cielo: false }); else { x.vai({ aperta: false }); senzaSegno() } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
+  const trascina = (e: React.PointerEvent) => { if ((e.target as Element).closest('button')) return; const el = e.currentTarget, da = e.clientY, prima = alt; let ora = alt; el.setPointerCapture(e.pointerId); const mv = (q: PointerEvent) => { ora = Math.min(84, Math.max(14, prima + ((da - q.clientY) / innerHeight) * 100)); setAlt(ora) }, su = () => { el.removeEventListener('pointermove', mv as EventListener); el.removeEventListener('pointerup', su); el.removeEventListener('pointercancel', su); if (ora < 28) { v.vai({ aperta: false }); setTimeout(() => setAlt(54), 600) } }; el.addEventListener('pointermove', mv as EventListener); el.addEventListener('pointerup', su); el.addEventListener('pointercancel', su) }
   return (
-    <div className={'app' + (nascosto ? ' senza-pannello' : '') + (telefono ? ' telefono' : '')} style={{ '--pannello': telefono ? alt + 'dvh' : larghezza + 'px' } as React.CSSProperties}>
-      <div className="schermo"><Scena margine={telefono || nascosto ? 0 : larghezza} />
-        {!nascosto && <><button className="targa insegna" onClick={() => { suona.tic(); ilMondo()?.vai(FERMATE[s.m].luogo, { dist: 46 }) }}><b>{FERMATE[s.m].nome}</b><span>{STAGIONI[stagione]}, {NOMI_MOMENTO[momento].toLowerCase()}, {NOMI_METEO[meteo].toLowerCase()}</span></button>
+    <div className={'app' + (nascosto ? ' senza-nulla' : '') + (aperta ? ' con-card' : '') + (telefono ? ' telefono' : '')} style={{ '--card': telefono ? alt + 'dvh' : larghezza + 'px', '--pannello': telefono || !aperta ? '0px' : larghezza + 16 + 'px' } as React.CSSProperties}>
+      <div className="schermo"><Scena destra={telefono || !aperta ? 0 : larghezza + 16} sotto={telefono && aperta ? (alt / 100) * innerHeight + 72 : cartello ? 190 : 0} />
+        {!nascosto && <><button className="targa insegna" title="Torna qui sulla mappa" onClick={() => { suona.tic(); ilMondo()?.visita(dove ?? FERMATE[s.m].luogo) }}><b>{dove ? luogo(dove).n : FERMATE[s.m].nome}</b><span>{STAGIONI[stagione]}, {NOMI_MOMENTO[momento].toLowerCase()}, {NOMI_METEO[meteo].toLowerCase()}</span></button>
           <button className="apri-cielo" aria-label="Cambia ora, stagione e tempo" aria-expanded={v.cielo} onClick={() => { suona.tic(); v.vai({ cielo: !v.cielo }) }}><Finestra stagione={stagione} momento={momento} meteo={meteo} /></button>{v.cielo && <ScegliCielo />}<StrisciaViva />
-          <div className="comandi"><button aria-label="Salva adesso" title="Salva adesso (Ctrl+S)" onClick={() => salvaOra()}><svg viewBox="0 0 20 20" aria-hidden><path d="M3 3h11l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M6.5 3v4.5h6V3M6 17v-5.5h8V17" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg></button><button aria-label="Avvicina" onClick={() => ilMondo()?.zoom(0.68)}>+</button><button aria-label="Allontana" onClick={() => ilMondo()?.zoom(1.45)}>−</button><button aria-label={s.audio ? 'Spegni la musica' : 'Accendi la musica'} aria-pressed={s.audio} onClick={() => { s.set({ audio: !s.audio }); musica(!s.audio) }}><svg viewBox="0 0 20 20" aria-hidden><path d="M8 15V5l8-2v10" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="6" cy="15" r="2.4" fill="currentColor" /><circle cx="14" cy="13" r="2.4" fill="currentColor" />{!s.audio && <path d="M2 2l16 16" stroke="currentColor" strokeWidth="1.8" />}</svg></button></div></>}
+          <div className="comandi">{seguo && <button aria-pressed={auto} className={auto ? 'acceso' : ''} aria-label={auto ? 'Il taccuino si muove da solo. Tocca per fermarlo' : 'Il taccuino sta fermo. Tocca perché si muova da solo'} title={auto ? 'Si muove da solo con il gioco' : 'Sta fermo'} onClick={() => { suona.tic(); useAuto.setState({ acceso: !auto }); v.vai({ avviso: { testo: auto ? 'Automatismi spenti: il taccuino aspetta te.' : 'Automatismi accesi: il taccuino segue il gioco.' } }) }}><svg viewBox="0 0 20 20" aria-hidden><path d="M11 2L4 11.5h5L8 18l7.5-10H10z" fill={auto ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg></button>}<button aria-label="Salva adesso" title="Salva adesso (Ctrl+S)" onClick={() => salvaOra()}><svg viewBox="0 0 20 20" aria-hidden><path d="M3 3h11l3 3v11H3z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="M6.5 3v4.5h6V3M6 17v-5.5h8V17" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg></button><button aria-label="Avvicina" onClick={() => ilMondo()?.zoom(0.68)}>+</button><button aria-label="Allontana" onClick={() => ilMondo()?.zoom(1.45)}>−</button><button aria-label={s.audio ? 'Spegni la musica' : 'Accendi la musica'} aria-pressed={s.audio} onClick={() => { s.set({ audio: !s.audio }); musica(!s.audio) }}><svg viewBox="0 0 20 20" aria-hidden><path d="M8 15V5l8-2v10" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="6" cy="15" r="2.4" fill="currentColor" /><circle cx="14" cy="13" r="2.4" fill="currentColor" />{!s.audio && <path d="M2 2l16 16" stroke="currentColor" strokeWidth="1.8" />}</svg></button></div></>}
       </div>
       {!s.iniziato && <Inizio />}
-      <aside className="pannello" aria-hidden={nascosto} inert={nascosto}>
-        {telefono ? <div className="cardine" onPointerDown={cardine} role="separator" aria-label="Trascina per ridimensionare"><i /></div> : <button className="allarga" onClick={() => setPieno(!pieno)}>{pieno ? 'Restringi' : 'Allarga'}</button>}
-        <nav aria-label="Sezioni">{SEZ.map(([k, n]) => <button key={k} className={v.sez === k ? 'si' : ''} aria-current={v.sez === k ? 'page' : undefined} onClick={() => apri(k)}>{n}</button>)}</nav>
+      <nav aria-label="Sezioni" aria-hidden={nascosto} inert={nascosto}>{SEZ.map(([k, n]) => <button key={k} className={aperta && v.sez === k ? 'si' : ''} aria-expanded={aperta && v.sez === k} onClick={() => apri(k)}>{n}</button>)}</nav>
+      <aside className="pannello" aria-label={SEZ.find(x => x[0] === v.sez)![1]} aria-hidden={!aperta} inert={!aperta}>
+        <div className="testa" onPointerDown={telefono ? trascina : undefined}><b>{SEZ.find(x => x[0] === v.sez)![1]}</b>{telefono && <i aria-hidden />}<span>{!telefono && <button onClick={() => setPieno(!pieno)}>{pieno ? 'Restringi' : 'Allarga'}</button>}<button aria-label="Chiudi la card" onClick={chiudi}>✕</button></span></div>
         <Aria /><div className="contenuto" ref={pan} key={v.sez}>{s.iniziato && <Sez />}</div>
       </aside>
-      <Filo /><Cinema /><CartaAperta />
+      <Filo /><Eventi /><Cinema /><CartaAperta />
       <AvvisoBreve />
       {v.planetario && <Suspense fallback={<div className="dalvivo" />}><Planetario /></Suspense>}
       {v.vivo && <Suspense fallback={<div className="dalvivo" />}><Vivo scelta={v.vivo} key={JSON.stringify(v.vivo)} /></Suspense>}

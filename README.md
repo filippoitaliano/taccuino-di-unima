@@ -65,7 +65,7 @@ Con la borsa e l’orologio della console consiglia anche la Ball giusta, le cur
 Dalla partita arrivano anche i compagni uno per uno (natura, talento, punti base, dove vi siete conosciuti), i Box del PC, la Pensione e gli incontri unici già fatti. Il diario annota catture, evoluzioni e medaglie, e «Rivivi il viaggio» le ripercorre sul plastico. In «Sfide» si vede chi portare tra tutti i Pokémon che hai, e la lotta in corso si può guardare dal vivo in 3D.
 
 - **Con il file .sav**, da subito: si apre in «Salvataggi» o in «Dal 3DS». Viene letto nel browser e resta sul dispositivo.
-- **In diretta**: serve un modulo sulla scheda SD. Il 3DS si collega da solo al sito; in alternativa, a un computer di casa con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Sul 3DS vero non è ancora stato provato.
+- **In diretta**: serve un modulo sulla scheda SD. Il 3DS si collega da solo al sito; in alternativa, a un computer di casa con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Su un 3DS vero il collegamento funziona; lotte, medaglie e Box sono ancora da provare lì.
 
 Il ponte vive in `ponte/`, il lettore della partita in `src/lib/gen5.ts`, il modulo in `mod3ds/`. Su un hosting statico il ponte non c'è e resta la lettura del .sav.
 

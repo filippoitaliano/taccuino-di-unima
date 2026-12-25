@@ -11,7 +11,7 @@ const PLUMBEO: Record<Meteo, [string, number]> = { sereno: ['#000', 0], nuvole: 
 /** Una piccola finestra di carta su Unima, con quell'ora, quella stagione e quel tempo. */
 export function Finestra({ stagione, momento, meteo }: { stagione: number; momento: Momento; meteo: Meteo }) {
   const u = useId(), [a, b] = VOLTA[momento], [pc, pk] = PLUMBEO[meteo], notte = momento === 'notte', sole = { mattino: [22, 30], giorno: [58, 15], sera: [76, 33], notte: [66, 17] }[momento], buio = notte ? 0.62 : momento === 'sera' ? 0.24 : 0
-  return <svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" className="finestra" aria-hidden><defs><linearGradient id={u} x2="0" y2="1"><stop stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs><rect width="96" height="60" fill={`url(#${u})`} />
+  return <svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" className="finestrella" aria-hidden><defs><linearGradient id={u} x2="0" y2="1"><stop stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs><rect width="96" height="60" fill={`url(#${u})`} />
     {notte && [[12, 9], [27, 17], [40, 7], [52, 21], [83, 9], [89, 24], [8, 27]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={0.7 + (i % 2) * 0.5} fill="#fff" />)}
     {notte ? <path d="M66 9a8.5 8.5 0 1 0 8.6 10.6A7 7 0 0 1 66 9z" fill="#f4f1dc" /> : <circle cx={sole[0]} cy={sole[1]} r="8" fill={momento === 'sera' ? '#ffd39a' : '#fff6d2'} />}
     <rect width="96" height="60" fill={pc} opacity={pk} />

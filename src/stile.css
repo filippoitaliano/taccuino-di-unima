@@ -91,7 +91,7 @@ table{border-collapse:collapse;width:100%;font-size:15.5px}.mosse th{text-align:
 
 /* ── squadra e sfide ── */
 .posti{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}@container c (max-width:640px){.posti{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.posto{display:grid;justify-items:center;text-align:center;gap:3px;padding:10px 6px;min-height:148px;align-content:center;border:2px solid transparent}.posto .sigillo,.posto .ritratto{width:66px;height:66px}.posto b{font-size:15px;overflow-wrap:anywhere;line-height:1.2}.posto .tipi{gap:3px}.posto small{color:var(--tenue)}.posto.vuoto{background:none;border:2px dashed var(--riga);color:var(--azione)}.posto.si{border-color:var(--inchiostro)}
+.posto{display:grid;justify-items:center;text-align:center;gap:3px;padding:10px 6px;min-height:148px;align-content:center;border:2px solid transparent}.posto .sigillo,.posto .ritratto{width:min(100%,104px);height:auto;aspect-ratio:1;object-fit:contain}.posto b{font-size:15px;overflow-wrap:anywhere;line-height:1.2}.posto .tipi{gap:3px}.posto small{color:var(--tenue)}.posto.vuoto{background:none;border:2px dashed var(--riga);color:var(--azione)}.posto.si{border-color:var(--inchiostro)}
 @container c (max-width:380px){.posto b{font-stretch:80%;font-size:14.5px}}
 .modifica{display:grid;gap:12px;padding:16px;background:var(--carta2);border-radius:4px;animation:entra .35s var(--uscita)}.modifica button{background:var(--carta)}.quattro{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.livello label{font-weight:700}
 .due{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 28px;margin-top:10px}.due>div{display:grid;gap:8px;align-content:start}

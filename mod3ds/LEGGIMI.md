@@ -97,7 +97,9 @@ Il modulo legge soltanto: non scrive né nella memoria del gioco né nel salvata
 - A ogni modifica, GitHub fa collegare il modulo al servizio vero su Internet (`mod3ds/prove/dal_vero.sh`) e prova le aggiunte al nucleo Wi-Fi (`mod3ds/prove/nucleo.sh`).
 - La modifica al caricamento è provata su un computer (`mod3ds/prove/caricatore.c`).
 
-**Non è stato provato**: il collegamento Wi-Fi insieme a Pokémon Bianco e qualsiasi cosa su una console.
+- **Su una console vera**: il 25 dicembre 2026 un 3DS con l'edizione italiana si è collegato al sito e ha mostrato in diretta luogo, ora e squadra.
+
+**Non è ancora stato provato su una console**: lotte, medaglie, Box e sessioni lunghe.
 
 ## Com'è fatto
 

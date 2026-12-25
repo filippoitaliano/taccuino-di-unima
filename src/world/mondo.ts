@@ -303,7 +303,7 @@ export class Mondo {
 
     this.onde.forEach((m, i) => { m.opacity = (0.62 - i * 0.12) * (0.62 + 0.38 * Math.sin(t * 0.9 - i * 1.1)) })
     const vista = this.cam.position.distanceTo(this.ctl.target); this.io.passo(dt, t, vista, this.calmo); this.io.g.visible = this.anello.visible = !this.titolo; const sc = THREE.MathUtils.clamp(vista / 46, 0.7, 2.2)
-    this.fauna.guida = this.io.dietro(1.5 * (this.io.g.scale.x || 1))
+    this.fauna.guida = this.io.dietro(1.25 * (this.io.g.scale.x || 1))
     const pu = (t * 0.4) % 1; this.anello.position.copy(this.io.g.position).setY(this.io.h + 0.1); this.anello.scale.setScalar((0.5 + pu * 1.3) * sc); (this.anello.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - pu)
     this.corri(dt, t); this.fogli.forEach((x, i) => { x.o.rotation.y = t * 1.1 + i; x.o.position.y += Math.sin(t * 2 + i) * 0.0025; x.o.scale.setScalar(sc * 0.9) })
 

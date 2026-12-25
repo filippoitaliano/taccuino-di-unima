@@ -5,6 +5,7 @@ import { SFIDE, squadraDi } from '../data/sfide'
 import { FOGLI, LEGGENDE } from '../data/leggende'
 import { ISPIRAZIONI } from '../data/ispirazioni'
 import { CATEGORIE, VOCI } from '../data/enciclopedia'
+import { CURIOSITA, FAMIGLIE, MOMENTI, NEI_LUOGHI, NELLE_TAPPE, SPECIE, STRUMENTI } from '../data/aralia'
 import { CONSIGLI } from '../data/squadre'
 import { catturabili, DEX, UNICI, UNIMA, ZONE_INCONTRO, daQuando, doveSi, specie, visibile } from '../lib/dati'
 import { PERMESSI } from './permessi'
@@ -18,6 +19,9 @@ const testi: { dove: string; m: number; t: string; squadra?: number[] }[] = [
   ...LEGGENDE.flatMap(l => [{ dove: 'leggenda ' + l.id, m: l.m, t: l.titolo + ' ' + l.sotto }, ...l.passi.map(p => ({ dove: 'leggenda ' + l.id, m: l.m, t: p.t }))]),
   ...VOCI.map(v => ({ dove: 'voce ' + v.id, m: v.m, t: [v.t, v.s, ...v.p, ...(v.f ?? []).flat()].join(' ') })),
   ...Object.entries(ISPIRAZIONI).map(([id, x]) => ({ dove: 'ispirazione ' + id, m: Math.min(27, daQuando(+id)), t: x.join(' ') })),
+  ...Object.entries(NEI_LUOGHI).flatMap(([id, l]) => l.map(x => ({ dove: 'aralia ' + id, m: Math.max(m_(id), x.m ?? 0), t: x.t }))), ...Object.entries(NELLE_TAPPE).map(([m, x]) => ({ dove: 'aralia tappa ' + m, m: +m, t: x.t })),
+  ...Object.entries(SPECIE).map(([id, t]) => ({ dove: 'aralia specie ' + id, m: Math.min(27, daQuando(+id)), t, squadra: [+id] })), ...[...Object.values(MOMENTI), ...CURIOSITA, ...FAMIGLIE.filter(f => f.k !== 'fossili').map(f => f.d)].map(x => ({ dove: 'aralia', m: x.m ?? 0, t: x.t })),
+  ...Object.entries(STRUMENTI).map(([id, x]) => ({ dove: 'aralia strumento ' + id, m: 8, t: x.t })), // si sentono solo con lo strumento già in borsa
   ...FOGLI.map(f => ({ dove: 'foglio ' + f.id, m: m_(f.l), t: f.t })),
 ]
 const cita = (t: string, n: string) => new RegExp(`(^|[^\\p{L}\\d])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(t)

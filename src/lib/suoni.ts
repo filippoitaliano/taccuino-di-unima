@@ -75,6 +75,7 @@ export const suona = {
   scossa: () => { if (attivo && ctx) { nota(420, ctx.currentTime, 0.07, 0.1, 'square', 0.002, true); nota(300, ctx.currentTime + 0.12, 0.07, 0.08, 'square', 0.002, true) } },
   preso: () => { if (attivo && ctx) [72, 76, 79, 84, 83, 84, 88].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.1, 0.6, 0.09)) },
   fuori: () => { if (attivo && ctx) [60, 66, 72].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.05, 0.2, 0.08, 'sawtooth', 0.004, true)) },
+  ciao: () => { if (attivo && ctx) [79, 76, 84].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.085, 0.24, 0.05)) },
   no: () => { if (attivo && ctx) nota(170, ctx.currentTime, 0.18, 0.09, 'sawtooth', 0.004, true) },
 }
 export const alto = () => attivo

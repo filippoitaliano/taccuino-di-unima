@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { luogo } from '../data/luoghi'
 import type { Sfida } from '../data/sfide'
 import { puo, useAuto } from '../lib/auto'
+import { arrivo, ascolta, scordaCoda } from '../lib/aralia'
 import { chiSfida, vive } from '../lib/consigli'
 import { useDiretta, useLento, type Diretta } from '../lib/diretta'
 import { accoda, confrontaEventi, nuoviNelBox, svuotaCoda, type Evento, type Istantanea } from '../lib/eventi'
@@ -62,11 +63,11 @@ function tira() {
   let e = confrontaEventi(prima, adesso, gia); if (!conBox) e = e.filter(x => x.k !== 'preso' || x.nuovo) // finché non si conoscono i Box, chi ne esce sembrerebbe appena preso
   if (nuovo) gia = new Set((useLento.getState().box?.dentro ?? []).map(c => c.pid)); p.squadra.forEach(c => { if (!c.uovo) gia.add(c.pid) })
   if (stremati && !nuovo && !e.some(x => x.k === 'stremati')) e = [{ k: 'stremati' }, ...e.filter(x => x.k !== 'ko')]
-  prima = adesso; inMezzo = stremati = false; annuncia(e)
+  prima = adesso; inMezzo = stremati = false; annuncia(e); ascolta(e, p.presi.length)
 }
 const annuncia = (e: Evento[]) => { if (puo('annunci')) accoda(e) }
 function scatole() {
-  const b = useLento.getState().box; if (!b) return; if (conBox && prima) annuncia(nuoviNelBox(b.dentro, b.nomi, gia, new Set(prima.presi)))
+  const b = useLento.getState().box; if (!b) return; if (conBox && prima) { const e = nuoviNelBox(b.dentro, b.nomi, gia, new Set(prima.presi)); annuncia(e); if (e.length) ascolta(e, prima.presi.length) }
   conBox = true; b.dentro.forEach(c => { if (!c.uovo) gia.add(c.pid) })
 }
 /** La mappa segue chi gioca, e il cartello dice dove si è arrivati. */
@@ -79,11 +80,11 @@ function cammina(d: Diretta) {
 }
 function orologio() {
   const s = useStato.getState(); if (s.momento !== null || s.stagione !== null || !useVista.getState().dal3ds) { ora = null; return }
-  const c = cielo(); if (ora && ora.stagione !== c.stagione) annuncia([{ k: 'stagione', stagione: c.stagione }]); else if (ora && ora.momento !== c.momento) annuncia([{ k: 'ora', momento: c.momento }]); ora = { momento: c.momento, stagione: c.stagione }
+  const c = cielo(), e: Evento[] = !ora ? [] : ora.stagione !== c.stagione ? [{ k: 'stagione', stagione: c.stagione }] : ora.momento !== c.momento ? [{ k: 'ora', momento: c.momento }] : []; if (e.length) { annuncia(e); ascolta(e, 0) } ora = { momento: c.momento, stagione: c.stagione }
 }
 /** A ogni notizia dal 3DS, quando il taccuino segue quella partita. */
-export function segui(d: Diretta) { scena(d); guarda(d); scatole(); cammina(d); orologio() }
+export function segui(d: Diretta) { scena(d); guarda(d); scatole(); cammina(d); orologio(); arrivo(d.luogo) }
 /** Il 3DS non c'è più, o il taccuino ha smesso di seguirlo. */
 export function lascia() { clearTimeout(timer); clearTimeout(attesa); da = 0; lottava = inMezzo = stremati = false; if (sola()) chiudi() }
 /** Un'altra partita, un altro taccuino: si ricomincia da zero. */
-export function dimenticaTutto() { lascia(); prima = null; gia = new Set(); conBox = false; zona = null; viste = new Map(); ora = null; svuotaCoda(); useRegia.setState({ zona: null, occupata: false, erba: null, rivale: null, selvatico: false }) }
+export function dimenticaTutto() { lascia(); prima = null; gia = new Set(); conBox = false; zona = null; viste = new Map(); ora = null; svuotaCoda(); scordaCoda(); useRegia.setState({ zona: null, occupata: false, erba: null, rivale: null, selvatico: false }) }

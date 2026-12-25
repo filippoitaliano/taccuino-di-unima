@@ -13,6 +13,8 @@ import { useCartuccia } from '../lib/cartuccia'
 import { useM, useStato, useTempo, useVista } from '../lib/stato'
 import { suona } from '../lib/suoni'
 import { Ritratto, Tipo, Titolo } from '../ui/base'
+import { appunti, conNome, metaDi, useMemoria } from '../lib/aralia'
+import { Busto, NOMI_META, vaiA } from '../ui/Aralia'
 
 /** Segna una voce come letta e, se completa la sua figura, lo festeggia. */
 export function leggi(id: string) {
@@ -50,8 +52,8 @@ export function Pagina({ v, apri, alto = true }: { v: Voce; apri: (id: string) =
   </article>
 }
 
-type Scheda = 'stelle' | 'mosse' | 'abilita' | 'nature' | 'strumenti' | 'allenarsi' | 'uova'
-const SCHEDE: [Scheda, string][] = [['stelle', 'Il cielo'], ['allenarsi', 'Dove allenarsi'], ['mosse', 'Mosse'], ['abilita', 'Abilità'], ['nature', 'Nature'], ['strumenti', 'Strumenti'], ['uova', 'Uova']]
+type Scheda = 'stelle' | 'mosse' | 'abilita' | 'nature' | 'strumenti' | 'allenarsi' | 'uova' | 'aralia'
+const SCHEDE: [Scheda, string][] = [['stelle', 'Il cielo'], ['aralia', 'Appunti di Aralia'], ['allenarsi', 'Dove allenarsi'], ['mosse', 'Mosse'], ['abilita', 'Abilità'], ['nature', 'Nature'], ['strumenti', 'Strumenti'], ['uova', 'Uova']]
 export function Enciclopedia() {
   const m = useM(), id = useVista(v => v.voce), vai = useVista(v => v.vai), ultima = useRef<Categoria | null>(null), [tab, setTab] = useState<Scheda>('stelle'), [q, setQ] = useState(''), [vista, setVista] = useState(''), v = id ? voce(id) : undefined
   const apri = (x: string) => { suona.tic(); ultima.current = voce(x)!.c; vai({ voce: x }) }
@@ -63,8 +65,15 @@ export function Enciclopedia() {
     <div className="cerca-tutto"><input id="cerca-tutto" type="search" placeholder="Cerca voci, Pokémon, luoghi, mosse, strumenti" value={q} onChange={e => setQ(e.target.value)} aria-label="Cerca in tutto il taccuino" />
       {q.trim().length > 1 && <ul>{trovati.map(x => <li key={x.t + x.id}><button onClick={() => va(x)}>{x.t === 'pokemon' ? <Ritratto id={+x.id} /> : <i className={'segno ' + x.t} aria-hidden />}<b>{x.n}</b><span>{x.s}</span></button></li>)}{!trovati.length && <li className="nota">Niente, tra ciò che puoi già sapere.</li>}</ul>}</div>
     <div className="schede" role="tablist">{SCHEDE.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => { suona.tic(); setVista(''); setTab(k) }}>{n}</button>)}</div>
-    {tab === 'stelle' ? <Stelle apri={apri} /> : tab === 'mosse' ? <Mosse da={vista} key={vista} /> : tab === 'abilita' ? <Abilita da={vista} key={vista} /> : tab === 'nature' ? <Nature /> : tab === 'strumenti' ? <Cose da={vista} key={vista} /> : tab === 'allenarsi' ? <Allenarsi /> : <Uova />}
+    {tab === 'stelle' ? <Stelle apri={apri} /> : tab === 'mosse' ? <Mosse da={vista} key={vista} /> : tab === 'abilita' ? <Abilita da={vista} key={vista} /> : tab === 'nature' ? <Nature /> : tab === 'strumenti' ? <Cose da={vista} key={vista} /> : tab === 'allenarsi' ? <Allenarsi /> : tab === 'aralia' ? <Appunti /> : <Uova />}
   </section>
+}
+
+/** Quello che la Professoressa ha già raccontato: chi guardava il 3DS può rileggerlo con calma. */
+function Appunti() {
+  const partita = useStato(s => s.partita), nome = useStato(s => s.nome), m = useM(), dette = useMemoria(x => x.dette[partita]), l = useMemo(() => appunti(dette ?? []), [dette])
+  return <div className="appunti-ar"><div className="testa-appunti"><Busto u={l.length ? 'felice' : 'pensa'} /><p className="voce">{l.length ? 'Te lo sei perso mentre giocavi? Qui c’è tutto quello che ti ho raccontato, dalla cosa più recente.' : 'Per ora non ti ho raccontato niente. Gioca, scopri qualcosa, e passo io.'}</p></div>
+    <ol>{l.map(x => { const meta = metaDi(x, m), titolo = 'loc' in x && x.loc ? luogo(x.loc).n : 'pk' in x && x.pk ? specie(x.pk).n : null; return <li key={x.k}>{titolo && <b>{titolo}</b>}<p>{conNome(x.d.t, nome)}</p>{meta && <button className="testo" onClick={() => { suona.apri(); vaiA(meta) }}>{NOMI_META[meta.t]}</button>}</li> })}</ol></div>
 }
 
 function Stelle({ apri }: { apri: (id: string) => void }) {

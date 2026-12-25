@@ -2,6 +2,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export interface Auto { /** l'interruttore generale */ acceso: boolean; /** entra nelle lotte e nell'erba */ scene: boolean; /** mostra oggetti, catture, livelli */ annunci: boolean; /** la mappa segue chi gioca */ mappa: boolean }
-export const useAuto = create<Auto>()(persist((): Auto => ({ acceso: true, scene: true, annunci: true, mappa: true }), { name: 'taccuino-di-unima-auto', version: 1 }))
-export const puo = (k: 'scene' | 'annunci' | 'mappa') => { const a = useAuto.getState(); return a.acceso && a[k] }
+export interface Auto { /** l'interruttore generale */ acceso: boolean; /** entra nelle lotte e nell'erba */ scene: boolean; /** mostra oggetti, catture, livelli */ annunci: boolean; /** la mappa segue chi gioca */ mappa: boolean; /** la Professoressa passa a raccontare qualcosa */ aralia: boolean }
+export const useAuto = create<Auto>()(persist((): Auto => ({ acceso: true, scene: true, annunci: true, mappa: true, aralia: true }), { name: 'taccuino-di-unima-auto', version: 1 }))
+export const puo = (k: 'scene' | 'annunci' | 'mappa' | 'aralia') => { const a = useAuto.getState(); return a.acceso && a[k] }

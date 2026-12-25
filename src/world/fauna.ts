@@ -6,7 +6,8 @@ import { H, W, quota } from './terreno'
 import { Pupazzo, prendiFoglio } from './pupazzi'
 
 interface Bestia { id: number; loc: number; x: number; y: number; tx: number; ty: number; h: number; attesa: number; passo: number; vola: boolean; acqua: boolean; fase: number; mole: number; p: Pupazzo | null; chiesto: boolean; nasce: number; compagno?: boolean; segue?: boolean }
-const VOLANTE = 2, mole = (id: number) => 1.15 + 0.95 * Math.min(1, Math.sqrt(specie(id).ht / 22))
+/** in scala con le case e con chi gioca: riconoscibili, ma non più alti di una porta (salvo i giganti) */
+const VOLANTE = 2, mole = (id: number) => 0.8 + 0.72 * Math.min(1, Math.sqrt(specie(id).ht / 22))
 export class Fauna {
   g = new THREE.Group(); /** chi gioca: il compagno gli va dietro */ guida: { x: number; y: number; h: number } | null = null; private b: Bestia[] = []; private rete = false; private v = new THREE.Vector3()
   /** Ricalcola chi c'è: solo specie delle zone già raggiunte. */
@@ -31,7 +32,7 @@ export class Fauna {
     return null
   }
   passo(dt: number, t: number, cam: THREE.PerspectiveCamera, centro: THREE.Vector3, dist: number, tinta: THREE.Color, sole: THREE.Vector3, apertura: (i: number) => number) {
-    const scala = THREE.MathUtils.clamp(dist / 40, 0.82, 1.55), raggio = Math.min(40, dist * 0.8)
+    const scala = THREE.MathUtils.clamp(dist / 40, 0.8, 1.5), raggio = Math.min(40, dist * 0.8)
     const vicine = this.b.map(b => ({ b, d: Math.hypot(b.x - W / 2 - centro.x, b.y - H / 2 - centro.z) - (b.compagno ? 99 : 0) })).sort((a, b) => a.d - b.d)
     vicine.forEach(({ b, d }, i) => {
       const si = i < 18 && d < raggio && dist < 95 && (b.loc < 0 || apertura(b.loc) > 0.9)
@@ -51,9 +52,9 @@ export class Fauna {
         if (b.compagno || b.acqua || Math.hypot(px - c.x, py - c.y) < 6) { b.tx = px; b.ty = py }
       }
       const segue = b.compagno && this.guida, fermo = segue ? !b.segue : L <= 0.12, q = segue ? Math.max(this.guida!.h, quota(b.x, b.y)) : b.acqua ? 0.02 : Math.max(0.1, quota(b.x, b.y)); b.h += (q - b.h) * Math.min(1, dt * 9)
-      const salto = fermo || b.vola || b.acqua ? 0 : Math.abs(Math.sin(b.passo)) * 0.42, ent = b.nasce < 1 ? Math.sin(b.nasce * Math.PI) * 1.5 : 0, s = scala * (b.compagno ? 1.12 : 1) * (b.nasce < 1 ? 0.2 + 0.8 * b.nasce : 1)
+      const salto = fermo || b.vola || b.acqua ? 0 : Math.abs(Math.sin(b.passo)) * 0.3, ent = b.nasce < 1 ? Math.sin(b.nasce * Math.PI) * 1.5 : 0, s = scala * (b.compagno ? 1.1 : 1) * (b.nasce < 1 ? 0.2 + 0.8 * b.nasce : 1)
       b.p.g.position.set(b.x - W / 2, b.h, b.y - H / 2); b.p.g.scale.setScalar(s)
-      b.p.alza = ent + salto + (b.vola ? 1.5 + Math.sin(t * 1.9 + b.fase) * 0.35 : b.acqua ? -0.22 + Math.sin(t * 1.4 + b.fase) * 0.1 : 0)
+      b.p.alza = ent + salto + (b.vola ? 1.15 + Math.sin(t * 1.9 + b.fase) * 0.25 : b.acqua ? -0.15 + Math.sin(t * 1.4 + b.fase) * 0.1 : 0)
       b.p.schiaccia = 1 + (fermo ? Math.sin(t * 2.6 + b.fase) * 0.012 : Math.cos(b.passo * 2) * 0.05); b.p.passo(dt, cam, tinta, sole, 0.62, 0.34)
     })
   }

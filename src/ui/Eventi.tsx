@@ -1,6 +1,7 @@
 // Quello che succede nel gioco, sullo schermo: le cose grandi al centro, le piccole di lato, e il cartello quando si arriva in un posto.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { luogo } from '../data/luoghi'
+import { useAralia } from '../lib/aralia'
 import { puo } from '../lib/auto'
 import { biomaDi, type Bioma } from '../lib/bioma'
 import { impara, macchina, OGGETTI } from '../lib/borsa'
@@ -80,7 +81,7 @@ const ENTRA: Partial<Record<Bioma, string>> = { mare: 'Guarda l’acqua', grotta
 /** Il cartello all'ingresso di un posto, con quello che resta da fare lì. */
 function Zona() {
   const z = useRegia(r => r.zona), m = useStato(s => s.m), presi = useStato(s => s.presi), fatti = useStato(s => s.fatti), { stagione } = useTempo(), v = useVista(), coperto = !!v.cinema || !!v.vivo || !!v.carta || !!v.planetario
-  useEffect(() => { if (!z || coperto) return; suona.apri(); const t = setTimeout(() => { if (useRegia.getState().zona === z) useRegia.setState({ zona: null }) }, 9000); return () => clearTimeout(t) }, [z, coperto])
+  useEffect(() => { if (!z || coperto) return; suona.apri(); const t = setTimeout(() => { if (useRegia.getState().zona === z) useRegia.setState({ zona: null }) }, useAralia.getState().coda.some(b => b.loc === z.loc) ? 5200 : 9000); return () => clearTimeout(t) }, [z, coperto])
   if (!z || coperto) return null
   const l = luogo(z.loc), gente = chiSbuca(z.loc, m, stagione).filter(x => visibile(x.id, m)), manca = gente.filter(x => !presi[x.id]), cose = l.p.filter((x, i) => x[0] <= m && (x[1] === 'oggetto' || x[1] === 'segreto') && !fatti[z.loc + ':' + i]).length, via = () => useRegia.setState({ zona: null })
   return <div className="cartello" key={z.n} role="status"><h2>{[...l.n].map((c, i) => <span key={i} style={{ '--i': i } as CSSProperties} aria-hidden>{c === ' ' ? '\u00a0' : c}</span>)}<span className="sr">{l.n}</span></h2>

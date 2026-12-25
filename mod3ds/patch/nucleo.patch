@@ -1,0 +1,203 @@
+diff --git a/include/ds_wifi_module.h b/include/ds_wifi_module.h
+index 35af061..c372c1d 100644
+--- a/include/ds_wifi_module.h
++++ b/include/ds_wifi_module.h
+@@ -25,6 +25,9 @@
+ // Received UDP data for a port that the module listens to.
+ typedef void (*DswUdpFunc)(const uint8_t srcIp[4], const uint8_t *data, uint32_t size);
+ 
++// Received TCP segments and DNS answers for our address, with their headers but without the IP header.
++typedef void (*DswIpFunc)(const uint8_t srcIp[4], uint8_t protocol, const uint8_t *data, uint32_t size);
++
+ // What the core does for its modules.
+ typedef struct
+ {
+@@ -37,6 +40,11 @@ typedef struct
+ 	void (*udpListen)(uint16_t port, DswUdpFunc func);
+ 	uint32_t (*getMs)(void);
+ 	uint32_t maxUdp;          // Bytes that udpSend() takes.
++	// Beyond the home network: sends an IP packet (at most maxUdp + 8 bytes behind the IP header) to any address, through
++	// the router if needed. Returns 0 if it couldn't (yet).
++	uint32_t (*ipSend)(const uint8_t dst[4], uint8_t protocol, const void *data, uint32_t size);
++	void (*ipListen)(DswIpFunc func); // One module only.
++	const uint8_t* (*getDns)(void);   // From the router, NULL if it didn't say.
+ } DswServices;
+ 
+ typedef struct
+diff --git a/include/wifi/net.h b/include/wifi/net.h
+index 6634824..038166a 100644
+--- a/include/wifi/net.h
++++ b/include/wifi/net.h
+@@ -61,6 +61,17 @@ const u8* netGetIp(void);
+ // until we know them.
+ bool netSendUdp(const u8 dst[4], const u16 port, const void *const data, const u32 size);
+ 
++// Received TCP segments and DNS answers for our address. Kept by netInit().
++typedef void (*NetIpFunc)(const u8 srcIp[4], const u8 protocol, const u8 *const data, const u32 size);
++void netSetIpFunc(const NetIpFunc func);
++
++// Sends an IP packet with the given contents (at most NET_MAX_PACKET - 20 bytes) to any address: directly in our network,
++// through the router otherwise. Returns false until we know the MAC address, like netSendUdp().
++bool netSendIp(const u8 dst[4], const u8 protocol, const void *const data, const u32 size);
++
++// The router's DNS server or NULL.
++const u8* netGetDns(void);
++
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
+diff --git a/source/arm7/modules.c b/source/arm7/modules.c
+index 85c33ff..5a55b14 100644
+--- a/source/arm7/modules.c
++++ b/source/arm7/modules.c
+@@ -42,7 +42,23 @@ static void udpListen(const u16 port, const DswUdpFunc func)
+ 	g_listeners[g_initializing].func = func;
+ }
+ 
+-static const DswServices g_services = {getIp, getMac, udpSend, udpListen, getMs, NET_MAX_UDP};
++static u32 ipSend(const u8 dst[4], const u8 protocol, const void *const data, const u32 size)
++{
++	if(!AR6K_htcCanSend()) return 0;
++	return netSendIp(dst, protocol, data, size) ? 1 : 0;
++}
++
++static void ipListen(const DswIpFunc func)
++{
++	netSetIpFunc(func);
++}
++
++static const u8* getDns(void)
++{
++	return netGetDns();
++}
++
++static const DswServices g_services = {getIp, getMac, udpSend, udpListen, getMs, NET_MAX_UDP, ipSend, ipListen, getDns};
+ 
+ void modulesInit(DswShared *shared)
+ {
+diff --git a/source/wifi/net.c b/source/wifi/net.c
+index 8a89ed3..78f206d 100644
+--- a/source/wifi/net.c
++++ b/source/wifi/net.c
+@@ -28,6 +28,7 @@
+ #define ARP_REPLY           (2u)
+ 
+ #define IP_PROTO_ICMP       (1u)
++#define IP_PROTO_TCP        (6u)
+ #define IP_PROTO_UDP        (17u)
+ 
+ #define ICMP_ECHO_REPLY     (0u)
+@@ -35,6 +36,7 @@
+ 
+ #define DHCP_SERVER_PORT    (67u)
+ #define DHCP_CLIENT_PORT    (68u)
++#define DNS_PORT            (53u)
+ #define DHCP_MAGIC          (0x63825363u)
+ #define DHCP_DISCOVER       (1u)
+ #define DHCP_OFFER          (2u)
+@@ -43,6 +45,8 @@
+ #define DHCP_NAK            (6u)
+ 
+ #define OPT_PAD             (0u)
++#define OPT_ROUTER          (3u)
++#define OPT_DNS             (6u)
+ #define OPT_HOST_NAME       (12u)
+ #define OPT_REQUESTED_IP    (50u)
+ #define OPT_LEASE_TIME      (51u)
+@@ -147,6 +151,7 @@ static struct
+ 	u32 dhcpId;
+ 	u8 ip[4];       // Offered or ours depending on the state.
+ 	u8 serverId[4];
++	u8 router[4], dns[4];
+ 	u32 timer;      // Ms until the next action.
+ 	u32 tries;
+ 	u32 leaseLeft;  // Ms.
+@@ -162,6 +167,7 @@ static struct
+ 	u32 linkTimer;  // Ms until the next question.
+ 	u32 linkTries;
+ } g_net;
++static NetIpFunc g_ipFunc = NULL;
+ 
+ static u32 getBe16(const u8 *const data)
+ {
+@@ -347,7 +353,7 @@ static void handleDhcp(const u8 *const data, const u32 size)
+ 
+ 	u8 type = 0;
+ 	u32 lease = 3600;
+-	const u8 *serverId = NULL;
++	const u8 *serverId = NULL, *router = NULL, *dns = NULL;
+ 	const u8 *const end = data + size;
+ 	const u8 *opt = dhcp->options;
+ 	while(opt < end && *opt != OPT_END)
+@@ -363,6 +369,8 @@ static void handleDhcp(const u8 *const data, const u32 size)
+ 		if(opt[0] == OPT_MESSAGE_TYPE && opt[1] == 1)    type     = *value;
+ 		else if(opt[0] == OPT_LEASE_TIME && opt[1] == 4) lease    = getBe32(value);
+ 		else if(opt[0] == OPT_SERVER_ID && opt[1] == 4)  serverId = value;
++		else if(opt[0] == OPT_ROUTER && opt[1] >= 4)     router   = value;
++		else if(opt[0] == OPT_DNS && opt[1] >= 4)        dns      = value;
+ 		opt += 2 + opt[1];
+ 	}
+ 
+@@ -383,6 +391,8 @@ static void handleDhcp(const u8 *const data, const u32 size)
+ 		if(lease < MIN_LEASE_SECONDS) lease = MIN_LEASE_SECONDS;
+ 		if(lease > MAX_LEASE_SECONDS) lease = MAX_LEASE_SECONDS;
+ 		memcpy(g_net.ip, dhcp->yourIp, 4);
++		memcpy(g_net.router, (router != NULL ? router : g_net.serverId), 4);
++		memcpy(g_net.dns, (dns != NULL ? dns : g_noIp), 4);
+ 		g_net.state     = STATE_BOUND;
+ 		g_net.leaseMs   = lease * 1000;
+ 		g_net.leaseLeft = g_net.leaseMs;
+@@ -482,7 +492,14 @@ static void handleIp(const u8 srcMac[6], const u8 *const data, const u32 size)
+ 	const u8 *const contents = data + headerSize;
+ 	const u32 contentsSize = fullSize - headerSize;
+ 	const bool forUs = netGetIp() != NULL && memcmp(ip->dst, g_net.ip, 4) == 0;
+-	if(ip->protocol == IP_PROTO_UDP)                handleUdp(ip, contents, contentsSize, forUs, srcMac);
++	// Answers from outside of the home network. The router's MAC address is on them, so nothing to learn here.
++	if(forUs && g_ipFunc != NULL && (ip->protocol == IP_PROTO_TCP ||
++	   (ip->protocol == IP_PROTO_UDP && contentsSize >= sizeof(Udp) && getBe16(contents) == DNS_PORT)))
++	{
++		linkAlive();
++		g_ipFunc(ip->src, ip->protocol, contents, contentsSize);
++	}
++	else if(ip->protocol == IP_PROTO_UDP)           handleUdp(ip, contents, contentsSize, forUs, srcMac);
+ 	else if(ip->protocol == IP_PROTO_ICMP && forUs) handlePing(srcMac, ip, contents, contentsSize);
+ }
+ 
+@@ -517,6 +534,37 @@ bool netSendUdp(const u8 dst[4], const u16 port, const void *const data, const u
+ 	return true;
+ }
+ 
++void netSetIpFunc(const NetIpFunc func)
++{
++	g_ipFunc = func;
++}
++
++const u8* netGetDns(void)
++{
++	return (netGetIp() != NULL && memcmp(g_net.dns, g_noIp, 4) != 0 ? g_net.dns : NULL);
++}
++
++bool netSendIp(const u8 dst[4], const u8 protocol, const void *const data, const u32 size)
++{
++	if(netGetIp() == NULL || size > NET_MAX_PACKET - sizeof(Ip)) return false;
++
++	// Home networks are nearly always a /24, and the router passes on what we send it by mistake.
++	const u8 *const next = (memcmp(dst, g_net.ip, 3) == 0 ? dst : g_net.router);
++	const u8 *mac = NULL;
++	for(u32 i = 0; i < NEIGHBORS && mac == NULL; i++)
++		if(memcmp(g_net.neighbors[i].ip, next, 4) == 0) mac = g_net.neighbors[i].mac;
++	if(mac == NULL)
++	{
++		sendArp(g_broadcastMac, ARP_REQUEST, g_noMac, next);
++		return false;
++	}
++
++	u8 packet[NET_MAX_PACKET];
++	memcpy(&packet[sizeof(Ip)], data, size);
++	sendIp(mac, g_net.ip, dst, protocol, packet, size);
++	return true;
++}
++
+ void netHandle(const u8 src[6], const u16 type, const u8 *const data, const u32 size)
+ {
+ 	if(type == ETH_TYPE_ARP)       handleArp(data, size);

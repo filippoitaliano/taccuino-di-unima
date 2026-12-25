@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
-import { avviaPonte, guardaOra, scartoDi } from '../../ponte/ponte'
+import { avviaPonte } from '../../ponte/ponte'
+import { guardaOra } from '../../ponte/ricevitore'
 import { fintoDs } from '../../ponte/finto3ds.mjs'
 import { aggiungiLente, fondi, leggiLotta, leggiOnda, NIENTE_LENTO, novita, type Diretta } from '../lib/diretta'
-import type { Onda } from '../lib/pezzi'
+import { scartoDi, type Onda } from '../lib/pezzi'
 import { VUOTO } from '../lib/stato'
 
 const dove = (p: string) => new URL(p, import.meta.url).pathname, FINE: (() => void)[] = []; afterAll(() => FINE.forEach(f => f()))

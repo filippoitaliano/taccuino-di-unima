@@ -29,6 +29,7 @@ npm run dev      # sviluppo
 npm run build    # versione finale in dist/
 npm run gioca    # versione finale, aperta anche al telefono e al 3DS
 npm run finto3ds # un 3DS finto, per vedere la diretta senza console
+npm run diretta  # il servizio della diretta, come su Render
 npm test         # include il controllo automatico degli spoiler
 ```
 
@@ -39,7 +40,9 @@ npm test         # include il controllo automatico degli spoiler
 - **Sito, su Render.** `render.yaml` descrive il sito `animaletti`, nel progetto Animaletti: a ogni push su `main` Render rifà i controlli (`npm run test:sito`), costruisce e pubblica. La prima volta si collega dal pannello di Render con *New*, *Blueprint*, scegliendo questo repository. L'indirizzo è pubblico, ma chiede ai motori di ricerca di non elencarlo.
 - **File per il 3DS, su GitHub Actions.** `.github/workflows/mod-3ds.yml` parte quando cambia la mod, oppure a mano. Prova il modulo, poi compila tutto e lascia `scheda-SD` da scaricare.
 
-La diretta dal 3DS non passa da Render: serve `npm run gioca` in casa. I salvataggi del sito e quelli di `localhost` sono separati, si spostano con «Scarica tutto».
+- **Diretta dal 3DS, su Render.** `animaletti-diretta` è un piccolo servizio gratuito (`ponte/servizio.ts`): il 3DS ci si collega da solo e il sito ascolta. Riparte solo quando cambia il suo codice. Il suo indirizzo è scritto in `render.yaml` e in `mod3ds/modulo/linea.h`: se cambia, va rifatta la scheda SD.
+
+I salvataggi del sito e quelli di `localhost` sono separati, si spostano con «Scarica tutto».
 
 ## Niente spoiler, sul serio
 
@@ -62,7 +65,7 @@ Con la borsa e l’orologio della console consiglia anche la Ball giusta, le cur
 Dalla partita arrivano anche i compagni uno per uno (natura, talento, punti base, dove vi siete conosciuti), i Box del PC, la Pensione e gli incontri unici già fatti. Il diario annota catture, evoluzioni e medaglie, e «Rivivi il viaggio» le ripercorre sul plastico. In «Sfide» si vede chi portare tra tutti i Pokémon che hai, e la lotta in corso si può guardare dal vivo in 3D.
 
 - **Con il file .sav**, da subito: si apre in «Salvataggi» o in «Dal 3DS». Viene letto nel browser e resta sul dispositivo.
-- **In diretta**: serve un modulo sulla scheda SD e il computer acceso con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Sul 3DS vero non è ancora stato provato.
+- **In diretta**: serve un modulo sulla scheda SD. Il 3DS si collega da solo al sito; in alternativa, a un computer di casa con `npm run gioca`. Guida, limiti e che cosa è stato provato: [mod3ds/LEGGIMI.md](mod3ds/LEGGIMI.md). Sul 3DS vero non è ancora stato provato.
 
 Il ponte vive in `ponte/`, il lettore della partita in `src/lib/gen5.ts`, il modulo in `mod3ds/`. Su un hosting statico il ponte non c'è e resta la lettura del .sav.
 

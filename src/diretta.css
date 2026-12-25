@@ -12,3 +12,7 @@
 @container c (max-width:430px){.contro{grid-template-columns:104px minmax(0,1fr);padding:14px}.contro h2{font-size:24px}.equipaggio button,.equipaggio .uovo{grid-template-columns:56px minmax(0,1fr) 62px;gap:12px}.equipaggio :is(.ritratto,.sigillo){width:56px;height:56px}}
 .calmo :is(.segnale::before,.attesa>i::before,.attesa>i::after){animation:none}.calmo .attesa>i::after{display:none}
 .dal-vero{justify-self:start}:root .copertina .testo.riprendi{color:inherit}
+.trovati{list-style:none;padding:0;margin:0;display:grid;gap:10px}.trovati li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--bene);color:var(--bene-t);border-radius:6px;padding:16px 18px;animation:entra .5s var(--uscita)}.trovati .palla{width:52px;height:52px;animation:dondola 1.6s ease-in-out infinite;transform-origin:50% 90%}.trovati b{display:block;font-size:19px;line-height:1.2}.trovati small{font-size:14.5px}
+@keyframes dondola{0%,55%,100%{transform:none}62%{transform:rotate(-16deg)}72%{transform:rotate(14deg)}82%{transform:rotate(-8deg)}}.calmo .trovati .palla{animation:none}
+.lontano{display:grid;grid-template-columns:minmax(0,1fr) 130px auto;gap:12px;align-items:end}.lontano p{grid-column:1/-1;margin:0}.lontano label{display:grid;gap:5px;font-weight:650;font-size:15px}
+@container c (max-width:430px){.trovati li{grid-template-columns:44px minmax(0,1fr)}.trovati .palla{width:44px;height:44px}.trovati button{grid-column:1/-1}.lontano{grid-template-columns:minmax(0,1fr) 112px}.lontano button{grid-column:1/-1}}

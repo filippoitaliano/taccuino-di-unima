@@ -13,6 +13,8 @@ prendi() { rm -rf "$LAVORO/$1"; git init -q "$LAVORO/$1"; git -C "$LAVORO/$1" fe
 mkdir -p "$LAVORO"; rm -rf "$SD"; mkdir -p "$SD/_nds"
 prendi nucleo "$NUCLEO" "$NUCLEO_V"; prendi loader "$LOADER" "$LOADER_V"
 
+git -C "$LAVORO/nucleo" apply "$QUI/patch/nucleo.patch"; git -C "$LAVORO/loader" apply "$QUI/patch/nds-bootstrap.patch"
+
 echo "== 1/3 modulo del taccuino"
 "$CC" -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fomit-frame-pointer -ffunction-sections -fdata-sections \
   -nostdlib -Wl,--gc-sections -T "$QUI/modulo/terzi/linker_module.ld" -Wl,--defsym=__run_start__=0x0DFAC000 "$QUI/modulo/taccuino.c" -lgcc -o "$LAVORO/taccuino.elf"
@@ -24,7 +26,6 @@ cmake -S "$LAVORO/nucleo" -B "$LAVORO/nucleo/build" -DGEN4_WIFI_TESTS=OFF; cmake
 cp "$LAVORO/nucleo/build/bin/gen4-modern-wifi-3ds.bin" "$SD/_nds/"
 
 echo "== 3/3 loader"
-git -C "$LAVORO/loader" apply "$QUI/patch/nds-bootstrap.patch"
 command -v lzss >/dev/null || { mkdir -p "$LAVORO/bin"; cc "$LAVORO/loader/lzss.c" -o "$LAVORO/bin/lzss"; export PATH="$LAVORO/bin:$PATH"; }
 make -C "$LAVORO/loader/retail" nightly; cp "$LAVORO/loader/retail/bin/nds-bootstrap-nightly.nds" "$SD/_nds/"
 
@@ -32,7 +33,7 @@ printf '[wifi]\r\nmodern_wifi = 1\r\ntunneling = 1\r\nremote_input = 0\r\n' > "$
 cat > "$SD/_nds/taccuino-licenze.txt" <<F
 Questi file sono software libero, licenza GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html). Sorgenti:
 nds-bootstrap    $LOADER (commit $LOADER_V, con mod3ds/patch/nds-bootstrap.patch)
-nucleo Wi-Fi     $NUCLEO (commit $NUCLEO_V)
-modulo           mod3ds/modulo/taccuino.c di questo progetto
+nucleo Wi-Fi     $NUCLEO (commit $NUCLEO_V, con mod3ds/patch/nucleo.patch)
+modulo           mod3ds/modulo/taccuino.c e linea.h di questo progetto
 F
 echo; echo "Pronto. Copia il contenuto di mod3ds/SD nella scheda SD:"; ls -l "$SD/_nds"

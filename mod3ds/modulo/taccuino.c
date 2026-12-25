@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Taccuino di Unima, lato 3DS: gira sull'ARM7 accanto a Pokemon Bianco o Nero e racconta la partita al taccuino via UDP.
+// Taccuino di Unima, lato 3DS: gira sull'ARM7 accanto a Pokemon Bianco o Nero e racconta la partita al taccuino:
+// di norma al sito, con una linea cifrata (linea.h); al computer di casa, via UDP, se li' e' acceso il ponte.
 // E' un modulo di gen4-modern-wifi (https://github.com/jsillick/gen4-modern-wifi, ds_wifi_module.h), che mette la rete.
-// Legge soltanto: non scrive mai nella memoria del gioco ne' nel salvataggio. Parla solo con la rete di casa.
+// Legge soltanto: non scrive mai nella memoria del gioco ne' nel salvataggio.
 #include <stdint.h>
 #include "terzi/ds_wifi_module.h"
+#include "linea.h"
 
 #define PORTA       52533u      // Sopra 49152 il nucleo consegna anche i messaggi a tutta la rete.
 #define FIRMA       0x314E5554u // "TUN1"
 #define CARICO      896u        // Byte di dati per pacchetto.
 #define ANNUNCIO_MS 2000u       // Ogni quanto si cerca il ponte.
+#define ANNUNCIO_PIANO_MS 10000u // E quando la partita arriva gia' al sito.
 #define SILENZIO_MS 12000u      // Dopo quanto lo si considera sparito.
 #define PASSO_MS    40u         // Al massimo un pacchetto ogni tanto: il gioco viene prima.
 #define RIPASSO_MS  20000u      // Ogni pezzo si rimanda comunque, se un pacchetto si perde.
@@ -71,6 +74,8 @@ static const DswServices *g_s;
 static uint32_t g_gioco, g_base, g_cerca, g_attesa;       // g_attesa: prossima verifica della base.
 static uint32_t g_orologio, g_avvio;                      // Dove l'SDK tiene data e ora dell'accensione, e quando siamo partiti.
 static uint8_t g_ponte[4];
+enum { NESSUNO, CASA, SULSITO };
+static uint32_t g_via, g_saluto;                          // Dove va la partita, e se dobbiamo ancora presentarci.
 static uint32_t g_haPonte, g_sentito, g_annuncio, g_ultimo, g_giro, g_giroLento, g_turno;
 static uint32_t g_somme[N_TUTTE], g_quando[N_TUTTE];
 static uint32_t g_sommaViva, g_quandoViva, g_provaViva;
@@ -157,7 +162,10 @@ static void rimandaTutto(void)
 	g_quandoViva = 0;
 }
 
-static uint32_t manda(const uint8_t dove[4], uint8_t tipo, uint32_t a, uint32_t lun)
+static const uint8_t *meta(void) { return g_via == CASA ? g_ponte : 0; }
+
+// dove: un indirizzo della rete di casa, o 0 per il sito.
+static uint32_t manda(const uint8_t *dove, uint8_t tipo, uint32_t a, uint32_t lun)
 {
 	Testa *const t = (Testa*)g_pacco;
 	t->firma = FIRMA;
@@ -167,7 +175,7 @@ static uint32_t manda(const uint8_t dove[4], uint8_t tipo, uint32_t a, uint32_t 
 	t->gioco = g_gioco;
 	t->a     = a;
 	t->b     = 0;
-	if(!g_s->udpSend(dove, PORTA, g_pacco, sizeof(Testa) + lun)) return 0;
+	if(!(dove != 0 ? g_s->udpSend(dove, PORTA, g_pacco, sizeof(Testa) + lun) : lineaManda(g_pacco, sizeof(Testa) + lun))) return 0;
 	g_seq++;
 	return 1;
 }
@@ -240,7 +248,7 @@ static int mandaViva(uint32_t ora)
 	}
 	const uint32_t s = sommaDi(dati, sizeof(Viva) / 4) + (g_base != 0);
 	if(s == g_sommaViva && g_quandoViva != 0 && ora - g_quandoViva < BATTITO_MS) return 0;
-	if(!manda(g_ponte, VIVA, 0, sizeof(Viva))) return 1;
+	if(!manda(meta(), VIVA, 0, sizeof(Viva))) return 1;
 	g_sommaViva = s;
 	g_quandoViva = ora | 1;
 	return 1;
@@ -257,18 +265,26 @@ static void mandaFetta(uint32_t ora)
 	const uint32_t parole = f.lun / 4;
 	const uint32_t *const da = (const uint32_t*)(uintptr_t)(g_base + f.ini);
 	uint32_t *const in = g_pacco + sizeof(Testa) / 4;
-	for(uint32_t k = 0; k < parole; k++) in[k] = da[k];
+	memcpy(in, da, f.lun);
 	const uint32_t s = sommaDi(in, parole);
-	if(s == g_somme[i] && g_quando[i] != 0 && ora - g_quando[i] < (i < N_FETTE ? RIPASSO_MS : RIPASSO_LENTO_MS)) return;
-	if(!manda(g_ponte, PEZZO, f.ini, f.lun)) return;
+	// Verso il sito niente si perde per strada, quindi niente ripassi.
+	if(s == g_somme[i] && g_quando[i] != 0 && (g_via == SULSITO || ora - g_quando[i] < (i < N_FETTE ? RIPASSO_MS : RIPASSO_LENTO_MS))) return;
+	if(!manda(meta(), PEZZO, f.ini, f.lun)) return;
 	g_somme[i]  = s;
 	g_quando[i] = ora | 1;
 	g_ultimo    = ora;
 }
 
+static int eccomi(const uint8_t *dati, uint32_t lun) { return lun >= 20 && dati[0] == 'T' && dati[1] == 'U' && dati[2] == 'N' && dati[3] == '1' && dati[4] == ECCOMI; }
+
+static void dalSito(const uint8_t *dati, uint32_t lun)
+{
+	if(eccomi(dati, lun) && (dati[5] & 1)) rimandaTutto();
+}
+
 static void sentito(const uint8_t da[4], const uint8_t *dati, uint32_t lun)
 {
-	if(lun < 20 || dati[0] != 'T' || dati[1] != 'U' || dati[2] != 'N' || dati[3] != '1' || dati[4] != ECCOMI) return;
+	if(!eccomi(dati, lun)) return;
 	uint32_t altro = !g_haPonte;
 	for(uint32_t i = 0; i < 4; i++)
 	{
@@ -290,6 +306,7 @@ static void init(DswShared *shared, const DswServices *services)
 	g_attesa = g_avvio;                                    // L'orologio non parte per forza da zero.
 	g_annuncio = g_attesa - ANNUNCIO_MS;                   // Il primo annuncio, subito.
 	services->udpListen(PORTA, sentito);
+	lineaApri(services, shared->random, dalSito);
 	shared->reserved = 0x5455;                             // "UT": chi ospita il nucleo riprova da solo, vedi la patch.
 	shared->localWanted = 1;                               // Tiene accesa la rete.
 }
@@ -302,12 +319,16 @@ static void run(void)
 	const uint32_t ora = g_s->getMs();
 	trovaBase(ora);
 	if(g_haPonte && ora - g_sentito > SILENZIO_MS) g_haPonte = 0;
+	lineaGira(!g_haPonte);                                 // Chi accende il ponte in casa vuole la partita li'.
+	const uint32_t via = (g_haPonte ? CASA : lineaPronta() ? SULSITO : NESSUNO);
+	if(via != g_via) { g_via = via; g_saluto = 1; rimandaTutto(); }
 	if(!g_haPonte)
 	{
 		static const uint8_t tutti[4] = {255, 255, 255, 255};
-		if(ora - g_annuncio >= ANNUNCIO_MS && manda(tutti, CIAO, 0, 0)) g_annuncio = ora;
-		return;
+		if(ora - g_annuncio >= (via == SULSITO ? ANNUNCIO_PIANO_MS : ANNUNCIO_MS) && manda(tutti, CIAO, 0, 0)) g_annuncio = ora;
 	}
+	if(via == NESSUNO || (via == SULSITO && !lineaLibera())) return;
+	if(via == SULSITO && g_saluto) { if(manda(0, CIAO, 0, 0)) g_saluto = 0; return; }
 	if(ora - g_ultimo < PASSO_MS || mandaViva(ora)) return;
 	if(g_base != 0) mandaFetta(ora);
 }

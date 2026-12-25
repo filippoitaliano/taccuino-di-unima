@@ -25,6 +25,9 @@
 // Received UDP data for a port that the module listens to.
 typedef void (*DswUdpFunc)(const uint8_t srcIp[4], const uint8_t *data, uint32_t size);
 
+// Received TCP segments and DNS answers for our address, with their headers but without the IP header.
+typedef void (*DswIpFunc)(const uint8_t srcIp[4], uint8_t protocol, const uint8_t *data, uint32_t size);
+
 // What the core does for its modules.
 typedef struct
 {
@@ -37,6 +40,11 @@ typedef struct
 	void (*udpListen)(uint16_t port, DswUdpFunc func);
 	uint32_t (*getMs)(void);
 	uint32_t maxUdp;          // Bytes that udpSend() takes.
+	// Beyond the home network: sends an IP packet (at most maxUdp + 8 bytes behind the IP header) to any address, through
+	// the router if needed. Returns 0 if it couldn't (yet).
+	uint32_t (*ipSend)(const uint8_t dst[4], uint8_t protocol, const void *data, uint32_t size);
+	void (*ipListen)(DswIpFunc func); // One module only.
+	const uint8_t* (*getDns)(void);   // From the router, NULL if it didn't say.
 } DswServices;
 
 typedef struct

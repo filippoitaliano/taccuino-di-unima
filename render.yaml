@@ -1,4 +1,4 @@
-# Sito statico su Render: ogni push su main lo ripubblica.
+# Il sito statico e il servizio della diretta su Render: ogni push su main li ripubblica.
 # Prima dei file ci sono i controlli (tipi, spoiler, contrasto, salvataggi): se uno fallisce, resta in linea la versione di prima.
 # Niente riscrittura verso index.html: le pagine del taccuino non cambiano indirizzo, e un file mancante deve dare 404.
 projects:
@@ -12,6 +12,9 @@ projects:
             buildCommand: npm ci --include=dev && npm run test:sito && npm run build
             staticPublishPath: dist
             autoDeployTrigger: commit
+            envVars:
+              - key: VITE_DIRETTA # Dove il taccuino ascolta il 3DS.
+                value: https://animaletti-diretta.onrender.com
             buildFilter:
               ignoredPaths:
                 - mod3ds/**
@@ -24,3 +27,26 @@ projects:
               - path: /assets/*
                 name: Cache-Control
                 value: public, max-age=31536000, immutable
+          # Riceve la partita dal 3DS e la passa al sito. Gratuito: dopo un quarto d'ora senza nessuno si addormenta, e si risveglia da solo in circa un minuto.
+          # L'indirizzo e' scritto anche nel modulo del 3DS (mod3ds/modulo/linea.h): se cambia nome, va ricostruita la scheda SD.
+          - type: web
+            name: animaletti-diretta
+            runtime: node
+            plan: free
+            region: frankfurt
+            buildCommand: npm ci --omit=dev
+            startCommand: node ponte/servizio.ts
+            healthCheckPath: /salute
+            autoDeployTrigger: commit
+            buildFilter: # Solo quando serve: ogni ripartenza interrompe la diretta per qualche secondo.
+              paths:
+                - ponte/**
+                - src/lib/pezzi.ts
+                - package.json
+                - package-lock.json
+                - .node-version
+            envVars:
+              - key: SITI
+                value: https://animaletti.onrender.com
+              - key: SEGRETO
+                generateValue: true

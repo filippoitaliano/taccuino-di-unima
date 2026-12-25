@@ -1,4 +1,4 @@
-// La partita sul 3DS, in diretta: legge ciò che manda il ponte (ponte/ponte.ts) e lo traduce per il taccuino.
+// La partita sul 3DS, in diretta: legge ciò che mandano il ponte di casa (ponte/ponte.ts) o il servizio del sito (ponte/servizio.ts), e lo traduce per il taccuino.
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { FERMATE } from '../data/fermate'
@@ -8,7 +8,7 @@ import { giaFatti } from './cartuccia'
 import { DEX, specie } from './dati'
 import { DIM, leggiBox, leggiInizio, leggiPartita, leggiPensione, type Deposito, type Partita5, type Pensione } from './gen5'
 import { fermataDi, luogoDiMappa } from './mappe'
-import { LENTI, PEZZI, type Lente, type NomeLento, type NomePezzo, type Onda, type StatoOnda } from './pezzi'
+import { LENTI, PEZZI, scartoDi, unisci, type Lente, type NomeLento, type NomePezzo, type Onda, type StatoOnda } from './pezzi'
 import { VUOTO, type Salvataggio } from './stato'
 
 export interface InCampo { id: number; ps: number; psMax: number; liv: number }
@@ -30,7 +30,9 @@ export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }
 }
 /** Traduce un'onda. Se la memoria era a metà di una scrittura restano validi i dati di prima. */
 export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
-  const base = { ...NIENTE, ponte: true, stato: o.stato, scarto: o.scarto ?? null, indirizzi: o.indirizzi }; if (o.stato === 'perso') return { ...prima, ...base, partita: prima.partita, mappa: prima.mappa, luogo: prima.luogo, lotta: null }
+  const base = { ...NIENTE, ponte: true, stato: o.stato, scarto: o.orologio && scartoDi(o.orologio), indirizzi: o.indirizzi }
+  // «cerco» dopo aver già visto una partita: il servizio si è riavviato, e il 3DS sta per tornare.
+  if (o.stato === 'perso' || (o.stato === 'cerco' && prima.partita)) return { ...prima, ...base, stato: 'perso', partita: prima.partita, mappa: prima.mappa, luogo: prima.luogo, lotta: null }
   if (o.stato !== 'gioco' || !o.pezzi) return base
   try {
     const d = new Uint8Array(DIM); for (const k of Object.keys(PEZZI) as NomePezzo[]) d.set(byte(o.pezzi[k]).subarray(0, PEZZI[k].lun), PEZZI[k].ini)
@@ -77,12 +79,40 @@ export const stessa = (l: Legame | null, p: Partita5, partita: string) => !!l &&
 export const baseDi = (s: Salvataggio, p: Partita5): Salvataggio => { const l = useLegame.getState().legame; return !s.iniziato || (l && l.partita === s.partita && (l.tid !== p.tid || l.nome !== p.nome)) ? { ...VUOTO, immagini: s.immagini, audio: s.audio, calmo: s.calmo, effetti: s.effetti, tema: s.tema } : s }
 export const doveSono = (d: Diretta, m: number) => (d.stato === 'gioco' && d.luogo ? d.luogo : FERMATE[m].luogo)
 
-/** Cerca il ponte. Se il taccuino è su un sito qualunque non c'è, e la cosa finisce lì. */
-let filo: EventSource | null = null
+// ── il filo ──
+/** Il servizio che porta la diretta su un sito vero (ponte/servizio.ts). Vuoto se il taccuino gira solo in casa. */
+export const SERVIZIO: string = (import.meta.env?.VITE_DIRETTA ?? '').replace(/\/$/, '')
+/** Quale 3DS ascolta questo browser. */
+export const useAbbinato = create<{ chiave: string | null }>()(persist(() => ({ chiave: null as string | null }), { name: 'taccuino-di-unima-abbinato', version: 1 }))
+/** Un 3DS collegato al servizio, prima di riconoscerlo. */
+export interface Vicino { chiave: string; stato: string; gioco: string; nome: string | null; ore: number; minuti: number }
+const chiedi = async (via: string, segnale?: AbortSignal): Promise<Vicino[]> => { const r = await fetch(SERVIZIO + via, { signal: segnale }); if (!r.ok) throw Error(r.status === 429 ? 'Troppi tentativi: aspetta un minuto.' : 'Il servizio non risponde.'); return (await r.json()) as Vicino[] }
+/** I 3DS accesi sulla stessa rete di casa. */
+export const vicini = (segnale?: AbortSignal) => chiedi('/vicini', segnale)
+/** Da un'altra rete: nome e numero ID, come stanno sulla Scheda Allenatore. */
+export const cerca3ds = (nome: string, id: string) => chiedi('/cerca?' + new URLSearchParams({ nome, id }))
+
+let filo: EventSource | null = null, ultima: Onda | null = null, riprova: ReturnType<typeof setTimeout> | undefined, nascosto: ReturnType<typeof setTimeout> | undefined, casa = false
+const arriva = (o: Onda) => { ultima = o; useDiretta.setState(leggiOnda(o, useDiretta.getState()), true) }
+function apri(dove: string) {
+  if (filo) return; const f = (filo = new EventSource(dove)), leggi = <T,>(fai: (x: T) => void) => (e: Event) => { try { fai(JSON.parse((e as MessageEvent<string>).data) as T) } catch { /* un messaggio storto non ferma la diretta */ } }
+  f.onmessage = leggi<Onda>(arriva)
+  f.addEventListener('poco', leggi<Partial<Onda>>(d => { if (ultima) arriva(unisci(ultima, d)) }))
+  f.addEventListener('lente', leggi<Lente>(l => useLento.setState(aggiungiLente(useLento.getState(), l))))
+  f.onerror = () => {
+    const d = useDiretta.getState(); if (d.stato !== 'cerco') useDiretta.setState({ ...d, stato: d.partita ? 'perso' : 'cerco', lotta: null })
+    if (f.readyState === EventSource.CLOSED && filo === f) { filo = null; clearTimeout(riprova); riprova = setTimeout(() => apri(dove), 5000) } // Il servizio si sta svegliando: il browser da solo rinuncerebbe.
+  }
+}
+const stacca = () => { clearTimeout(riprova); filo?.close(); filo = null; ultima = null }
+const alSito = () => { const k = useAbbinato.getState().chiave; if (SERVIZIO && k) apri(`${SERVIZIO}/diretta?chiave=${k}`) }
+/** Cerca prima il ponte di casa, poi il servizio del sito. Se non c'è nessuno dei due, la cosa finisce lì. */
 export async function collega() {
   if (filo || typeof EventSource === 'undefined' || !/^https?:$/.test(location.protocol)) return
-  const via = new AbortController(); try { const r = await fetch('./diretta', { signal: via.signal, headers: { Accept: 'text/event-stream' } }), si = r.ok && !!r.headers.get('content-type')?.startsWith('text/event-stream'); via.abort(); if (!si || filo) return } catch { return }
-  filo = new EventSource('./diretta'); filo.onmessage = e => { try { useDiretta.setState(leggiOnda(JSON.parse(e.data as string) as Onda, useDiretta.getState()), true) } catch { /* un messaggio storto non ferma la diretta */ } }
-  filo.addEventListener('lente', e => { try { useLento.setState(aggiungiLente(useLento.getState(), JSON.parse((e as MessageEvent<string>).data) as Lente)) } catch { /* si riproverà al prossimo giro */ } })
-  filo.onerror = () => { const d = useDiretta.getState(); if (d.stato !== 'cerco') useDiretta.setState({ ...d, stato: d.partita ? 'perso' : 'cerco', lotta: null }) }
+  const via = new AbortController(); try { const r = await fetch('./diretta', { signal: via.signal, headers: { Accept: 'text/event-stream' } }); casa = r.ok && !!r.headers.get('content-type')?.startsWith('text/event-stream'); via.abort() } catch { /* niente ponte */ }
+  if (casa) return apri('./diretta')
+  alSito(); if (!SERVIZIO) return
+  // Una pagina dimenticata aperta terrebbe sveglio il servizio gratuito per niente.
+  document.addEventListener('visibilitychange', () => { clearTimeout(nascosto); if (!document.hidden) alSito(); else nascosto = setTimeout(() => { if (useDiretta.getState().stato !== 'gioco') stacca() }, 600000) })
 }
+export function abbina(chiave: string | null) { useAbbinato.setState({ chiave }); if (casa) return; stacca(); useDiretta.setState(NIENTE, true); alSito() }

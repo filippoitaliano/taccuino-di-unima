@@ -35,6 +35,19 @@ jobs:
         run: npx vitest run src/prove/ponte.test.ts src/prove/gen5.test.ts
         env:
           BANCO: 1
+      - name: Il modulo si collega da solo a un servizio cifrato
+        run: sudo env "PATH=$PATH" BANCO=1 npx vitest run src/prove/linea.test.ts
+      - name: Le aggiunte al nucleo Wi-Fi
+        run: mod3ds/prove/nucleo.sh
+  dal-vero:
+    name: Contro il servizio vero
+    needs: prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-multilib
+      - run: mod3ds/prove/dal_vero.sh
   costruisci:
     name: Scheda SD
     needs: prove

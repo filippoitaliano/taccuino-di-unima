@@ -3,7 +3,7 @@ import { luogo } from '../data/luoghi'
 import { cura, OGGETTI, palline, quanti } from '../lib/borsa'
 import { FERMATE } from '../data/fermate'
 import { abitanti, MOSSE, TIPI, specie, UNICI, visibile } from '../lib/dati'
-import { baseDi, collega, fondi, lega, NIENTE_LENTO, novita, stessa, useDiretta, useLegame, useLento, type Diretta, type InCampo } from '../lib/diretta'
+import { abbina, baseDi, cerca3ds, collega, fondi, lega, NIENTE_LENTO, novita, SERVIZIO, stessa, useAbbinato, useDiretta, useLegame, useLento, vicini, type Diretta, type InCampo, type Vicino } from '../lib/diretta'
 import { apriSav, leggiPartita, type Creatura, type Partita5 } from '../lib/gen5'
 import { efficacia, migliore, mosseConsigliate } from '../lib/lotta'
 import { quanteMedaglie } from '../lib/mappe'
@@ -110,7 +110,7 @@ function InDiretta({ d, p, schede }: { d: Diretta; p: Partita5; schede: React.Re
     {!d.lotta && d.luogo && seguo && <QuiIntorno loc={d.luogo} p={p} />}
     {seguo && p.borsa.length > 0 && <div className="scelte"><button onClick={() => useVista.getState().vai({ sez: 'strumenti' })}>Apri la borsa</button>{quanti(p.borsa, 421) > 0 && <button onClick={() => useVista.getState().vai({ sez: 'viaggio' })}>Dove andare adesso</button>}</div>}
     {seguo && <p className="nota">Il taccuino segue questa partita e salva da solo a ogni fermata. <button className="testo" onClick={() => { useLegame.setState({ segui: false }); suona.tic() }}>Smetti di seguirla</button></p>}
-    {tel && <p className="nota">Per tenerlo accanto al 3DS, apri dal telefono, sulla stessa rete: <b className="indirizzo">{tel}</b></p>}</section>
+    {tel && <p className="nota">Per tenerlo accanto al 3DS, apri dal telefono, sulla stessa rete: <b className="indirizzo">{tel}</b></p>}{SERVIZIO && !tel && <p className="nota">Per tenerlo accanto al 3DS, apri questo sito anche dal telefono. <button className="testo" onClick={() => { suona.tic(); abbina(null) }}>Non è il tuo 3DS?</button></p>}</section>
 }
 /** Legge un .sav e lo mette tra i salvataggi, senza toccare il taccuino aperto. */
 export async function daSav(f: File): Promise<Scatto> {
@@ -127,15 +127,27 @@ export function Dal3ds() {
   if (viva) return <InDiretta d={d} p={d.partita!} schede={schede} />
   return <Attesa d={d} schede={schede} />
 }
+/** Sul sito vero: riconoscere il proprio 3DS tra quelli collegati. */
+function Trova() {
+  const [l, setL] = useState<Vicino[] | null>(null), [lontano, setLontano] = useState(false), [nome, setNome] = useState(''), [id, setId] = useState(''), [esito, setEsito] = useState(''), scelgo = (x: Vicino) => { suona.fermata(); abbina(x.chiave) }
+  useEffect(() => { const via = new AbortController(); let t: ReturnType<typeof setTimeout>; const giro = async () => { if (!document.hidden) try { setL(await vicini(via.signal)) } catch { if (!via.signal.aborted) setL(null) } if (!via.signal.aborted) t = setTimeout(giro, 4000) }; void giro(); return () => { via.abort(); clearTimeout(t) } }, [])
+  const cerca = async (e: React.FormEvent) => { e.preventDefault(); setEsito('Cerco…'); try { const x = await cerca3ds(nome, id); if (x[0]) scelgo(x[0]); else setEsito('Nessun 3DS collegato con questo nome e questo numero. Controlla che la partita sia aperta.') } catch (x) { setEsito((x as Error).message) } }
+  return <>
+    {l?.length ? <ul className="trovati">{l.map(x => <li key={x.chiave}><Palla id={4} /><div><b>{x.nome ? `La partita di ${x.nome}` : 'Un 3DS con Pokémon acceso'}</b><small>{x.nome ? `${x.ore} ${x.ore === 1 ? 'ora' : 'ore'} e ${x.minuti} minuti di gioco` : 'La partita non è ancora aperta'}</small></div><button className="primario" onClick={() => scelgo(x)}>È il mio</button></li>)}</ul>
+      : <div className="attesa"><i aria-hidden /><div role="status"><b>{l ? 'Cerco il tuo 3DS' : 'Sveglio la diretta'}</b><p>{l ? 'Accendi Pokémon Bianco sul 3DS, sulla stessa rete Wi-Fi di questo dispositivo. Ci mette fino a un minuto.' : 'Se non la usi da un po’ si addormenta: può volerci un minuto.'}</p></div></div>}
+    {lontano ? <form className="lontano" onSubmit={cerca}><p>Apri la Scheda Allenatore nel gioco e copia nome e numero ID.</p><label>Nome<input value={nome} onChange={e => setNome(e.target.value)} maxLength={8} required autoComplete="off" /></label><label>Numero ID<input value={id} onChange={e => setId(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={5} required autoComplete="off" /></label><button className="primario">Cerca</button>{esito && <p role="status">{esito}</p>}</form>
+      : <div className="scelte strette"><button className="testo" onClick={() => { suona.tic(); setLontano(true) }}>Sei su un’altra rete? Cerca con la Scheda Allenatore</button></div>}</>
+}
 function Attesa({ d, schede }: { d: Diretta; schede: React.ReactNode }) {
-  const [passi, setPassi] = useState(false)
+  const [passi, setPassi] = useState(false), sito = !!SERVIZIO && !(d.ponte && d.indirizzi.length), abbinato = useAbbinato(x => x.chiave)
   return <section className="sez dal3ds"><Titolo>Dal 3DS</Titolo>{schede}
-    {d.ponte ? <div className="attesa"><i aria-hidden /><div><b>{d.stato === 'titolo' ? 'Il 3DS è in rete' : d.stato === 'occupato' ? 'Il ponte è già aperto altrove' : 'Aspetto il 3DS'}</b><p>{d.stato === 'titolo' ? 'Apri la tua partita: appena si carica, la vedi qui.' : d.stato === 'occupato' ? 'Chiudi l’altra finestra in cui gira il taccuino, poi riavvia questa.' : 'Accendi Pokémon Bianco sul 3DS, sulla stessa rete Wi-Fi di questo computer. Ci mette fino a mezzo minuto.'}</p></div></div>
+    {sito && !abbinato ? <Trova /> : d.ponte || (sito && abbinato) ? <div className="attesa"><i aria-hidden /><div role="status"><b>{d.stato === 'titolo' ? 'Il 3DS è in rete' : d.stato === 'occupato' ? 'Il ponte è già aperto altrove' : 'Aspetto il 3DS'}</b><p>{d.stato === 'titolo' ? 'Apri la tua partita: appena si carica, la vedi qui.' : d.stato === 'occupato' ? 'Chiudi l’altra finestra in cui gira il taccuino, poi riavvia questa.' : sito ? 'Accendi Pokémon Bianco. Il 3DS si collega da solo, ma la prima volta può volerci un minuto.' : 'Accendi Pokémon Bianco sul 3DS, sulla stessa rete Wi-Fi di questo computer. Ci mette fino a mezzo minuto.'}</p></div></div>
       : <p className="grande-testo">La tua partita vera può entrare nel taccuino: dove sei, chi hai in squadra, contro chi stai lottando.</p>}
+    {sito && abbinato && <div className="scelte strette"><button className="testo" onClick={() => { suona.tic(); abbina(null) }}>Cerca un altro 3DS</button></div>}
+    <h2>In diretta, senza fili</h2><p>{sito ? 'Un piccolo modulo gira accanto al gioco e racconta la partita a questo sito, attraverso il Wi-Fi di casa. Non serve un computer acceso.' : 'Un piccolo modulo gira accanto al gioco e racconta la partita a questo computer, attraverso il Wi-Fi di casa.'} È sperimentale: sul 3DS vero non è ancora stato provato.</p>
+    {passi ? <ol className="istruzioni"><li>Fai una copia del tuo file .sav.</li><li>Prepara i file per la scheda SD seguendo la guida <b>mod3ds/LEGGIMI.md</b>, nel progetto.</li><li>Nelle impostazioni del gioco in TWiLight scegli nds-bootstrap <b>Nightly</b> e <b>modalità DS</b>.</li>{sito ? <li>Accendi Pokémon Bianco e torna qui: quando il 3DS si collega, tocca «È il mio».</li> : <><li>Sul computer avvia <b>npm run gioca</b> e lascia aperta la finestra.</li>{d.ponte ? <li>Accendi Pokémon Bianco e torna qui.</li> : <li>Su quel computer apri <b>http://localhost:5173</b> e accendi Pokémon Bianco. La diretta arriva lì, non su questa pagina: per portarci la tua partita usa «Scarica tutto» in Salvataggi.</li>}</>}</ol> : <div className="scelte"><button onClick={() => setPassi(true)}>Come si prepara</button></div>}
     <h2>Subito, con il file del salvataggio</h2><p>Copia dalla scheda SD il file <b>.sav</b> di Pokémon Bianco. Con TWiLight di solito sta nella cartella «saves», accanto al gioco. Il taccuino lo legge soltanto.</p>
-    <div className="scelte"><button className="primario" onClick={() => { useVista.getState().vai({ sez: 'salvataggi' }); setTimeout(() => document.querySelector('.porta')?.scrollIntoView({ block: 'center' }), 60) }}>Apri un file .sav</button></div>
-    <h2>In diretta, senza fili</h2><p>Un piccolo modulo gira accanto al gioco e racconta la partita a questo computer, attraverso il Wi-Fi di casa. È sperimentale: sul 3DS vero non è ancora stato provato.</p>
-    {passi ? <ol className="istruzioni"><li>Fai una copia del tuo file .sav.</li><li>Prepara i file per la scheda SD seguendo la guida <b>mod3ds/LEGGIMI.md</b>, nel progetto.</li><li>Nelle impostazioni del gioco in TWiLight scegli nds-bootstrap <b>Nightly</b> e <b>modalità DS</b>.</li><li>Sul computer avvia <b>npm run gioca</b> e lascia aperta la finestra.</li>{d.ponte ? <li>Accendi Pokémon Bianco e torna qui.</li> : <li>Su quel computer apri <b>http://localhost:5173</b> e accendi Pokémon Bianco. La diretta arriva lì, non su questa pagina: per portarci la tua partita usa «Scarica tutto» in Salvataggi.</li>}</ol> : <div className="scelte"><button onClick={() => setPassi(true)}>Come si prepara</button></div>}</section>
+    <div className="scelte"><button className={sito ? '' : 'primario'} onClick={() => { useVista.getState().vai({ sez: 'salvataggi' }); setTimeout(() => document.querySelector('.porta')?.scrollIntoView({ block: 'center' }), 60) }}>Apri un file .sav</button></div></section>
 }
 /** Striscia sulla mappa: la squadra vera, e chi hai davanti. */
 export function StrisciaViva() {

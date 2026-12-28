@@ -27,17 +27,17 @@ export function vestiTerra(m: THREE.MeshStandardMaterial, u: U) {
 export function vestiEdifici(m: THREE.MeshStandardMaterial, u: U) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u)
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float parte; attribute vec3 aMuro, aTetto; varying float vParte; varying vec3 vL, vNo; varying vec2 vChi;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vL = position; vNo = normal; vParte = parte; vChi = instanceMatrix[3].xz; vColor.rgb *= parte > .5 && parte < 1.5 ? aMuro : parte > 1.5 && parte < 2.5 ? aTetto : vec3(1.);')
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vParte; varying vec3 vL, vNo; varying vec2 vChi; uniform float uNotte, uNeve; float hh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float parte; attribute vec3 aMuro, aTetto; varying float vParte, vAcceso; varying vec3 vL, vNo;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vL = position; vNo = normal; vParte = floor(parte); vAcceso = step(.46, fract(sin(floor(parte * 100. + .5) * 12.9898 + floor(instanceMatrix[3].x * 7. + .5) * 4.137 + floor(instanceMatrix[3].z * 7. + .5) * 7.713) * 437.5853)); vColor.rgb *= parte > .5 && parte < 1.5 ? aMuro : parte > 1.5 && parte < 2.5 ? aTetto : vec3(1.);')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vParte, vAcceso; varying vec3 vL, vNo; uniform float uNotte, uNeve;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 nn = normalize(vNo); float vetro = step(2.5, vParte), acceso = 0., lungo = abs(nn.x) > abs(nn.z) ? vL.z : vL.x;
-        if (vetro > .5) { vec2 c = floor(vec2(lungo, vL.y) * 2.6 + 7.) + floor(vChi * 7.) + floor(nn.xz * 3.); acceso = step(.38, hh(c)); diffuseColor.rgb = mix(vec3(.3, .5, .66), vec3(.68, .86, .95), smoothstep(-.5, .9, sin((lungo + vL.y) * 5.))) * (1. - .5 * uNotte); }
+        vec3 nn = normalize(vNo); float vetro = step(2.5, vParte), acceso = step(.5, vAcceso), lungo = abs(nn.x) > abs(nn.z) ? vL.z : vL.x;
+        if (vetro > .5) { diffuseColor.rgb = mix(vec3(.3, .5, .66), vec3(.68, .86, .95), smoothstep(-.5, .9, sin((lungo + vL.y) * 5.))) * (1. - .5 * uNotte); }
         else {
           if (vParte > 1.5 && nn.y > .2 && nn.y < .97) { float fila = vL.y * 13., t = fract(fila), col = fract(lungo * 7. + .5 * mod(floor(fila), 2.)); diffuseColor.rgb *= .84 + .22 * smoothstep(0., .5, t) - .09 * step(col, .12); }  // tegole
           if (nn.y < .5) diffuseColor.rgb *= .84 + .16 * smoothstep(-.05, .35, vL.y);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.95, .97, 1.), uNeve * smoothstep(.45, .7, nn.y) * .92);
         }`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += (vec3(1., .74, .36) * vetro * acceso * 1.4 + diffuseColor.rgb * .05) * uNotte;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += (vec3(1., .74, .36) * vetro * acceso * .95 + diffuseColor.rgb * .05) * uNotte;')
   }
 }

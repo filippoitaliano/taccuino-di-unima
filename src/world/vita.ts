@@ -1,6 +1,5 @@
 // Tutto ciò che si muove sul plastico senza essere un Pokémon: mare, vento, lampioni, barche di carta e stormi.
 import * as THREE from 'three'
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { LUOGHI } from '../data/luoghi'
 import { DOMINIO, H, W, campoMare, inScena, quota } from './terreno'
 
@@ -27,12 +26,6 @@ export function animaMare(m: THREE.MeshStandardMaterial, o: Orologio) {
 /** Vento: più un punto è alto, più oscilla. */
 export function ventila(m: THREE.Material, o: Orologio, forza: number) {
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, o); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\n { vec3 b = instanceMatrix[3].xyz; float v = sin(uT * 1.5 + b.x * .42 + b.z * .3) + .5 * sin(uT * 3.1 + b.x * 1.7); transformed.xz += vec2(1., .55) * v * position.y * position.y * ${forza.toFixed(3)}; }`) }
-}
-/** Batuffolo: una sfera bozzuta e liscia, per nuvole morbide come ovatta. */
-export function batuffolo(): THREE.BufferGeometry {
-  const g0 = new THREE.IcosahedronGeometry(1, 2); g0.deleteAttribute('uv'); g0.deleteAttribute('normal'); const g = mergeVertices(g0), p = g.attributes.position, v = new THREE.Vector3()
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const r = 1 + 0.13 * Math.sin(v.x * 5.3 + 1) * Math.sin(v.y * 4.7 + 2) + 0.12 * Math.sin(v.z * 5.9 + v.x * 3.1); v.multiplyScalar(r); if (v.y < 0) v.y *= 0.62; p.setXYZ(i, v.x * 1.25, v.y * 0.7, v.z) }
-  g.computeVertexNormals(); return g
 }
 export function ciuffo(): THREE.BufferGeometry {
   const p: number[] = []; for (let i = 0; i < 5; i++) { const a = i * 1.257, c = Math.cos(a), s = Math.sin(a), x = c * 0.1, z = s * 0.1, h = 0.42 + (i % 3) * 0.13; p.push(x - s * 0.055, 0, z + c * 0.055, x + s * 0.055, 0, z - c * 0.055, x + c * 0.16, h, z + s * 0.16) }

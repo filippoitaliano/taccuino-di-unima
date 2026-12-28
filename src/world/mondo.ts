@@ -3,7 +3,7 @@ import { MapControls } from 'three/examples/jsm/controls/MapControls.js'
 import { LUOGHI, STRADE, luogo } from '../data/luoghi'
 import { FERMATE } from '../data/fermate'
 import { FOGLI } from '../data/leggende'
-import { inclina, migliorLato, panorama, versoCorto } from './panorama'
+import { distanza, inclina, migliorLato, panorama, versoCorto } from './panorama'
 import { creaOnde, creaTerreno, dipingi, inScena, quota, strada, W, H } from './terreno'
 import { creaStrutture, type Struttura } from './oggetti'
 import { abete, CHIOME, creaPezzi, fuoriStrada, frondoso, sasso, type Edificio, type Pezzo } from './paese'
@@ -14,7 +14,8 @@ import { Pellicola } from './pellicola'
 import { Fauna } from './fauna'
 import type { Posto } from '../lib/edifici'
 import { ingombri, Passanti } from './passanti'
-import { Lampioni, Viavai, animaMare, batuffolo, ciuffo, ventila } from './vita'
+import { Lampioni, Viavai, animaMare, ciuffo, ventila } from './vita'
+import { Nuvole } from './nuvole'
 import { GRIGIO, type Meteo, type Momento } from '../lib/tempo'
 
 const C = (h: string) => new THREE.Color(h)
@@ -36,7 +37,6 @@ const NEBBIA: Record<Meteo, [number, number]> = { sereno: [130, 300], nuvole: [1
 export interface StatoMondo { m: number; stagione: number; momento: Momento; meteo: Meteo; trovati: string[]; tutto: boolean; rete: boolean; compagno: number | null; /** dove si trova davvero chi gioca, se il 3DS lo dice */ dove: string | null; /** come è vestito chi cammina sulla mappa */ eroe: Eroe }
 interface Volo { t: number; dur: number; da: THREE.Vector3; a: THREE.Vector3; cda: THREE.Vector3; ca: THREE.Vector3; fine?: () => void; /** gira intorno al bersaglio mentre si avvicina: direzione, inclinazione e distanza, prima e dopo */ sfera?: { az: number; gira: number; p0: number; p1: number; d0: number; d1: number } }
 const molla = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -9 * t) * Math.cos(t * 9.5))
-const dolce = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 /** Per la camera: parte e si ferma piano, senza lo strappo a metà strada. */
 const morbido = (t: number) => 0.5 - Math.cos(Math.PI * t) / 2
 const ONDEGGIA = 0.07, GIRO_LENTO = 70 // quanto oscilla la vista da fermi (radianti) e in quanti secondi
@@ -46,10 +46,10 @@ export class Mondo {
   private sole = new THREE.DirectionalLight(); private emi = new THREE.HemisphereLight(); private lampo = new THREE.PointLight('#8fdcff', 0, 0, 1.4)
   private luce = { ...LUCI.giorno, sole: LUCI.giorno.sole.clone(), dir: LUCI.giorno.dir.clone(), cielo: LUCI.giorno.cielo.clone(), suolo: LUCI.giorno.suolo.clone(), sfondo: LUCI.giorno.sfondo.clone(), mare: LUCI.giorno.mare.clone(), onda: LUCI.giorno.onda.clone() }
   private terra: THREE.MeshStandardMaterial; private mare: THREE.MeshStandardMaterial; private onde: THREE.LineBasicMaterial[] = []
-  private uNotte = { value: 0 }; private uNubi = { value: 0 }; private bagno = 0; private fiocco: THREE.Texture; private goccia: THREE.Texture; suFulmine: (() => void) | null = null; private uT = { value: 0 }; private film: Pellicola; private fauna = new Fauna(); private lampioni: Lampioni; private viavai = new Viavai(); private matNuvole: THREE.MeshStandardMaterial; private tinta = new THREE.Color()
+  private uNotte = { value: 0 }; private uNubi = { value: 0 }; private bagno = 0; private fiocco: THREE.Texture; private goccia: THREE.Texture; suFulmine: (() => void) | null = null; private uT = { value: 0 }; private film: Pellicola; private fauna = new Fauna(); private lampioni: Lampioni; private viavai = new Viavai(); private tinta = new THREE.Color()
   private ist: { mesh: THREE.InstancedMesh; pezzi: Pezzo[] }[] = []; private palazzi: Edificio[] = []; private boschi: number[] = []; private prato = 0; private uNeve = { value: 0 }; private strutture: Struttura[]
   private apre = new Float32Array(LUOGHI.length); private bersaglio = new Float32Array(LUOGHI.length); private ritardo = new Float32Array(LUOGHI.length)
-  private nuvole: THREE.InstancedMesh; private puff: { x: number; y: number; z: number; s: number; f: number; loc: number; v: number }[] = []
+  private nuvole: Nuvole; private noti = ''
   private punti: { mesh: THREE.InstancedMesh; p: { a: number; b: number; m: THREE.Matrix4; v: number; d: number }[] }
   private io = new Allenatore(); private anello: THREE.Mesh; private fogli: { id: string; o: THREE.Group; l: number }[] = []
   private aria: THREE.Points; private ariaV: Float32Array; private stato: StatoMondo = { m: 0, stagione: 0, momento: 'giorno', meteo: 'sereno', trovati: [], tutto: false, rete: false, compagno: null, dove: null, eroe: 'm' }
@@ -104,19 +104,7 @@ export class Mondo {
     this.punti = { p: pp, mesh: new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.07, 0.15), mat('#e0402f', { roughness: 0.8 }), pp.length) }
     this.punti.mesh.frustumCulled = false; this.scena.add(this.punti.mesh)
 
-    // nuvole di carta sulle zone non ancora raggiunte
-    const lista = this.puff
-    const casuale = (() => { let a = 7; return () => { a = (a * 16807) % 2147483647; return a / 2147483647 } })()
-    for (let y = -8; y < H + 10; y += 5.2) for (let x = -10; x < W + 12; x += 5.2) {
-      let loc = -1, best = 1e9
-      LUOGHI.forEach((l, i) => { const d = Math.hypot(l.x - x, l.y - y); if (d < best) { best = d; loc = i } })
-      if (best > 17) continue
-      const suolo = Math.max(0, quota(x, y))
-      for (let k = 0; k < 3; k++) lista.push({ x: x + (casuale() - 0.5) * 5, z: y + (casuale() - 0.5) * 5, y: suolo * 0.8 + 1.9 + casuale() * 2.6, s: 2.5 + casuale() * 2.1, f: casuale() * 9, loc, v: 1 })
-    }
-    this.matNuvole = mat('#ffffff', { emissive: C('#ffffff'), emissiveIntensity: 0.14, flatShading: false, roughness: 1 })
-    this.nuvole = new THREE.InstancedMesh(batuffolo(), this.matNuvole, lista.length)
-    this.nuvole.castShadow = this.nuvole.receiveShadow = true; this.nuvole.frustumCulled = false; this.scena.add(this.nuvole)
+    this.nuvole = new Nuvole(mat('#ffffff', { vertexColors: true, emissive: C('#ffffff'), emissiveIntensity: 0.14, flatShading: false, roughness: 1 })); this.scena.add(this.nuvole.mesh)
 
     // chi gioca, con un cerchio ai piedi per ritrovarlo da lontano
     this.anello = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e0402f', transparent: true, depthWrite: false }))
@@ -161,14 +149,17 @@ export class Mondo {
   aggiorna(n: StatoMondo, subito = false) {
     const p = this.stato, stag = n.stagione !== p.stagione || !this.terra.map
     this.stato = n
+    LUOGHI.forEach((l, i) => { const a = n.tutto || l.m <= n.m ? 1 : 0; if (this.bersaglio[i] !== a) { this.bersaglio[i] = a; this.ritardo[i] = subito ? 0 : 0.35 + Math.random() * 0.5 } if (subito) this.apre[i] = a })
+    // ciò che non si è ancora scoperto non c'è proprio: niente sentieri né piazze sul terreno, solo colline
+    const noti = this.bersaglio.join(''), nuovi = noti !== this.noti; this.noti = noti
+    if (nuovi || subito) this.nuvole.imposta([...LUOGHI.filter((_, i) => this.bersaglio[i]), ...this.punti.p.filter(p => this.bersaglio[p.a] && this.bersaglio[p.b]).map(p => ({ x: p.m.elements[12] + W / 2, y: p.m.elements[14] + H / 2 }))], subito)
+    if (stag || nuovi) { this.terra.map?.dispose(); const x = new THREE.CanvasTexture(dipingi(n.stagione, id => this.bersaglio[LUOGHI.findIndex(l => l.id === id)] === 1)); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; this.terra.map = x; this.terra.needsUpdate = true }
     if (stag) {
-      this.terra.map?.dispose(); const x = new THREE.CanvasTexture(dipingi(n.stagione)); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; this.terra.map = x; this.terra.needsUpdate = true
       this.uNeve.value = n.stagione === 3 ? 1 : 0; const col = new THREE.Color()
       this.boschi.forEach((k, tipo) => { const { mesh, pezzi } = this.ist[k], tinte = CHIOME[n.stagione][tipo]; pezzi.forEach((_, i) => { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1; mesh.setColorAt(i, col.set(tinte[Math.floor(h * tinte.length)]).multiplyScalar(0.94 + ((i * 37) % 11) * 0.011)) }); mesh.instanceColor!.needsUpdate = true })
       const er = this.ist[this.prato], te = [['#8fcf6a', '#b4de83', '#f2a9c4'], ['#4fae5c', '#74c66a', '#3f9a58'], ['#d99a3c', '#e8bb5c', '#c9743a'], ['#e9f1f7', '#cfe0ec', '#b9d3c4']][n.stagione]; er.pezzi.forEach((_, i) => er.mesh.setColorAt(i, col.set(te[(i * 5) % 3]))); er.mesh.instanceColor!.needsUpdate = true
       const am = this.aria.material as THREE.PointsMaterial; void am
     }
-    LUOGHI.forEach((l, i) => { const a = n.tutto || l.m <= n.m ? 1 : 0; if (this.bersaglio[i] !== a) { this.bersaglio[i] = a; this.ritardo[i] = subito ? 0 : 0.35 + Math.random() * 0.5 } if (subito) this.apre[i] = a })
     const am = this.aria.material as THREE.PointsMaterial, w = n.meteo, piove = w === 'pioggia' || w === 'temporale'; this.aria.geometry.setDrawRange(0, piove || w === 'neve' || w === 'sabbia' ? 1400 : 420)
     if (n.meteo !== p.meteo || stag) { am.map = piove ? this.goccia : this.fiocco; am.needsUpdate = true; am.color.set(piove ? '#e2f0ff' : w === 'neve' ? '#ffffff' : w === 'sabbia' ? '#ecc27a' : ['#f7a9c4', '#fff3b0', '#e58a45', '#ffffff'][n.stagione]); am.size = piove ? 2.3 : w === 'neve' ? 0.42 : w === 'sabbia' ? 0.26 : [0.46, 0.2, 0.52, 0.3][n.stagione] }
     if (subito) this.applicaLuce(luceDi(n.momento, n.meteo), 1) // chi apre di notte trova già la notte
@@ -216,7 +207,7 @@ export class Mondo {
       for (const { mesh, pezzi } of this.boschi.map(k => this.ist[k])) { mesh.geometry.computeBoundingBox(); const su = mesh.geometry.boundingBox!.max.y; for (const { m } of pezzi) { const e = m.elements, h = e[13] + su * e[5]; for (const [dx, dy] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) alza(e[12] + W / 2 + dx, e[14] + H / 2 + dy, h) } }
       for (const s of this.strutture) { const b = this.ingombro(s.g); if (b.max.x - b.min.x < 6 && b.max.z - b.min.z < 6) for (let x = b.min.x; x <= b.max.x; x += 0.8) for (let z = b.min.z; z <= b.max.z; z += 0.8) alza(x + W / 2, z + H / 2, b.max.y) } // i ponti si guardano attraverso
     }
-    const g = this.rilievo.slice(); this.puff.forEach(p => { if (this.bersaglio[p.loc]) return; const r = Math.ceil(p.s); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = Math.round(p.x) + i, y = Math.round(p.z) + j; if (i * i + j * j <= p.s * p.s && x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = Math.max(g[y * W + x], p.y + p.s * 0.8) } })
+    const g = this.rilievo.slice(); this.nuvole.lista.forEach(p => { if (p.meta < 0.3) return; const r = Math.ceil(p.s); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = Math.round(p.x) + i, y = Math.round(p.y) + j; if (x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = Math.max(g[y * W + x], p.h + p.s * 0.8) } })
     return (x: number, z: number) => { const i = Math.round(x + W / 2), j = Math.round(z + H / 2); return i < 0 || j < 0 || i >= W || j >= H ? 0 : g[j * W + i] }
   }
   private ingombro(o: THREE.Object3D) { const s = o.scale.x; o.scale.setScalar(1); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); o.scale.setScalar(s); o.updateMatrixWorld(true); return b }
@@ -225,8 +216,8 @@ export class Mondo {
     const l = luogo(id), i = LUOGHI.indexOf(l); if (!l) return
     let r = 2.5, su = 0, suoi = 2.5; for (const p of this.boschi.flatMap(k => this.ist[k].pezzi)) if (p.loc === i) suoi = Math.max(suoi, Math.hypot(p.m.elements[12] + W / 2 - l.x, p.m.elements[14] + H / 2 - l.y))
     for (const p of this.palazzi) if (p.loc === i) { r = Math.max(r, Math.hypot(p.x - l.x, p.y - l.y)); su = Math.max(su, p.m.elements[13] + p.h) } for (const s of this.strutture) if (s.loc === id) { const b = this.ingombro(s.g); su = Math.max(su, b.max.y); const mezza = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2; r = Math.max(r, Math.min(9, mezza * 0.8)); suoi = Math.max(suoi, mezza + 0.6) }
-    const base = Math.max(0, quota(l.x, l.y)), alto = Math.max(0, su - base), stretto = this.w / this.h < 0.9, dist = THREE.MathUtils.clamp((9 + Math.min(9, r) * 1.05 + alto * 0.95) * (stretto ? 1.16 : 1), 17, stretto ? 36 : 31)
-    const a = inScena(l.x, l.y, base + Math.min(3.4, alto * 0.36)), prof = panorama(a, dist, Math.min(9, Math.max(r, suoi)) + 0.6, this.cime()), ora = this.cam.position.clone().sub(this.ctl.target), d0 = ora.length(), az0 = Math.atan2(ora.x, ora.z), az1 = migliorLato(prof, az0)
+    const base = Math.max(0, quota(l.x, l.y)), alto = Math.max(0, su - base), stretto = this.w / this.h < 0.9, { dist, piu } = distanza(l.k, r, alto, stretto)
+    const a = inScena(l.x, l.y, base + Math.min(3.4, alto * 0.36)), prof = panorama(a, dist, Math.min(9, Math.max(r, suoi)) + 0.6, this.cime()).map(p => Math.min(p, piu)), ora = this.cam.position.clone().sub(this.ctl.target), d0 = ora.length(), az0 = Math.atan2(ora.x, ora.z), az1 = migliorLato(prof, az0)
     const p0 = Math.acos(THREE.MathUtils.clamp(ora.y / d0, -1, 1)), gira = versoCorto(az0, az1), p1 = inclina(prof, az1), ca = a.clone().add(new THREE.Vector3().setFromSphericalCoords(dist, p1, az1))
     if (this.calmo) { this.ctl.target.copy(a); this.cam.position.copy(ca); this.volo = this.orbita = null; return }
     this.orbita = { a, dist, prof, az: az1, verso: gira < 0 ? -1 : 1, t: 0 }; this.volo = { t: 0, dur: THREE.MathUtils.clamp(2.4 + this.ctl.target.distanceTo(a) * 0.035 + Math.abs(gira) * 1.6, 2.6, 5), da: this.ctl.target.clone(), a, cda: this.cam.position.clone(), ca, sfera: { az: az0, gira, p0, p1, d0, d1: dist } }
@@ -268,7 +259,7 @@ export class Mondo {
     const nb = NEBBIA[this.stato.meteo], fg = this.scena.fog as THREE.Fog; fg.near += (nb[0] - fg.near) * k; fg.far += (nb[1] - fg.far) * k; this.uNubi.value += ((this.calmo ? 0 : { sereno: 0.13, nuvole: 0.34, pioggia: 0.2, temporale: 0.24, neve: 0.12, nebbia: 0, sabbia: 0.1 }[this.stato.meteo]) * (1 - o.notte * 0.6) - this.uNubi.value) * k
     this.sole.color.copy(o.sole); this.sole.intensity = o.i; this.emi.color.copy(o.cielo); this.emi.groundColor.copy(o.suolo); this.emi.intensity = o.amb * (1 + this.bagno * 3)
     ;(this.scena.background as THREE.Color).copy(o.sfondo); this.scena.fog!.color.copy(o.sfondo); this.mare.color.copy(o.mare); this.onde.forEach(m => m.color.copy(o.onda)); this.uNotte.value = o.notte
-    this.matNuvole.emissive.copy(o.cielo); this.matNuvole.emissiveIntensity = 0.3 - o.notte * 0.24; this.tinta.copy(o.sole).lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(1.12 - o.notte * 0.38)
+    this.nuvole.mat.emissive.copy(o.cielo); this.nuvole.mat.emissiveIntensity = 0.3 - o.notte * 0.24; this.tinta.copy(o.sole).lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(1.12 - o.notte * 0.38)
     this.film.regola({ bagliore: 0.05 + o.notte * 0.42, soglia: 1.6 - o.notte * 1.05, vignetta: 0.26 + o.notte * 0.16, sfoca: 1 })
   }
   private giro = (ora: number) => {
@@ -309,9 +300,7 @@ export class Mondo {
       this.sporco = false; this.lampioni.passo(this.apre, this.h)
     }
     this.strutture.forEach(x => x.g.visible && x.anima!(t, this.luce.notte))
-    const nm = this.nuvole.instanceMatrix.array as Float32Array
-    let nn = 0; this.puff.forEach(p => { const a = this.apre[p.loc]; if (a >= 1) return; const k = Math.max(0.0001, (1 - dolce(a)) * p.s), j = nn++ * 16; // le nuvole già sollevate non si disegnano
-      nm[j] = nm[j + 5] = nm[j + 10] = k; nm[j + 15] = 1; nm[j + 12] = p.x - W / 2 + Math.sin(t * 0.18 + p.f) * 0.7; nm[j + 13] = p.y + Math.sin(t * 0.5 + p.f * 2) * 0.16 + a * 7; nm[j + 14] = p.z - H / 2 + Math.cos(t * 0.14 + p.f) * 0.5 }); this.nuvole.count = nn; this.nuvole.instanceMatrix.needsUpdate = true
+    this.nuvole.passo(dt, t, this.cam.position, this.ctl.target, this.calmo)
 
     this.onde.forEach((m, i) => { m.opacity = (0.62 - i * 0.12) * (0.62 + 0.38 * Math.sin(t * 0.9 - i * 1.1)) })
     const vista = this.cam.position.distanceTo(this.ctl.target); this.io.passo(dt, t, vista, this.calmo); this.io.g.visible = this.anello.visible = !this.titolo; const sc = THREE.MathUtils.clamp(vista / 46, 0.7, 2.2)

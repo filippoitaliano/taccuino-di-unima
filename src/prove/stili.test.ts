@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { LUOGHI } from '../data/luoghi'
 
 // I fogli di stile valgono per tutta l'app: due parti che danno lo stesso nome a cose diverse si rovinano a vicenda.
 const VOLUTI = ['.eroe', '.pannello'] // cielo.css li ritocca apposta
@@ -23,4 +24,9 @@ it('nessuna animazione è definita due volte', () => {
   const dove = new Map<string, string[]>()
   for (const f of readdirSync('src').filter(f => f.endsWith('.css'))) for (const [, n] of readFileSync('src/' + f, 'utf8').matchAll(/@keyframes ([\w-]+)/g)) dove.set(n, [...(dove.get(n) ?? []), f])
   expect([...dove].filter(([, f]) => new Set(f).size > 1).map(([n, f]) => `${n}: ${f.join(', ')}`)).toEqual([])
+})
+it('i tipi di luogo, che diventano classi delle etichette sulla mappa, non sono nomi di altri riquadri', () => {
+  const tipi = new Set(LUOGHI.map(l => l.k as string)), soli: string[] = []
+  for (const f of readdirSync('src').filter(f => f.endsWith('.css'))) for (const [, x] of readFileSync('src/' + f, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)) for (const c of x.split(',')) { const m = /^\.([\w-]+)$/.exec(c.trim()); if (m && tipi.has(m[1])) soli.push(`${f}: .${m[1]}`) }
+  expect(soli).toEqual([])
 })

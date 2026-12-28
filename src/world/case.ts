@@ -2,15 +2,16 @@
 // La facciata guarda sempre a sud (+z), il terreno è a quota zero e ogni edificio porta con sé le fondamenta, per i pendii.
 import * as THREE from 'three'
 
+/** Ogni vetro ha un numero suo, da 3 in su: serve a decidere quali finestre si accendono la sera. */
 /** Un colore, oppure la parte da tingere: 'muro', 'tetto' (con ':0.9' per schiarire o scurire) o 'vetro'. */
 type P = [THREE.BufferGeometry, string, /** superficie curva */ boolean?]
 export interface Modello { geo: () => THREE.BufferGeometry; /** ingombro a terra, gronde comprese */ w: number; d: number; h: number; /** dov'è la porta */ porta?: number }
 const PARTI = ['', 'muro', 'tetto', 'vetro']
 export function monta(parti: P[]): THREE.BufferGeometry {
-  const p: number[] = [], n: number[] = [], c: number[] = [], q: number[] = [], k = new THREE.Color()
+  const p: number[] = [], n: number[] = [], c: number[] = [], q: number[] = [], k = new THREE.Color(); let vetri = 0
   for (const [g0, col, tondo] of parti) {
-    const g = g0.index ? g0.toNonIndexed() : g0, [nome, luce] = col.split(':'), i = Math.max(0, PARTI.indexOf(nome)); if (!tondo) g.computeVertexNormals(); if (i) k.setScalar(+(luce ?? 1)); else k.set(col)
-    p.push(...(g.attributes.position.array as Float32Array)); n.push(...(g.attributes.normal.array as Float32Array)); for (let v = 0; v < g.attributes.position.count; v++) { c.push(k.r, k.g, k.b); q.push(i) }
+    const g = g0.index ? g0.toNonIndexed() : g0, [nome, luce] = col.split(':'), i = Math.max(0, PARTI.indexOf(nome)); const id = i === 3 ? 3 + (++vetri % 97) / 100 : i; if (!tondo) g.computeVertexNormals(); if (i) k.setScalar(+(luce ?? 1)); else k.set(col)
+    p.push(...(g.attributes.position.array as Float32Array)); n.push(...(g.attributes.normal.array as Float32Array)); for (let v = 0; v < g.attributes.position.count; v++) { c.push(k.r, k.g, k.b); q.push(id) }
   }
   const g = new THREE.BufferGeometry(); for (const [nome, v, t] of [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['parte', q, 1]] as const) g.setAttribute(nome, new THREE.Float32BufferAttribute(v, t)); return g
 }
@@ -77,7 +78,7 @@ const torre = (piani: number, stile: 0 | 1 | 2) => (): P[] => {
     for (const [L, z, ry] of [[w, d / 2, 0], [w, d / 2, NORD], [d, w / 2, EST], [d, w / 2, OVEST]]) {
       const muro: P[] = [], k = Math.max(2, Math.round(L / 0.34)), passo = (L - 0.16) / k
       if (stile === 1) for (let i = 0; i < k; i++) { const x = -L / 2 + 0.08 + passo * (i + 0.5); for (let j = 0; j < n; j++) muro.push([new THREE.PlaneGeometry(passo * 0.62, p * 0.8).translate(x, y + (j + 0.5) * p, z + 0.014), 'vetro']); if (i) muro.push([B(0.05, n * p, 0.05, x - passo / 2, y, z), 'muro:1.08']) }
-      else for (let j = 0; j < n; j++) { const yy = y + (j + 0.52) * p; if (stile === 2) { muro.push([new THREE.PlaneGeometry(L - 0.16, p * 0.5).translate(0, yy, z + 0.014), 'vetro'], [B(L + 0.05, 0.05, 0.05, 0, y + j * p - 0.01, z), BIANCO]); for (let i = 1; i < k; i++) muro.push([B(0.03, p * 0.5, 0.02, -L / 2 + 0.08 + passo * i, yy - p * 0.25, z + 0.01), 'muro:.9']) } else for (let i = 0; i < k; i++) { const x = -L / 2 + 0.08 + passo * (i + 0.5); muro.push([B(passo * 0.74, p * 0.7, 0.03, x, yy - p * 0.35, z), 'muro:1.1'], [new THREE.PlaneGeometry(passo * 0.56, p * 0.54).translate(x, yy, z + 0.022), 'vetro']) } }
+      else for (let j = 0; j < n; j++) { const yy = y + (j + 0.52) * p; if (stile === 2) { for (let i = 0; i < k; i++) muro.push([new THREE.PlaneGeometry(passo, p * 0.5).translate(-L / 2 + 0.08 + passo * (i + 0.5), yy, z + 0.014), 'vetro']); muro.push([B(L + 0.05, 0.05, 0.05, 0, y + j * p - 0.01, z), BIANCO]); for (let i = 1; i < k; i++) muro.push([B(0.03, p * 0.5, 0.02, -L / 2 + 0.08 + passo * i, yy - p * 0.25, z + 0.01), 'muro:.9']) } else for (let i = 0; i < k; i++) { const x = -L / 2 + 0.08 + passo * (i + 0.5); muro.push([B(passo * 0.74, p * 0.7, 0.03, x, yy - p * 0.35, z), 'muro:1.1'], [new THREE.PlaneGeometry(passo * 0.56, p * 0.54).translate(x, yy, z + 0.022), 'vetro']) } }
       out.push(...piega(muro, ry, 0, 0, 0))
     }
     return y + n * p
@@ -125,8 +126,8 @@ const muretto = (): P[] => [[B(1.44, 0.64, 1.04, 0, -0.6), 'muro:.8'], [B(1.3, 0
 function centro(): P[] {
   const padiglione = (w: number, h: number, d: number, k: number, y: number) => { const g = B(w, h, d, 0, y), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > y + h / 2) { p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) } return g }, f = 0.63
   const out: P[] = [fondamenta(1.8, 1.32), [B(1.72, 0.78, 1.26, 0, 0), '#fbf5ea'], [B(1.75, 0.12, 1.29), '#e2403a'], [B(1.75, 0.06, 1.29, 0, 0.62), '#f0a896'], [B(2.04, 0.07, 1.58, 0, 0.76), '#ffffff'], [padiglione(2, 0.42, 1.54, 0.6, 0.83), '#e2403a'], [B(1.1, 0.08, 0.84, 0, 1.24), '#f26a5c'],
-    [B(0.8, 0.59, 0.2, 0, 0, f + 0.05), '#ffffff'], [B(0.94, 0.06, 0.4, 0, 0.6, f + 0.14), '#e2403a'], [new THREE.PlaneGeometry(0.56, 0.46).translate(0, 0.29, f + 0.157), 'vetro'], [B(0.03, 0.46, 0.02, 0, 0.06, f + 0.155), '#ffffff'], [B(0.8, 0.05, 0.3, 0, 0, f + 0.26), PIETRA], [B(0.66, 0.56, 0.2, 0, 0.8, f - 0.02), '#ffffff'],
-    [disco(0.23, 0, 1.08, f + 0.09), '#3a3532'], [disco(0.195, 0, 1.08, f + 0.1, 0, Math.PI), '#e2403a'], [disco(0.195, 0, 1.08, f + 0.1, Math.PI, Math.PI), '#ffffff'], [B(0.4, 0.045, 0.01, 0, 1.0575, f + 0.105), '#3a3532'], [disco(0.075, 0, 1.08, f + 0.118), '#3a3532'], [disco(0.045, 0, 1.08, f + 0.126), '#ffffff']]
+    [B(0.8, 0.59, 0.2, 0, 0, f + 0.05), '#ffffff'], [B(0.94, 0.06, 0.4, 0, 0.6, f + 0.14), '#e2403a'], [new THREE.PlaneGeometry(0.56, 0.46).translate(0, 0.29, f + 0.157), 'vetro'], [B(0.03, 0.46, 0.02, 0, 0.06, f + 0.155), '#ffffff'], [B(0.8, 0.05, 0.3, 0, 0, f + 0.26), PIETRA], [B(0.62, 0.54, 0.37, 0, 0.83, 0.625), '#ffffff'], [B(0.72, 0.06, 0.43, 0, 1.37, 0.625), '#e2403a'],
+    [disco(0.22, 0, 1.1, 0.815), '#3a3532'], [disco(0.186, 0, 1.1, 0.822, 0, Math.PI), '#e2403a'], [disco(0.186, 0, 1.1, 0.822, Math.PI, Math.PI), '#ffffff'], [B(0.38, 0.042, 0.01, 0, 1.079, 0.822), '#3a3532'], [disco(0.072, 0, 1.1, 0.834), '#3a3532'], [disco(0.043, 0, 1.1, 0.841), '#ffffff']]
   for (const s of [-1, 1]) out.push(...finestra(s * 0.63, 0.36, f, 0.26, 0.26, { nuda: true }), ...finestra(s * 0.86, 0.36, 0, 0.5, 0.26, { ry: s * EST, nuda: true }), ...siepe(0.34, s * 0.66, f + 0.2)); return out
 }
 /** La palestra: la cupola prende il colore del tipo di chi la guida. */

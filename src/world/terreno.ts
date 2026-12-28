@@ -152,7 +152,9 @@ const COLORI: Record<string, string[]> = { // primavera, estate, autunno, invern
   citta: ['#e9dfcd', '#e6dcc8', '#e6d5bd', '#e4e6ea'], sabbia: ['#f0cd84', '#f2c971', '#eabd72', '#ecdcbd'], roccia: ['#b9b98f', '#a3ad83', '#c2a684', '#d5dde6'],
 }
 const FIORI = [['#fff3fa', '#ff9fc4', '#ffe36e'], ['#ffffff', '#ffe04d', '#f7768e'], ['#e2673a', '#f3c04b', '#b9452f'], ['#ffffff', '#ffffff', '#d5e6f2']]
-export function dipingi(stagione: number): HTMLCanvasElement {
+/** I sentieri e le piazze da disegnare: solo quelli dei posti già scoperti. */
+export const daDipingere = (noto: (id: string) => boolean) => ({ vie: STRADE.filter(([a, b]) => noto(a) && noto(b)), piazze: LUOGHI.filter(l => l.k === 'citta' && noto(l.id)) })
+export function dipingi(stagione: number, noto: (id: string) => boolean = () => true): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = 2560; c.height = Math.round(2560 * DH / DW)
   const g = c.getContext('2d')!, s = c.width / DW
   const X = (x: number) => (x - X0) * s, Y = (y: number) => (y - Y0) * s
@@ -165,16 +167,22 @@ export function dipingi(stagione: number): HTMLCanvasElement {
   const toni = [['#9ed56c', '#c6e58c', '#83c667'], ['#6cc05c', '#9ad46b', '#54ab55'], ['#d9b455', '#e9cb74', '#c7964a'], ['#e9f0f5', '#ffffff', '#dbe7ef']][stagione]
   for (let i = 0; i < 520; i++) macchia(X0 + h2(i, 1) * DW, Y0 + h2(i, 2) * DH, 2 + h2(i, 3) * 6, toni[i % 3], 0.42, 0.2)
   const terra = (l: { id: string; k: string }) => (['desert-resort', 'relic-castle', 'route-4'].includes(l.id) ? 'sabbia' : l.k === 'bosco' ? 'bosco' : l.k === 'citta' || l.k === 'edificio' ? 'citta' : l.k === 'grotta' ? 'roccia' : 'prato')
-  for (const l of LUOGHI) { const k = terra(l); macchia(l.x, l.y, k === 'sabbia' ? 12 : k === 'citta' ? 7.6 : 9, COLORI[k][stagione], k === 'prato' ? 0.5 : k === 'citta' ? 0.95 : 0.8, k === 'citta' ? 0.7 : 0.55) }
+  const { vie, piazze } = daDipingere(noto)
+  for (const l of LUOGHI) { const k = terra(l) === 'citta' && !noto(l.id) ? 'prato' : terra(l); macchia(l.x, l.y, k === 'sabbia' ? 12 : k === 'citta' ? 7.6 : 9, COLORI[k][stagione], k === 'prato' ? 0.5 : k === 'citta' ? 0.95 : 0.8, k === 'citta' ? 0.7 : 0.55) }
   for (const [x, y, r] of VETTE) macchia(x, y, r, COLORI.roccia[stagione], 0.45)
   if (stagione === 3) for (const [x, y] of [[36, 18], [50, 16], [62, 14], [118, 12], [97, 10], [82, 16]]) macchia(x, y, 14, '#ffffff', 0.85)
   // piazze lastricate, sfumate verso i prati
-  for (const l of LUOGHI) if (l.k === 'citta') for (let a = -7; a < 7; a += 0.55) for (let b = -7; b < 7; b += 0.55) { const d = Math.hypot(a, b), n = h2(l.x + a, l.y + b); if (d > 6.4 - n * 1.6) continue; g.globalAlpha = 0.16 + n * 0.16; g.fillStyle = n > 0.5 ? '#ffffff' : '#b59f80'; g.fillRect(X(l.x + a) + 0.7, Y(l.y + b) + 0.7, 0.55 * s - 1.4, 0.55 * s - 1.4) }
+  for (const l of piazze) for (let a = -7; a < 7; a += 0.55) for (let b = -7; b < 7; b += 0.55) { const d = Math.hypot(a, b), n = h2(l.x + a, l.y + b); if (d > 6.4 - n * 1.6) continue; g.globalAlpha = 0.16 + n * 0.16; g.fillStyle = n > 0.5 ? '#ffffff' : '#b59f80'; g.fillRect(X(l.x + a) + 0.7, Y(l.y + b) + 0.7, 0.55 * s - 1.4, 0.55 * s - 1.4) }
   // sentieri di terra battuta: un bordo scuro, poi il chiaro
   g.lineCap = g.lineJoin = 'round'
-  for (const [largo, col, a] of [[1.75, ['#a3c06a', '#6fa552', '#b98a47', '#cfdae3'][stagione], 0.6], [1.35, ['#ecd9a8', '#ebd49c', '#e8c994', '#e6e2da'][stagione], 0.95], [0.8, ['#f5e8c4', '#f4e2b6', '#f2dab0', '#f3f1ec'][stagione], 0.6]] as [number, string, number][]) { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = largo * s; for (const [A, B] of STRADE) { g.beginPath(); strada(A, B).forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.stroke() } }
+  for (const [largo, col, a] of [[1.75, ['#a3c06a', '#6fa552', '#b98a47', '#cfdae3'][stagione], 0.6], [1.35, ['#ecd9a8', '#ebd49c', '#e8c994', '#e6e2da'][stagione], 0.95], [0.8, ['#f5e8c4', '#f4e2b6', '#f2dab0', '#f3f1ec'][stagione], 0.6]] as [number, string, number][]) { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = largo * s; for (const [A, B] of vie) { g.beginPath(); strada(A, B).forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.stroke() } }
   // fiori e ciuffi, a gruppetti
-  for (let i = 0; i < 2600; i++) { const a = Math.floor(h2(i, 9) * 420), x = X0 + h2(a, 5) * DW + (h2(i, 6) - 0.5) * 5, y = Y0 + h2(a, 7) * DH + (h2(i, 8) - 0.5) * 5; if (LUOGHI.some(l => ['citta', 'sabbia', 'roccia'].includes(terra(l)) && Math.hypot(l.x - x, l.y - y) < 7.5)) continue; g.globalAlpha = 0.85; g.fillStyle = FIORI[stagione][a % 3]; g.beginPath(); g.arc(X(x), Y(y), s * (0.07 + h2(i, 4) * 0.06), 0, 7); g.fill() }
+  for (let i = 0; i < 2600; i++) { const a = Math.floor(h2(i, 9) * 420), x = X0 + h2(a, 5) * DW + (h2(i, 6) - 0.5) * 5, y = Y0 + h2(a, 7) * DH + (h2(i, 8) - 0.5) * 5; if (LUOGHI.some(l => (terra(l) === 'citta' ? noto(l.id) : ['sabbia', 'roccia'].includes(terra(l))) && Math.hypot(l.x - x, l.y - y) < 7.5)) continue; g.globalAlpha = 0.85; g.fillStyle = FIORI[stagione][a % 3]; g.beginPath(); g.arc(X(x), Y(y), s * (0.07 + h2(i, 4) * 0.06), 0, 7); g.fill() }
+  // la terra incognita è un po' più pallida, come una carta non ancora colorata
+  const conosciuti = [...LUOGHI.filter(l => noto(l.id)), ...vie.flatMap(([a, b]) => strada(a, b))]
+  if (conosciuti.length && !LUOGHI.every(l => noto(l.id))) { const v = document.createElement('canvas'); v.width = Math.round(DW / 2); v.height = Math.round(DH / 2); const q = v.getContext('2d')!, d = q.createImageData(v.width, v.height), tinta = [[226, 236, 214], [214, 230, 210], [240, 226, 196], [246, 250, 253]][stagione]
+    for (let j = 0; j < v.height; j++) for (let i = 0; i < v.width; i++) { const x = X0 + (i + 0.5) * 2, y = Y0 + (j + 0.5) * 2; let m = 1e9; for (const p of conosciuti) m = Math.min(m, (p.x - x) ** 2 + (p.y - y) ** 2); d.data.set([...tinta, liscio(7, 15, Math.sqrt(m)) * 118], (j * v.width + i) * 4) }
+    q.putImageData(d, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(v, 0, 0, c.width, c.height) }
   g.globalAlpha = 1
   return c
 }

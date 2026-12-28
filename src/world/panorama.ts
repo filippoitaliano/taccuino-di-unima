@@ -12,6 +12,11 @@ export function panorama(a: Punto, dist: number, raggio: number, cima: (x: numbe
 }
 /** L'inclinazione in una direzione qualunque. */
 export function inclina(p: Float32Array, az: number) { const q = ((((az / GIRO) % 1) + 1) % 1) * PASSI, i = Math.floor(q), u = q - i; return p[i % PASSI] * (1 - u) + p[(i + 1) % PASSI] * u }
+/** Da quanto lontano guardare, e quanto si può scendere al massimo. In città si sta vicini, a vedere gente e case; sui percorsi più in alto, per vedere la strada e dove si sta andando. */
+export function distanza(tipo: string, r: number, alto: number, stretto: boolean): { dist: number; piu: number } {
+  const vicino = Math.min(stretto ? 36 : 31, Math.max(17, (9 + Math.min(9, r) * 1.05 + alto * 0.95) * (stretto ? 1.16 : 1))), largo = ['percorso', 'acqua', 'ponte'].includes(tipo) ? 31 : tipo === 'bosco' ? 25 : 0
+  return { dist: Math.max(vicino, largo * (stretto ? 1.16 : 1)), piu: largo > 30 ? 0.86 : largo ? 0.98 : BASSO }
+}
 /** Da dove guardare: il lato da cui si vede meglio, ma senza allontanarsi dal nord più di una ventina di gradi. Chi ha girato la mappa da sé ritrova il suo verso. */
 export const LARGO = 0.42
 export function migliorLato(p: Float32Array, ora: number): number {

@@ -1,13 +1,15 @@
 // Le trame del plastico, calcolate dalla scheda grafica: erba, roccia e sabbia sul terreno; finestre, porte e tegole sulle case.
 import type * as THREE from 'three'
+import { DOMINIO, H, W } from './terreno'
 type U = Record<string, { value: number }>
 const RUMORE = 'float hq(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float rq(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hq(i),hq(i+vec2(1,0)),f.x),mix(hq(i+vec2(0,1)),hq(i+vec2(1,1)),f.x),f.y);}'
 
-export function vestiTerra(m: THREE.MeshStandardMaterial, u: U) {
+export function vestiTerra(m: THREE.MeshStandardMaterial, u: U, piazze: { value: THREE.Texture | null }) {
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, u)
+    Object.assign(sh.uniforms, u, { uPiazze: piazze })
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ, vSu;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = (modelMatrix * vec4(position,1.)).xyz; vSu = normal;')
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vQ, vSu; uniform float uT, uNubi, uNeve; ${RUMORE}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vQ, vSu; uniform float uT, uNubi, uNeve; uniform sampler2D uPiazze; ${RUMORE}
+        vec4 suolo(vec2 p) { return textureLod(uPiazze, (p + vec2(${(W / 2 - DOMINIO.X0).toFixed(1)}, ${(H / 2 - DOMINIO.Y0).toFixed(1)})) / vec2(${DOMINIO.DW.toFixed(1)}, ${DOMINIO.DH.toFixed(1)}), 0.); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec2 p = vQ.xz; float vic = smoothstep(75., 24., distance(cameraPosition, vQ)), grana = rq(p * 4.3) * .6 + rq(p * 11.) * .4, pend = 1. - normalize(vSu).y;
           vec3 b = diffuseColor.rgb; float verde = smoothstep(.015, .12, b.g - max(b.r * .92, b.b));
@@ -19,6 +21,13 @@ export function vestiTerra(m: THREE.MeshStandardMaterial, u: U) {
           float neve = smoothstep(5.2, 6.4, vQ.y + (grana - .5) * .9) * (1. - .5 * roc); b = mix(b, vec3(.93, .96, 1.), neve);                 // cime innevate
           float riva = smoothstep(.34, .1, vQ.y + (grana - .5) * .14); b = mix(b, mix(vec3(.9, .78, .52), vec3(.86, .88, .9), uNeve * .5) * (.93 + grana * .12), riva); // spiaggia
           b *= 1. - .25 * smoothstep(.09, .0, vQ.y);                                                               // sabbia bagnata
+          vec4 cal = suolo(p); if (cal.r > .004) {                                                                 // terra battuta fra le case, e ciottoli tondi nelle piazze
+            float terra = smoothstep(.25, .75, cal.r + (grana - .5) * .35) * (1. - roc); b = mix(b, mix(vec3(.72, .59, .4), vec3(.8, .82, .85), uNeve * .75) * (.92 + grana * .16), terra * .9);
+            vec2 q = p * 3.2, c = floor(q), f = q - c, vicino = vec2(0.); float d1 = 9., d2 = 9.;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), o = g + .5 + (vec2(hq(c + g), hq(c + g + 37.)) - .5) * .62; float e = distance(o, f); if (e < d1) { d2 = d1; d1 = e; vicino = c + o; } else d2 = min(d2, e); }
+            float s = hq(floor(vicino * 8.)), c1 = smoothstep(.42, .58, suolo(vicino / 3.2).g + (s - .5) * .5), sf = max(.02, length(fwidth(q))), bordo = smoothstep(.05, .13 + sf, d2 - d1), lontano = smoothstep(.22, .55, sf);
+            vec3 sasso = mix(mix(vec3(.66, .61, .54), vec3(.77, .73, .66), s), vec3(.86, .88, .91), uNeve * .7), fuga = mix(vec3(.55, .48, .39), vec3(.74, .77, .82), uNeve * .8);
+            vec3 pav = mix(fuga, sasso * (1.05 - d1 * .22), bordo); pav = mix(pav, mix(fuga, sasso, .8), lontano); b = mix(b, pav, c1 * (1. - roc)); }
           diffuseColor.rgb = b; }
         { vec2 u = vQ.xz * .055 - vec2(uT * .032, uT * .011); float n = rq(u) * .65 + rq(u * 2.3) * .35; diffuseColor.rgb *= 1. - uNubi * smoothstep(.42, .66, n); }`)
   }

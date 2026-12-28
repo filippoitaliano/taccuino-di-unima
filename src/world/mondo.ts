@@ -4,7 +4,7 @@ import { LUOGHI, STRADE, luogo } from '../data/luoghi'
 import { FERMATE } from '../data/fermate'
 import { FOGLI } from '../data/leggende'
 import { distanza, inclina, migliorLato, panorama, versoCorto } from './panorama'
-import { creaOnde, creaTerreno, dipingi, inScena, quota, strada, W, H } from './terreno'
+import { campoPiazze, creaOnde, creaTerreno, dipingi, inScena, quota, strada, W, H } from './terreno'
 import { creaStrutture, type Struttura } from './oggetti'
 import { abete, CHIOME, creaPezzi, fuoriStrada, frondoso, sasso, type Edificio, type Pezzo } from './paese'
 import { MODELLI } from './case'
@@ -46,7 +46,7 @@ export class Mondo {
   private sole = new THREE.DirectionalLight(); private emi = new THREE.HemisphereLight(); private lampo = new THREE.PointLight('#8fdcff', 0, 0, 1.4)
   private luce = { ...LUCI.giorno, sole: LUCI.giorno.sole.clone(), dir: LUCI.giorno.dir.clone(), cielo: LUCI.giorno.cielo.clone(), suolo: LUCI.giorno.suolo.clone(), sfondo: LUCI.giorno.sfondo.clone(), mare: LUCI.giorno.mare.clone(), onda: LUCI.giorno.onda.clone() }
   private terra: THREE.MeshStandardMaterial; private mare: THREE.MeshStandardMaterial; private onde: THREE.LineBasicMaterial[] = []
-  private uNotte = { value: 0 }; private uNubi = { value: 0 }; private bagno = 0; private fiocco: THREE.Texture; private goccia: THREE.Texture; suFulmine: (() => void) | null = null; private uT = { value: 0 }; private film: Pellicola; private fauna = new Fauna(); private lampioni: Lampioni; private viavai = new Viavai(); private tinta = new THREE.Color()
+  private uNotte = { value: 0 }; private uNubi = { value: 0 }; private bagno = 0; private fiocco: THREE.Texture; private goccia: THREE.Texture; suFulmine: (() => void) | null = null; private uT = { value: 0 }; private uPiazze = { value: null as THREE.Texture | null }; private film: Pellicola; private fauna = new Fauna(); private lampioni: Lampioni; private viavai = new Viavai(); private tinta = new THREE.Color()
   private ist: { mesh: THREE.InstancedMesh; pezzi: Pezzo[] }[] = []; private palazzi: Edificio[] = []; private boschi: number[] = []; private prato = 0; private uNeve = { value: 0 }; private strutture: Struttura[]
   private apre = new Float32Array(LUOGHI.length); private bersaglio = new Float32Array(LUOGHI.length); private ritardo = new Float32Array(LUOGHI.length)
   private nuvole: Nuvole; private noti = ''
@@ -73,7 +73,7 @@ export class Mondo {
     this.scena.add(s, s.target, this.emi, this.lampo)
 
     this.terra = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 })
-    vestiTerra(this.terra, { uT: this.uT, uNubi: this.uNubi, uNeve: this.uNeve })
+    vestiTerra(this.terra, { uT: this.uT, uNubi: this.uNubi, uNeve: this.uNeve }, this.uPiazze)
     const suolo = new THREE.Mesh(creaTerreno(), this.terra); suolo.receiveShadow = true; this.scena.add(suolo)
     const orologio = { uT: this.uT, uNotte: this.uNotte }; this.mare = mat('#74c3dc', { roughness: 0.55, flatShading: false }); animaMare(this.mare, orologio)
     const acqua = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), this.mare); acqua.receiveShadow = true; this.scena.add(acqua)
@@ -154,6 +154,7 @@ export class Mondo {
     const noti = this.bersaglio.join(''), nuovi = noti !== this.noti; this.noti = noti
     if (nuovi || subito) this.nuvole.imposta([...LUOGHI.filter((_, i) => this.bersaglio[i]), ...this.punti.p.filter(p => this.bersaglio[p.a] && this.bersaglio[p.b]).map(p => ({ x: p.m.elements[12] + W / 2, y: p.m.elements[14] + H / 2 }))], subito)
     if (stag || nuovi) { this.terra.map?.dispose(); const x = new THREE.CanvasTexture(dipingi(n.stagione, id => this.bersaglio[LUOGHI.findIndex(l => l.id === id)] === 1)); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; this.terra.map = x; this.terra.needsUpdate = true }
+    if (nuovi || !this.uPiazze.value) { this.uPiazze.value?.dispose(); this.uPiazze.value = campoPiazze(this.palazzi, id => this.bersaglio[LUOGHI.findIndex(l => l.id === id)] === 1) }
     if (stag) {
       this.uNeve.value = n.stagione === 3 ? 1 : 0; const col = new THREE.Color()
       this.boschi.forEach((k, tipo) => { const { mesh, pezzi } = this.ist[k], tinte = CHIOME[n.stagione][tipo]; pezzi.forEach((_, i) => { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1; mesh.setColorAt(i, col.set(tinte[Math.floor(h * tinte.length)]).multiplyScalar(0.94 + ((i * 37) % 11) * 0.011)) }); mesh.instanceColor!.needsUpdate = true })

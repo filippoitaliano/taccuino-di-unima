@@ -48,6 +48,7 @@ const RIPIANO: Record<string, [number, number]> = {
   'p2-laboratory': [0.5, 3], 'battle-subway': [1.5, 3], 'pinwheel-forest': [1.5, 6], 'lostlorn-forest': [1.5, 5],
 }
 const smin = (a: number, b: number, k: number) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25 }
+/** Sale da 0 a 1 fra `a` e `b` (anche al contrario, se `a` è più grande). */
 const liscio = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 function capsula(px: number, py: number, [x1, y1, x2, y2, r]: number[]) {
   const dx = x2 - x1, dy = y2 - y1, t = Math.min(1, Math.max(0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)))
@@ -167,12 +168,10 @@ export function dipingi(stagione: number, noto: (id: string) => boolean = () => 
   const toni = [['#9ed56c', '#c6e58c', '#83c667'], ['#6cc05c', '#9ad46b', '#54ab55'], ['#d9b455', '#e9cb74', '#c7964a'], ['#e9f0f5', '#ffffff', '#dbe7ef']][stagione]
   for (let i = 0; i < 520; i++) macchia(X0 + h2(i, 1) * DW, Y0 + h2(i, 2) * DH, 2 + h2(i, 3) * 6, toni[i % 3], 0.42, 0.2)
   const terra = (l: { id: string; k: string }) => (['desert-resort', 'relic-castle', 'route-4'].includes(l.id) ? 'sabbia' : l.k === 'bosco' ? 'bosco' : l.k === 'citta' || l.k === 'edificio' ? 'citta' : l.k === 'grotta' ? 'roccia' : 'prato')
-  const { vie, piazze } = daDipingere(noto)
-  for (const l of LUOGHI) { const k = terra(l) === 'citta' && !noto(l.id) ? 'prato' : terra(l); macchia(l.x, l.y, k === 'sabbia' ? 12 : k === 'citta' ? 7.6 : 9, COLORI[k][stagione], k === 'prato' ? 0.5 : k === 'citta' ? 0.95 : 0.8, k === 'citta' ? 0.7 : 0.55) }
+  const { vie } = daDipingere(noto)
+  for (const l of LUOGHI) { const k = terra(l) === 'citta' && !noto(l.id) ? 'prato' : terra(l); macchia(l.x, l.y, k === 'sabbia' ? 12 : k === 'citta' ? 7 : 9, COLORI[k][stagione], k === 'prato' ? 0.5 : k === 'citta' ? 0.4 : 0.8, k === 'citta' ? 0.4 : 0.55) }
   for (const [x, y, r] of VETTE) macchia(x, y, r, COLORI.roccia[stagione], 0.45)
   if (stagione === 3) for (const [x, y] of [[36, 18], [50, 16], [62, 14], [118, 12], [97, 10], [82, 16]]) macchia(x, y, 14, '#ffffff', 0.85)
-  // piazze lastricate, sfumate verso i prati
-  for (const l of piazze) for (let a = -7; a < 7; a += 0.55) for (let b = -7; b < 7; b += 0.55) { const d = Math.hypot(a, b), n = h2(l.x + a, l.y + b); if (d > 6.4 - n * 1.6) continue; g.globalAlpha = 0.16 + n * 0.16; g.fillStyle = n > 0.5 ? '#ffffff' : '#b59f80'; g.fillRect(X(l.x + a) + 0.7, Y(l.y + b) + 0.7, 0.55 * s - 1.4, 0.55 * s - 1.4) }
   // sentieri di terra battuta: un bordo scuro, poi il chiaro
   g.lineCap = g.lineJoin = 'round'
   for (const [largo, col, a] of [[1.75, ['#a3c06a', '#6fa552', '#b98a47', '#cfdae3'][stagione], 0.6], [1.35, ['#ecd9a8', '#ebd49c', '#e8c994', '#e6e2da'][stagione], 0.95], [0.8, ['#f5e8c4', '#f4e2b6', '#f2dab0', '#f3f1ec'][stagione], 0.6]] as [number, string, number][]) { g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = largo * s; for (const [A, B] of vie) { g.beginPath(); strada(A, B).forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y)))); g.stroke() } }
@@ -185,6 +184,17 @@ export function dipingi(stagione: number, noto: (id: string) => boolean = () => 
     q.putImageData(d, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(v, 0, 0, c.width, c.height) }
   g.globalAlpha = 1
   return c
+}
+/** Le città grandi hanno strade di pietra; nei paesi c'è terra battuta fra le case, e i sassi solo nella piazzetta. */
+const DI_PIETRA = ['striaton-city', 'nacrene-city', 'castelia-city', 'nimbasa-city', 'driftveil-city', 'opelucid-city']
+/** Dove il suolo è calpestato (rosso) e dove è lastricato (verde): segue le case, non un cerchio. La pietra vera la disegna la scheda grafica, nitida anche da vicino. */
+export function campoPiazze(case_: { x: number; y: number; w: number; d: number; loc: number }[], noto: (id: string) => boolean): THREE.DataTexture {
+  const F = 4, w = DW * F, h = DH * F, d = new Uint8Array(w * h * 4)
+  for (const l of daDipingere(noto).piazze) { const pietra = DI_PIETRA.includes(l.id), i0 = LUOGHI.indexOf(l), mie = case_.filter(c => c.loc === i0).map(c => [c.x, c.y, Math.hypot(c.w, c.d) / 2 + (pietra ? 0.75 : 0.3)])
+    for (let j = Math.max(0, Math.floor((l.y - 11 - Y0) * F)); j < Math.min(h, (l.y + 11 - Y0) * F); j++) for (let i = Math.max(0, Math.floor((l.x - 11 - X0) * F)); i < Math.min(w, (l.x + 11 - X0) * F); i++) {
+      const x = X0 + (i + 0.5) / F, y = Y0 + (j + 0.5) / F, c = Math.hypot(x - l.x, y - l.y); let s = c - (pietra ? 2.6 : 1.9); for (const [cx, cy, r] of mie) s = smin(s, Math.hypot(x - cx, y - cy) - r, 1.6)
+      s += (rumore(x * 0.9, y * 0.9) - 0.5) * 0.9; const k = (j * w + i) * 4; d[k] = Math.max(d[k], 255 * liscio(0.55, -0.55, s)); d[k + 1] = Math.max(d[k + 1], 255 * liscio(0.5, -0.5, pietra ? s + 0.2 : c - 1.7)) } }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t
 }
 /** Profondità del mare come immagine: 0 a riva, 1 al largo. Serve all'acqua per sapere dove schiarirsi e fare schiuma. */
 export function campoMare(): THREE.DataTexture {

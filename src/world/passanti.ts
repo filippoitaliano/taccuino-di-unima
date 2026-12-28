@@ -1,8 +1,8 @@
 // La vita in città, sul plastico: gente che passeggia fra le case, si saluta, e ogni tanto un palloncino che scappa.
 import * as THREE from 'three'
-import { luogo } from '../data/luoghi'
+import { LUOGHI, luogo } from '../data/luoghi'
 import { GENTE, partiDi } from './gente'
-import { colorate, type Pezzo } from './paese'
+import { colorate, SITI, type Edificio } from './paese'
 import { inScena, quota } from './terreno'
 
 export interface Ostacolo { x: number; y: number; r: number }
@@ -16,7 +16,7 @@ export function piazze(id: string, o: Ostacolo[], R = 5.4): [number, number][] {
   const l = luogo(id), out: [number, number][] = []; for (let k = 0; k < 160 && out.length < 34; k++) { const a = k * 2.399, q = 0.7 + Math.sqrt(k / 160) * R, x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q * 0.86; if (quota(x, y) > 0.1 && !o.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 0.08) && !out.some(p => Math.hypot(p[0] - x, p[1] - y) < 0.7)) out.push([x, y]) } return out
 }
 /** Quanto spazio occupa ogni edificio di quel posto. */
-export const ingombri = (pezzi: Pezzo[], i: number, W: number, H: number): Ostacolo[] => pezzi.filter(p => p.loc === i).map(p => { const e = p.m.elements, g = p.c ? Math.max(Math.hypot(e[0], e[2]), Math.hypot(e[8], e[10])) * 0.62 : 1.15; return { x: e[12] + W / 2, y: e[14] + H / 2, r: g + 0.18 } })
+export const ingombri = (tutti: Edificio[], i: number): Ostacolo[] => { const s = SITI[LUOGHI[i].id], v: { x: number; y: number; w: number; d: number }[] = tutti.filter(p => p.loc === i); return (s ? [...v, s] : v).flatMap(p => { const r = p.d / 2 + 0.2, n = Math.max(1, Math.ceil((p.w - p.d) / 0.7) + 1); return Array.from({ length: n }, (_, k) => ({ x: p.x + (n === 1 ? 0 : (k / (n - 1) - 0.5) * (p.w - p.d)), y: p.y, r })) }) }
 
 const SEGNI = ['♪', '!', '♥', '…', '?', '☀']
 const fumetto = (s: string) => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d')!; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(8, 6, 80, 66, 26); x.fill(); x.beginPath(); x.moveTo(38, 68); x.lineTo(48, 90); x.lineTo(58, 68); x.fill(); x.fillStyle = s === '♥' ? '#e0406a' : s === '!' ? '#e0402f' : '#24303f'; x.font = '700 46px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, 48, 40); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }

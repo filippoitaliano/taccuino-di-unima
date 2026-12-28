@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { LUOGHI, STRADE } from '../data/luoghi'
 import { creaTerreno, H, PONTI, quota, strada, W } from '../world/terreno'
-import { creaPezzi } from '../world/paese'
+import { creaPezzi, SITI } from '../world/paese'
+import { MODELLI } from '../world/case'
 import { Allenatore, cammino } from '../world/allenatore'
 import { VUOTO, pulisci } from '../lib/stato'
 import { fondi, novita } from '../lib/diretta'
@@ -13,6 +14,13 @@ describe('le strade', () => {
   it('nessuna casa in mezzo alla strada, e tutto poggia per terra', () => { const z = creaPezzi(), v = new THREE.Vector3(), vie = STRADE.flatMap(([a, b]) => strada(a, b)); for (const p of [...z.case_, ...z.centri, ...z.palestre, ...z.abeti, ...z.frondosi]) { v.setFromMatrixPosition(p.m); const x = v.x + W / 2, y = v.z + H / 2; expect(vie.every(q => Math.hypot(q.x - x, q.y - y) > 0.6)).toBe(true); expect(quota(x, y)).toBeGreaterThan(0) } })
   it('ogni città ha i suoi edifici', () => { const z = creaPezzi(), ha = (l: typeof z.centri) => l.map(p => LUOGHI[p.loc].id); expect(ha(z.centri)).toHaveLength(11); expect(ha(z.palestre)).toHaveLength(8); expect(ha(z.case_).filter(x => x === 'nuvema-town').length).toBeGreaterThan(3) })
   it('la superficie disegnata e l’altezza calcolata coincidono', () => { const p = creaTerreno().attributes.position; for (let i = 0; i < p.count; i += 97) { const q = quota(p.getX(i) + W / 2, p.getZ(i) + H / 2); if (q > 0.1) expect(Math.abs(q - p.getY(i))).toBeLessThan(0.02) } })
+})
+describe('gli edifici', () => {
+  const z = creaPezzi(), tutti = [...z.case_, ...z.centri, ...z.palestre]
+  it('non si incastrano fra loro, né coi monumenti', () => { const v = [...tutti.map(p => ({ ...p, n: p.tipo })), ...Object.entries(SITI).map(([n, s]) => ({ ...s, n }))]; v.forEach((a, i) => v.slice(i + 1).forEach(b => expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.d + b.d) / 2, `${a.n} ${b.n} ${a.x.toFixed(1)},${a.y.toFixed(1)}`).toBe(true))) })
+  it('gli alberi stanno fuori dai muri', () => { const v = new THREE.Vector3(); for (const p of [...z.abeti, ...z.frondosi]) { v.setFromMatrixPosition(p.m); expect(z.libero(v.x + W / 2, v.z + H / 2, 0.3)).toBe(true) } })
+  it('ogni modellino sta nel suo ingombro ed è fatto bene', () => { for (const [n, m] of Object.entries(MODELLI)) { const g = m.geo(); g.computeBoundingBox(); const b = g.boundingBox!; expect(b.max.x - b.min.x, n).toBeLessThan(m.w + 0.16); expect(b.max.z, n).toBeLessThan(m.d / 2 + 0.3); expect(Math.abs(b.max.y - m.h), n).toBeLessThan(0.35); expect([...g.attributes.position.array, ...g.attributes.normal.array].every(Number.isFinite), n).toBe(true) } })
+  it('gli edifici speciali ci sono, uno per posto', () => { const dove = (t: string) => tutti.filter(p => p.tipo === t).map(p => LUOGHI[p.loc].id); expect(dove('scuola')).toEqual(['striaton-city']); expect(dove('museo')).toEqual(['nacrene-city']); expect(dove('emporio')).toEqual(['route-9']); expect(dove('laboratorio')).toContain('nuvema-town') })
 })
 describe('chi cammina', () => {
   const corri = (a: Allenatore, s: number, ogni = () => {}) => { for (let i = 0; i < s * 20; i++) { a.passo(0.05, i / 20, 20, false); ogni() } }

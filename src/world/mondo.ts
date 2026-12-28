@@ -6,9 +6,10 @@ import { FOGLI } from '../data/leggende'
 import { inclina, migliorLato, panorama, versoCorto } from './panorama'
 import { creaOnde, creaTerreno, dipingi, inScena, quota, strada, W, H } from './terreno'
 import { creaStrutture, type Struttura } from './oggetti'
-import { abete, cassa, centro, CHIOME, creaPezzi, falde, frondoso, palestra, sasso, type Pezzo } from './paese'
+import { abete, CHIOME, creaPezzi, fuoriStrada, frondoso, sasso, type Edificio, type Pezzo } from './paese'
+import { MODELLI } from './case'
 import { Allenatore, type Eroe } from './allenatore'
-import { accendiVetri, vestiCase, vestiTerra, vestiTetti } from './trame'
+import { vestiEdifici, vestiTerra } from './trame'
 import { Pellicola } from './pellicola'
 import { Fauna } from './fauna'
 import type { Posto } from '../lib/edifici'
@@ -46,7 +47,7 @@ export class Mondo {
   private luce = { ...LUCI.giorno, sole: LUCI.giorno.sole.clone(), dir: LUCI.giorno.dir.clone(), cielo: LUCI.giorno.cielo.clone(), suolo: LUCI.giorno.suolo.clone(), sfondo: LUCI.giorno.sfondo.clone(), mare: LUCI.giorno.mare.clone(), onda: LUCI.giorno.onda.clone() }
   private terra: THREE.MeshStandardMaterial; private mare: THREE.MeshStandardMaterial; private onde: THREE.LineBasicMaterial[] = []
   private uNotte = { value: 0 }; private uNubi = { value: 0 }; private bagno = 0; private fiocco: THREE.Texture; private goccia: THREE.Texture; suFulmine: (() => void) | null = null; private uT = { value: 0 }; private film: Pellicola; private fauna = new Fauna(); private lampioni: Lampioni; private viavai = new Viavai(); private matNuvole: THREE.MeshStandardMaterial; private tinta = new THREE.Color()
-  private ist: { mesh: THREE.InstancedMesh; pezzi: Pezzo[] }[] = []; private edifici: number[] = []; private boschi: number[] = []; private prato = 0; private uNeve = { value: 0 }; private strutture: Struttura[]
+  private ist: { mesh: THREE.InstancedMesh; pezzi: Pezzo[] }[] = []; private palazzi: Edificio[] = []; private boschi: number[] = []; private prato = 0; private uNeve = { value: 0 }; private strutture: Struttura[]
   private apre = new Float32Array(LUOGHI.length); private bersaglio = new Float32Array(LUOGHI.length); private ritardo = new Float32Array(LUOGHI.length)
   private nuvole: THREE.InstancedMesh; private puff: { x: number; y: number; z: number; s: number; f: number; loc: number; v: number }[] = []
   private punti: { mesh: THREE.InstancedMesh; p: { a: number; b: number; m: THREE.Matrix4; v: number; d: number }[] }
@@ -79,14 +80,14 @@ export class Mondo {
     creaOnde().forEach((g, i) => { const m = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.5 - i * 0.1 }); this.onde.push(m); const l = new THREE.LineSegments(g, m); l.position.y = 0.06; this.scena.add(l) })
 
     // edifici, tetti, alberi
-    const { case_, tetti, abeti, frondosi, centri, palestre, sassi } = creaPezzi(), neve = { uNotte: this.uNotte, uNeve: this.uNeve }
-    const mc = mat('#ffffff'), mt = mat('#ffffff'), mv = mat('#ffffff', { vertexColors: true }); vestiCase(mc, neve); vestiTetti(mt, neve); accendiVetri(mv, neve)
+    const { case_, abeti, frondosi, centri, palestre, sassi, libero: sgombro } = creaPezzi()
     const foglie = mat('#ffffff', { vertexColors: true, flatShading: false }); ventila(foglie, orologio, 0.02)
-    const crea = (geo: THREE.BufferGeometry, m: THREE.Material, pezzi: Pezzo[]) => { const mesh = new THREE.InstancedMesh(geo, m, pezzi.length), k = new THREE.Color(); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; if (pezzi[0]?.c) pezzi.forEach((p, i) => mesh.setColorAt(i, k.set(p.c!))); this.scena.add(mesh); this.ist.push({ mesh, pezzi }); return this.ist.length - 1 }
-    this.edifici = [crea(cassa, mc, case_), crea(falde(), mt, tetti), crea(centro(), mv, centri), crea(palestra(), mv, palestre)]
+    const crea = (geo: THREE.BufferGeometry, m: THREE.Material, pezzi: Pezzo[], tinge = true) => { const mesh = new THREE.InstancedMesh(geo, m, pezzi.length), k = new THREE.Color(); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; if (tinge && pezzi[0]?.c) pezzi.forEach((p, i) => mesh.setColorAt(i, k.set(p.c!))); this.scena.add(mesh); this.ist.push({ mesh, pezzi }); return this.ist.length - 1 }
+    const me_ = mat('#ffffff', { vertexColors: true, flatShading: false }); vestiEdifici(me_, { uNotte: this.uNotte, uNeve: this.uNeve }); this.palazzi = [...case_, ...centri, ...palestre]
+    for (const tipo of new Set(this.palazzi.map(p => p.tipo))) { const v = this.palazzi.filter(p => p.tipo === tipo), geo = MODELLI[tipo].geo(), k = new THREE.Color(), tinta = (di: (p: Edificio) => string) => new THREE.InstancedBufferAttribute(new Float32Array(v.flatMap(p => k.set(di(p)).toArray())), 3); geo.setAttribute('aMuro', tinta(p => p.c)); geo.setAttribute('aTetto', tinta(p => p.t)); crea(geo, me_, v, false) }
     this.boschi = [crea(abete(), foglie, abeti), crea(frondoso(), foglie, frondosi)]; crea(sasso(), mat('#ffffff'), sassi)
     const erba: Pezzo[] = [], me = mat('#ffffff', { side: THREE.DoubleSide, flatShading: false }); ventila(me, orologio, 0.34)
-    LUOGHI.forEach((l, i) => { const n = l.k === 'percorso' || l.k === 'rovina' ? 62 : l.k === 'bosco' ? 74 : l.k === 'citta' ? 16 : 0; if (['desert-resort', 'relic-castle', 'route-4'].includes(l.id)) return; for (let k = 0; k < n; k++) { const a = k * 2.399 + i, q = 1.1 + Math.sqrt(k / n) * 5.4, x = l.x + Math.cos(a) * q + Math.sin(k * 7.1) * 0.5, y = l.y + Math.sin(a) * q + Math.cos(k * 5.3) * 0.5, h = quota(x, y); if (h > 0 && h < 5) erba.push({ loc: i, m: new THREE.Matrix4().compose(inScena(x, y, h), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(1, 1, 1).multiplyScalar(0.7 + ((k * 37) % 10) / 14)) }) } })
+    LUOGHI.forEach((l, i) => { const n = l.k === 'percorso' || l.k === 'rovina' ? 62 : l.k === 'bosco' ? 74 : l.k === 'citta' ? 16 : 0; if (['desert-resort', 'relic-castle', 'route-4'].includes(l.id)) return; for (let k = 0; k < n; k++) { const a = k * 2.399 + i, q = 1.1 + Math.sqrt(k / n) * 5.4, x = l.x + Math.cos(a) * q + Math.sin(k * 7.1) * 0.5, y = l.y + Math.sin(a) * q + Math.cos(k * 5.3) * 0.5, h = quota(x, y), citta = l.k === 'citta'; if (h > 0 && h < 5 && sgombro(x, y) && fuoriStrada(x, y, 0.45)) erba.push({ loc: i, m: new THREE.Matrix4().compose(inScena(x, y, h), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a), new THREE.Vector3(1, 1, 1).multiplyScalar((0.7 + ((k * 37) % 10) / 14) * (citta ? 0.5 : 1))) }) } })
     this.prato = crea(ciuffo(), me, erba); this.ist[this.prato].mesh.castShadow = false
     this.lampioni = new Lampioni(orologio); this.scena.add(this.lampioni.o, this.viavai.g, this.fauna.g)
     this.strutture = creaStrutture(mat); this.strutture.forEach(x => this.scena.add(x.g))
@@ -180,8 +181,9 @@ export class Mondo {
   /** Chi gioca è entrato in un edificio: sul plastico cammina fino alla porta giusta, o a una casa qualunque se non si sa quale. */
   dentro(q: { loc: string; tipo: Posto | null } | null) { this.dove_ = q; if (!q) this.io.entra(null) }
   private bussa() {
-    const q = this.dove_; if (!q || this.stato.dove !== q.loc) return; const i = LUOGHI.findIndex(l => l.id === q.loc), l = LUOGHI[i], [case_, , centri, palestre] = this.edifici.map(k => this.ist[k].pezzi.filter(p => p.loc === i)), v = q.tipo === 'centro' && centri.length ? centri : (q.tipo === 'palestra' || q.tipo === 'museo') && palestre.length ? palestre : case_.length ? case_ : centri; if (!v.length) return
-    const d = (p: Pezzo) => Math.hypot(p.m.elements[12] + W / 2 - l.x, p.m.elements[14] + H / 2 - l.y), p = [...v].sort((a, b) => d(a) - d(b))[0], e = p.m.elements; this.io.entra({ x: e[12] + W / 2, y: e[14] + H / 2 + (p.c ? Math.hypot(e[8], e[10]) * 0.5 : 0.75) + 0.12 })
+    const q = this.dove_; if (!q || this.stato.dove !== q.loc) return; const i = LUOGHI.findIndex(l => l.id === q.loc), l = LUOGHI[i], qui = this.palazzi.filter(p => p.loc === i)
+    const cerca: Partial<Record<Posto, string[]>> = { centro: ['centro'], palestra: ['palestra', 'museo'], museo: ['museo'], scuola: ['scuola'], laboratorio: ['laboratorio'], negozio: ['palazzina', 'emporio'] }, giusti = qui.filter(p => q.tipo && cerca[q.tipo]?.includes(p.tipo)), case_ = qui.filter(p => !['centro', 'palestra', 'museo', 'scuola', 'laboratorio'].includes(p.tipo))
+    const d = (p: Edificio) => Math.hypot(p.x - l.x, p.y - l.y), p = [...(giusti.length ? giusti : case_.length ? case_ : qui)].sort((a, b) => d(a) - d(b))[0]; if (p) this.io.entra({ x: p.x + p.porta, y: p.y + p.d / 2 + 0.1 })
   }
   set effetti(v: boolean) { this.film.accesa = v; this.misura() }
   private sporco = true
@@ -210,7 +212,8 @@ export class Mondo {
     if (!this.rilievo) {
       const g = (this.rilievo = new Float32Array(W * H)), alza = (x: number, y: number, h: number) => { const i = Math.round(x), j = Math.round(y); if (i >= 0 && j >= 0 && i < W && j < H) g[j * W + i] = Math.max(g[j * W + i], h) }
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) g[j * W + i] = Math.max(0, quota(i, j))
-      for (const { mesh, pezzi } of [...this.edifici, ...this.boschi].map(k => this.ist[k])) { mesh.geometry.computeBoundingBox(); const su = mesh.geometry.boundingBox!.max.y; for (const { m } of pezzi) { const e = m.elements, h = e[13] + su * e[5]; for (const [dx, dy] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) alza(e[12] + W / 2 + dx, e[14] + H / 2 + dy, h) } }
+      for (const p of this.palazzi) for (let dx = -p.w / 2; dx <= p.w / 2 + 0.01; dx += p.w / 3) for (let dy = -p.d / 2; dy <= p.d / 2 + 0.01; dy += p.d / 3) alza(p.x + dx, p.y + dy, p.m.elements[13] + p.h)
+      for (const { mesh, pezzi } of this.boschi.map(k => this.ist[k])) { mesh.geometry.computeBoundingBox(); const su = mesh.geometry.boundingBox!.max.y; for (const { m } of pezzi) { const e = m.elements, h = e[13] + su * e[5]; for (const [dx, dy] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) alza(e[12] + W / 2 + dx, e[14] + H / 2 + dy, h) } }
       for (const s of this.strutture) { const b = this.ingombro(s.g); if (b.max.x - b.min.x < 6 && b.max.z - b.min.z < 6) for (let x = b.min.x; x <= b.max.x; x += 0.8) for (let z = b.min.z; z <= b.max.z; z += 0.8) alza(x + W / 2, z + H / 2, b.max.y) } // i ponti si guardano attraverso
     }
     const g = this.rilievo.slice(); this.puff.forEach(p => { if (this.bersaglio[p.loc]) return; const r = Math.ceil(p.s); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = Math.round(p.x) + i, y = Math.round(p.z) + j; if (i * i + j * j <= p.s * p.s && x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = Math.max(g[y * W + x], p.y + p.s * 0.8) } })
@@ -221,7 +224,7 @@ export class Mondo {
   visita(id: string) {
     const l = luogo(id), i = LUOGHI.indexOf(l); if (!l) return
     let r = 2.5, su = 0, suoi = 2.5; for (const p of this.boschi.flatMap(k => this.ist[k].pezzi)) if (p.loc === i) suoi = Math.max(suoi, Math.hypot(p.m.elements[12] + W / 2 - l.x, p.m.elements[14] + H / 2 - l.y))
-    for (const p of this.edifici.flatMap(k => this.ist[k].pezzi)) if (p.loc === i) { const e = p.m.elements; r = Math.max(r, Math.hypot(e[12] + W / 2 - l.x, e[14] + H / 2 - l.y)); su = Math.max(su, e[13] + e[5]) } for (const s of this.strutture) if (s.loc === id) { const b = this.ingombro(s.g); su = Math.max(su, b.max.y); const mezza = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2; r = Math.max(r, Math.min(9, mezza * 0.8)); suoi = Math.max(suoi, mezza + 0.6) }
+    for (const p of this.palazzi) if (p.loc === i) { r = Math.max(r, Math.hypot(p.x - l.x, p.y - l.y)); su = Math.max(su, p.m.elements[13] + p.h) } for (const s of this.strutture) if (s.loc === id) { const b = this.ingombro(s.g); su = Math.max(su, b.max.y); const mezza = Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2; r = Math.max(r, Math.min(9, mezza * 0.8)); suoi = Math.max(suoi, mezza + 0.6) }
     const base = Math.max(0, quota(l.x, l.y)), alto = Math.max(0, su - base), stretto = this.w / this.h < 0.9, dist = THREE.MathUtils.clamp((9 + Math.min(9, r) * 1.05 + alto * 0.95) * (stretto ? 1.16 : 1), 17, stretto ? 36 : 31)
     const a = inScena(l.x, l.y, base + Math.min(3.4, alto * 0.36)), prof = panorama(a, dist, Math.min(9, Math.max(r, suoi)) + 0.6, this.cime()), ora = this.cam.position.clone().sub(this.ctl.target), d0 = ora.length(), az0 = Math.atan2(ora.x, ora.z), az1 = migliorLato(prof, az0)
     const p0 = Math.acos(THREE.MathUtils.clamp(ora.y / d0, -1, 1)), gira = versoCorto(az0, az1), p1 = inclina(prof, az1), ca = a.clone().add(new THREE.Vector3().setFromSphericalCoords(dist, p1, az1))
@@ -312,7 +315,7 @@ export class Mondo {
 
     this.onde.forEach((m, i) => { m.opacity = (0.62 - i * 0.12) * (0.62 + 0.38 * Math.sin(t * 0.9 - i * 1.1)) })
     const vista = this.cam.position.distanceTo(this.ctl.target); this.io.passo(dt, t, vista, this.calmo); this.io.g.visible = this.anello.visible = !this.titolo; const sc = THREE.MathUtils.clamp(vista / 46, 0.7, 2.2)
-    if (this.dove_) this.bussa(); const qui = this.stato.dove ?? FERMATE[this.stato.m].luogo, j = LUOGHI.findIndex(l => l.id === qui); this.gente.citta(!this.titolo && !this.calmo && LUOGHI[j].k === 'citta' && this.apre[j] > 0.98 ? qui : null, ingombri(this.edifici.filter((_, k) => k !== 1).flatMap(k => this.ist[k].pezzi), j, W, H), this.w < 700 ? 5 : 8); if (!this.calmo) this.gente.passo(dt, THREE.MathUtils.clamp(vista / 26, 0.8, 2.8), this.io); this.gente.g.visible = !this.titolo && vista < 90
+    if (this.dove_) this.bussa(); const qui = this.stato.dove ?? FERMATE[this.stato.m].luogo, j = LUOGHI.findIndex(l => l.id === qui); this.gente.citta(!this.titolo && !this.calmo && LUOGHI[j].k === 'citta' && this.apre[j] > 0.98 ? qui : null, ingombri(this.palazzi, j), this.w < 700 ? 5 : 8); if (!this.calmo) this.gente.passo(dt, THREE.MathUtils.clamp(vista / 26, 0.8, 2.8), this.io); this.gente.g.visible = !this.titolo && vista < 90
     this.fauna.guida = this.io.dietro(1.25 * (this.io.g.scale.x || 1))
     const pu = (t * 0.4) % 1; this.anello.position.copy(this.io.g.position).setY(this.io.h + 0.1); this.anello.scale.setScalar((0.5 + pu * 1.3) * sc); (this.anello.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - pu)
     this.corri(dt, t); this.fogli.forEach((x, i) => { x.o.rotation.y = t * 1.1 + i; x.o.position.y += Math.sin(t * 2 + i) * 0.0025; x.o.scale.setScalar(sc * 0.9) })

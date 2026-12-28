@@ -1,6 +1,7 @@
 // Ponti, torri e monumenti: forme originali, una per luogo, che si "aprono" come un libro pop-up.
 import * as THREE from 'three'
 import { luogo } from '../data/luoghi'
+import { SITI, fuoriStrada } from './paese'
 import { PONTI, quota, inScena } from './terreno'
 
 export function alberoGeo() { // due coni di carta sovrapposti
@@ -60,12 +61,15 @@ export function creaStrutture(mat: (c: string, o?: Partial<THREE.MeshStandardMat
     const c = agg(g, new THREE.ConeGeometry(0.27, 0.45, 10), luce, 0, 5.35, 0)
     out.push({ loc: 'celestial-tower', g, anima: t => { c.rotation.z = Math.sin(t * 2.2) * 0.28 } })
   }
-  { // Ruota panoramica
-    const g = nuovo('nimbasa-city', 0.2, 0), r = new THREE.Group(); r.position.y = 2.7
-    agg(r, new THREE.TorusGeometry(2, 0.07, 6, 36), accento)
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; const b = agg(r, new THREE.BoxGeometry(0.05, 4, 0.05), grigio); b.rotation.z = a; agg(r, new THREE.BoxGeometry(0.36, 0.36, 0.36), luce, Math.cos(a) * 2, Math.sin(a) * 2, 0) }
-    for (const s of [-1, 1]) { const o = agg(g, new THREE.BoxGeometry(0.12, 2.9, 0.12), scuro, s * 0.7, 1.35, 0); o.rotation.z = s * 0.5 }
-    g.add(r); g.rotation.y = 0.35; out.push({ loc: 'nimbasa-city', g, anima: t => { r.rotation.z = t * 0.16 } })
+  { // Ruota panoramica, con le cabine sempre dritte
+    const q = SITI['nimbasa-city'], l = luogo('nimbasa-city'), g = nuovo('nimbasa-city', q.x - l.x, q.y - l.y), r = new THREE.Group(), cab: THREE.Object3D[] = [], colori = ['#e0688f', '#f0b23e', '#4f9fcf', '#7ab648', '#8a63b8'].map(c => mat(c)), R = 1.62; r.position.y = 2.3; r.scale.z = 1
+    agg(g, new THREE.BoxGeometry(q.w - 0.1, 0.5, q.d - 0.2), grigio, 0, -0.17, 0)
+    for (const z of [-0.2, 0.2]) { agg(r, new THREE.TorusGeometry(R, 0.045, 6, 40), accento, 0, 0, z); agg(r, new THREE.TorusGeometry(R * 0.55, 0.025, 5, 30), bianco, 0, 0, z); for (let i = 0; i < 5; i++) agg(r, new THREE.BoxGeometry(0.035, R * 2, 0.035), bianco, 0, 0, z).rotation.z = (i / 5) * Math.PI }
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283, k = new THREE.Group(); k.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); agg(k, new THREE.BoxGeometry(0.03, 0.03, 0.42), scuro); agg(k, new THREE.BoxGeometry(0.3, 0.16, 0.28), colori[i % 5], 0, -0.28); agg(k, new THREE.BoxGeometry(0.27, 0.14, 0.25), luce, 0, -0.13); agg(k, new THREE.BoxGeometry(0.32, 0.05, 0.3), bianco, 0, -0.04); r.add(k); cab.push(k) }
+    agg(r, new THREE.CylinderGeometry(0.16, 0.16, 0.62, 14).rotateX(Math.PI / 2), accento)
+    for (const z of [-0.36, 0.36]) for (const s of [-1, 1]) agg(g, new THREE.BoxGeometry(0.11, 2.5, 0.09).translate(0, -1.25, 0), scuro, 0, 2.3, z).rotation.z = s * 0.42
+    agg(g, new THREE.BoxGeometry(0.42, 0.34, 0.3), accento, 1.25, 0.24, 0.4); agg(g, new THREE.ConeGeometry(0.34, 0.2, 4).rotateY(Math.PI / 4), bianco, 1.25, 0.51, 0.4)
+    g.add(r); out.push({ loc: 'nimbasa-city', g, anima: t => { r.rotation.z = t * 0.12; cab.forEach(k => { k.rotation.z = -r.rotation.z }) } })
   }
   { // Faro con fascio di luce
     const g = nuovo('liberty-garden')
@@ -88,9 +92,9 @@ export function creaStrutture(mat: (c: string, o?: Partial<THREE.MeshStandardMat
     out.push({ loc: 'ns-castle', g })
   }
   { // Pista e aeroplanino di carta
-    const g = nuovo('mistralton-city')
-    agg(g, new THREE.BoxGeometry(7.6, 0.06, 1), scuro, 0, 0.04, 0)
-    for (let i = -3; i <= 3; i++) agg(g, new THREE.BoxGeometry(0.5, 0.02, 0.07), bianco, i, 0.09, 0)
+    const q = SITI['mistralton-city'], l = luogo('mistralton-city'), g = nuovo('mistralton-city', q.x - l.x, q.y - l.y)
+    agg(g, new THREE.BoxGeometry(q.w, 0.6, q.d - 0.1), scuro, 0, -0.22, 0); for (const s of [-1, 1]) { agg(g, new THREE.BoxGeometry(q.w - 0.1, 0.02, 0.04), bianco, 0, 0.085, s * (q.d / 2 - 0.14)); for (let i = -1; i <= 1; i++) agg(g, new THREE.BoxGeometry(0.34, 0.02, 0.06), bianco, s * (q.w / 2 - 0.34), 0.085, i * 0.2); for (let i = 0; i < 6; i++) agg(g, new THREE.BoxGeometry(0.06, 0.1, 0.06), luce, (i / 5 - 0.5) * (q.w - 0.2), 0.12, s * (q.d / 2 - 0.06)) }
+    for (let i = -3; i <= 3; i++) agg(g, new THREE.BoxGeometry(q.w * 0.07, 0.02, 0.07), bianco, i * q.w * 0.115, 0.085, 0)
     const p = new THREE.Group(), s = new THREE.BufferGeometry()
     s.setAttribute('position', new THREE.Float32BufferAttribute([1, 0, 0, -0.7, 0.12, 0.75, -0.55, 0.05, 0.08, 1, 0, 0, -0.55, 0.05, -0.08, -0.7, 0.12, -0.75, 1, 0, 0, -0.55, 0.05, 0.08, -0.6, -0.32, 0, 1, 0, 0, -0.6, -0.32, 0, -0.55, 0.05, -0.08], 3)); s.computeVertexNormals()
     const am = bianco.clone(); am.side = THREE.DoubleSide; agg(p, s, am); g.add(p)
@@ -100,9 +104,11 @@ export function creaStrutture(mat: (c: string, o?: Partial<THREE.MeshStandardMat
     const g = new THREE.Group(); g.position.copy(inScena(154, 42, -0.1))
     for (let i = 0; i < 4; i++) agg(g, new THREE.BoxGeometry(4 - i, 0.3, 4 - i), grigio, 0, i * 0.3, 0); out.push({ loc: 'abyssal-ruins', g })
   }
-  { // Mura del paese
-    const g = nuovo('lacunosa-town')
-    for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.283; if (i === 5 || i === 15) continue; const o = agg(g, new THREE.BoxGeometry(1.4, 1.15, 0.3), grigio, Math.cos(a) * 4.3, 0.55, Math.sin(a) * 4.3); o.rotation.y = -a + Math.PI / 2 }
+  { // Mura del paese: seguono il terreno e si aprono dove passa la strada, con due torrette ai lati
+    const l = luogo('lacunosa-town'), g = nuovo('lacunosa-town'), h0 = Math.max(0, quota(l.x, l.y)), R = 4.75, N = 44, aperto = Array.from({ length: N }, (_, i) => { const a = (i / N) * 6.283, x = l.x + Math.cos(a) * R, y = l.y + Math.sin(a) * R; return quota(x, y) <= 0 || !fuoriStrada(x, y, 0.62) })
+    for (let i = 0; i < N; i++) { if (aperto[i]) continue; const a = (i / N) * 6.283, x = Math.cos(a) * R, z = Math.sin(a) * R, y = quota(l.x + x, l.y + z) - h0, L = (6.283 * R) / N, o = agg(g, new THREE.BoxGeometry(L + 0.05, 1.5, 0.24), grigio, x, y + 0.1, z); o.rotation.y = -a + Math.PI / 2
+      const c = agg(g, new THREE.BoxGeometry(L + 0.06, 0.08, 0.34), bianco, x, y + 0.88, z); c.rotation.y = o.rotation.y; for (const s of [-0.25, 0.25]) { const m = agg(g, new THREE.BoxGeometry(L * 0.28, 0.16, 0.3), grigio, x - Math.sin(a) * L * s, y + 0.99, z + Math.cos(a) * L * s); m.rotation.y = o.rotation.y }
+      if (aperto[(i + 1) % N] || aperto[(i + N - 1) % N]) { agg(g, new THREE.CylinderGeometry(0.27, 0.31, 2, 10), bianco, x, y + 0.4, z); agg(g, new THREE.ConeGeometry(0.4, 0.5, 10), scuro, x, y + 1.65, z) } }
     out.push({ loc: 'lacunosa-town', g })
   }
   { // Tempietto
@@ -118,10 +124,6 @@ export function creaStrutture(mat: (c: string, o?: Partial<THREE.MeshStandardMat
   { // Sfera di foglie al centro della regione
     const g = nuovo('entralink'), o = agg(g, new THREE.IcosahedronGeometry(1.15, 1), mat('#f4c9dc', { emissive: new THREE.Color('#ff9ecb'), emissiveIntensity: 0.12 }), 0, 2.6, 0)
     out.push({ loc: 'entralink', g, anima: t => { o.rotation.y = t * 0.2; o.position.y = 2.6 + Math.sin(t * 0.7) * 0.2 } })
-  }
-  { // Museo con lucernario, cannoni a parte
-    const g = nuovo('nacrene-city')
-    agg(g, new THREE.BoxGeometry(2.3, 1.2, 1.4), bianco, 0, 0.6, 0); agg(g, new THREE.CylinderGeometry(0.7, 0.7, 2.3, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), grigio, 0, 1.2, 0); out.push({ loc: 'nacrene-city', g })
   }
   out.forEach(s => { s.g.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true }) })
   return out.map(s => { const a = s.anima; return { ...s, anima: (t, n) => { luce.emissiveIntensity = n * 1.5; a?.(t, n) } } })

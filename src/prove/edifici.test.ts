@@ -29,5 +29,5 @@ describe('la vita negli edifici', () => {
 })
 describe('chi passeggia in città', () => {
   it('trova dove camminare in ogni città, sempre all’asciutto e lontano dai muri', () => { for (const l of LUOGHI.filter(l => l.k === 'citta')) { const o = [{ x: l.x, y: l.y, r: 1 }], p = piazze(l.id, o); expect(p.length, l.id).toBeGreaterThan(5); for (const [x, y] of p) expect(libero(x, y, x, y, o), l.id).toBe(true) } })
-  it('non attraversa le case', () => { const l = luogo('nacrene-city'); expect(libero(l.x - 1, l.y, l.x + 1, l.y, [{ x: l.x, y: l.y, r: 0.6 }])).toBe(false); expect(ingombri([], 0, 1, 1)).toEqual([]) })
+  it('non attraversa le case', () => { const l = luogo('nacrene-city'); expect(libero(l.x - 1, l.y, l.x + 1, l.y, [{ x: l.x, y: l.y, r: 0.6 }])).toBe(false); expect(ingombri([], 0)).toEqual([]) })
 })

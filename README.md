@@ -15,6 +15,7 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 - **Pokédex** con valori di quinta generazione, evoluzioni, mosse, debolezze, e per ognuno dei 156 di Unima da dove vengono il nome e l'idea.
 - **Squadra**: costruttore, buchi di copertura, scontri simulati contro la prossima sfida, squadre già pensate per ogni iniziale.
 - **Sfide**: capipalestra, rivali e Lega, con un piano per ognuno.
+- **Città in miniatura:** case, botteghe, grattacieli, la scuola di Levantopoli, il museo di Zefiropoli, la ruota di Sciroccopoli. Ogni edificio ha il suo lotto: niente si incastra con strade, alberi e monumenti, e un test lo controlla.
 - **Leggende**: 20 racconti in volo sul plastico, 5 dei quali nascosti.
 - **Enciclopedia**: 88 voci in sette costellazioni, da accendere leggendole, anche in un planetario 3D da girare con il dito. Più un dizionario di mosse, abilità, nature, strumenti e gruppi uova, i posti migliori dove allenarsi e una ricerca su tutto.
 - **Strumenti**: calcolatore di cattura, tabella dei tipi, cose da raccogliere, stagioni, «Indovina chi».

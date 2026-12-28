@@ -1,11 +1,13 @@
-// Case, palazzi, Centri Pokémon e alberi del plastico, con i colori di ogni città. Geometrie originali, istanziate per luogo.
+// Dove sorgono case, palazzi, Centri Pokémon e alberi del plastico, con i colori di ogni città. I modellini stanno in case.ts.
 import * as THREE from 'three'
 import { LUOGHI, STRADE } from '../data/luoghi'
+import { MODELLI } from './case'
 import { inScena, quota, strada } from './terreno'
 
 export interface Pezzo { loc: number; m: THREE.Matrix4; c?: string }
+/** Un edificio: il suo modello, i colori, e quanto spazio prende (centro, larghezza, profondità, altezza). */
+export interface Edificio extends Pezzo { tipo: string; c: string; t: string; x: number; y: number; w: number; d: number; h: number; porta: number }
 const rnd = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
-export const cassa = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 
 /** Unisce forme di colori diversi in una sola geometria: un solo disegno per la scheda grafica. */
 export type Parte = [THREE.BufferGeometry, string, /** superficie curva: tiene le normali morbide */ boolean?]
@@ -14,30 +16,6 @@ export function colorate(parti: Parte[]): THREE.BufferGeometry {
   for (const [g0, col, tondo] of parti) { const g = g0.index ? g0.toNonIndexed() : g0; if (!tondo) g.computeVertexNormals(); k.set(col); p.push(...(g.attributes.position.array as Float32Array)); n.push(...(g.attributes.normal.array as Float32Array)); for (let i = 0; i < g.attributes.position.count; i++) c.push(k.r, k.g, k.b) }
   const g = new THREE.BufferGeometry(); for (const [nome, v] of [['position', p], ['normal', n], ['color', c]] as const) g.setAttribute(nome, new THREE.Float32BufferAttribute(v, 3)); return g
 }
-/** Tetto a due falde, col colmo lungo x. */
-export function falde(): THREE.BufferGeometry {
-  const A = [-0.5, 0, 0.5], B = [0.5, 0, 0.5], C = [0.5, 0, -0.5], D = [-0.5, 0, -0.5], E = [-0.5, 1, 0], F = [0.5, 1, 0], g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute([A, B, F, A, F, E, C, D, E, C, E, F, B, C, F, D, A, E, A, D, C, A, C, B].flat(), 3)); g.computeVertexNormals(); return g
-}
-const scatola = (w: number, h: number, d: number, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z)
-/** Tronco di piramide: un tetto a padiglione. */
-function padiglione(w: number, h: number, d: number, k: number, y: number) { const g = new THREE.BoxGeometry(w, h, d).translate(0, y + h / 2, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > y + h / 2) { p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) } return g }
-const disco = (r: number, x: number, y: number, z: number, da = 0, a = Math.PI * 2) => new THREE.CircleGeometry(r, 20, da, a).translate(x, y, z)
-
-/** Il Centro Pokémon: tetto rosso, porta a vetri e la Ball sopra l'ingresso. */
-export const centro = () => colorate([
-  [scatola(1.9, 0.12, 1.5), '#d9d4cc'], [scatola(1.7, 0.72, 1.25, 0, 0.1), '#fbf5ea'], [scatola(1.74, 0.1, 1.29, 0, 0.62), '#f0b9a8'],
-  [padiglione(2.05, 0.46, 1.6, 0.62, 0.8), '#e2403a'], [scatola(1.1, 0.1, 0.86, 0, 1.25), '#f26a5c'],
-  [scatola(0.56, 0.46, 0.1, 0, 0.1, 0.62), '#7cc7e8'], [scatola(0.05, 0.46, 0.13, 0, 0.1, 0.62), '#ffffff'], [scatola(0.34, 0.24, 0.06, -0.56, 0.3, 0.62), '#8fd0ea'], [scatola(0.34, 0.24, 0.06, 0.56, 0.3, 0.62), '#8fd0ea'],
-  [scatola(0.86, 0.62, 0.16, 0, 0.72, 0.68), '#fdf8ee'], [disco(0.24, 0, 1.03, 0.765), '#3a3532'], [disco(0.2, 0, 1.03, 0.77, 0, Math.PI), '#e2403a'], [disco(0.2, 0, 1.03, 0.77, Math.PI, Math.PI), '#ffffff'], [scatola(0.42, 0.05, 0.01, 0, 1.005, 0.77), '#3a3532'], [disco(0.075, 0, 1.03, 0.78), '#3a3532'], [disco(0.045, 0, 1.03, 0.785), '#ffffff'],
-])
-/** La palestra: più larga, con le colonne e lo stemma dorato. */
-export const palestra = () => colorate([
-  [scatola(2.5, 0.14, 1.9), '#cfcac2'], [scatola(2.2, 0.85, 1.55, 0, 0.12), '#efe6d6'], [scatola(2.34, 0.14, 1.7, 0, 0.94), '#c98f3c'],
-  [new THREE.CylinderGeometry(0.82, 0.82, 2.2, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.62, 1).translate(0, 1.08, 0), '#56708f'],
-  ...[-0.95, -0.5, 0.5, 0.95].map(x => [new THREE.CylinderGeometry(0.075, 0.09, 0.82, 8).translate(x, 0.53, 0.86), '#ffffff'] as [THREE.BufferGeometry, string]),
-  [scatola(0.6, 0.56, 0.08, 0, 0.12, 0.76), '#5a3d34'], [scatola(0.7, 0.62, 0.1, 0, 1.02, 0.8), '#e9b949'], [disco(0.2, 0, 1.33, 0.86), '#fff4d2'], [new THREE.CircleGeometry(0.13, 4).translate(0, 1.33, 0.87), '#d9493a'],
-])
 /** Una massa di foglie: chiara in cima e più scura sotto. Bianca, così la stagione la può tingere. */
 function chioma(g0: THREE.BufferGeometry, bozze = 0) {
   const g = g0.index ? g0.toNonIndexed() : g0, p = g.attributes.position; if (bozze) for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + bozze * Math.sin(x * 7 + y * 5) * Math.sin(z * 6 + y * 4); p.setXYZ(i, x * k, y, z * k) }
@@ -59,69 +37,90 @@ export const CHIOME: [string[], string[]][] = [
   [['#c9dfe2', '#b4d1d3', '#dcebee'], ['#f4f8fb', '#e6eef5', '#d6e4ee', '#ffffff', '#dfe5f2']],
 ]
 
-type Citta = { n: number; r: number; min: number; max: number; lato: number; vuoto?: number; muri: string[]; tetti: string[]; piatti?: boolean; centro?: boolean; palestra?: boolean }
-const ROVINA = { muri: ['#d8bd8a', '#c9aa78', '#e3cd9d'], tetti: [], piatti: true }
+type Citta = { n: number; r: number; /** distanza fra una fila di case e l'altra */ fila?: number; /** palazzi l'uno a ridosso dell'altro */ fitta?: boolean; muri: string[]; tetti: string[]; /** modelli e quanto sono frequenti */ mod: [string, number][]; /** edifici che ci devono essere, una volta sola */ unici?: string[]; centro?: boolean; /** il colore della cupola */ palestra?: string }
+const ROVINA = { muri: ['#d8bd8a', '#c9aa78', '#e3cd9d'], tetti: ['#c9803f'], mod: [['colonnato', 3], ['portale', 2], ['muretto', 4]] as [string, number][] }
 const CITTA: Record<string, Citta> = {
-  'nuvema-town': { n: 7, r: 4.6, min: 0.62, max: 0.8, lato: 1.35, muri: ['#fdf3df', '#f7ead0', '#fbf6ea'], tetti: ['#4f86b8', '#5c97c4', '#c8664d'] },
-  'accumula-town': { n: 13, r: 4.6, min: 0.65, max: 1.2, lato: 1.15, muri: ['#fbeed6', '#f3dfc4', '#fdf7ea'], tetti: ['#d97a45', '#c9603f', '#e0934f'], centro: true },
-  'striaton-city': { n: 19, r: 5.4, min: 0.7, max: 1.4, lato: 1.15, muri: ['#f7efe0', '#e9e2cf', '#fbf6ea'], tetti: ['#5d9c74', '#4b8a7c', '#7aa65c'], centro: true, palestra: true },
-  'nacrene-city': { n: 14, r: 5.4, min: 0.8, max: 1.15, lato: 1.5, muri: ['#c98d6c', '#b9775a', '#d8a382'], tetti: ['#7a6a66', '#8d7a70', '#5f6f7c'], centro: true, palestra: true },
-  'castelia-city': { n: 66, r: 6.8, min: 2.2, max: 8.4, lato: 1.1, muri: ['#e8ecef', '#c9d8e4', '#b5cbdc', '#e6dccb', '#d5dfd9', '#a9bfd3'], tetti: ['#6c7f92'], centro: true, palestra: true },
-  'nimbasa-city': { n: 26, r: 6, min: 0.9, max: 2.6, lato: 1.2, vuoto: 2.2, muri: ['#fdf0d2', '#f6d9e2', '#dfe9f6', '#fbe3bd'], tetti: ['#8a63b8', '#e0688f', '#f0b23e', '#4f9fcf'], centro: true, palestra: true },
-  'driftveil-city': { n: 21, r: 5.6, min: 0.75, max: 1.5, lato: 1.3, muri: ['#eed9b8', '#e3c79e', '#f5e8d0'], tetti: ['#b9583c', '#a34a3a', '#c97a43', '#6b7f8c'], centro: true, palestra: true },
-  'mistralton-city': { n: 11, r: 5.4, min: 0.65, max: 1.1, lato: 1.45, vuoto: 1.6, muri: ['#f8f3e6', '#e8eef0', '#fbf6ea'], tetti: ['#4f9fcf', '#7ab648', '#5a8fb0'], centro: true, palestra: true },
-  'icirrus-city': { n: 14, r: 5.2, min: 0.65, max: 1.1, lato: 1.15, muri: ['#d9c3a5', '#c9ae8c', '#e8d9c0'], tetti: ['#6d5a4e', '#7e8f9c', '#5d6f86'], centro: true, palestra: true },
-  'opelucid-city': { n: 27, r: 5.9, min: 0.85, max: 1.8, lato: 1.25, muri: ['#e9dcc4', '#d5c3a4', '#f1e8d6'], tetti: ['#5a4a45', '#74524a', '#3f5560'], centro: true, palestra: true },
-  'lacunosa-town': { n: 9, r: 3.4, min: 0.65, max: 0.95, lato: 1.1, muri: ['#ece3d2', '#f6eedf'], tetti: ['#7b5a86', '#5f6fa0', '#8d6a5a'], centro: true },
-  'undella-town': { n: 9, r: 4.6, min: 0.6, max: 1.1, lato: 1.35, muri: ['#ffffff', '#f7fbfd', '#fdf5e6'], tetti: ['#3fa3c9', '#58bcd0', '#f0a25c'], centro: true },
-  'anville-town': { n: 8, r: 3.8, min: 0.6, max: 0.9, lato: 1.2, muri: ['#f3e2c4', '#e9d2ae'], tetti: ['#a9683f', '#8f5a3c'] },
-  'cold-storage': { n: 10, r: 4, min: 0.9, max: 1.3, lato: 2, muri: ['#9fc3d6', '#d9e4ea', '#e08a4a', '#7fa9c0'], tetti: [], piatti: true },
-  'route-9': { n: 3, r: 2, min: 1.4, max: 1.8, lato: 2.6, muri: ['#f3dcc0', '#dfe8ee'], tetti: [], piatti: true },
-  'dreamyard': { n: 9, r: 3, min: 0.3, max: 1.3, lato: 1, muri: ['#c7c2bd', '#b5b3b5', '#d8d2c6'], tetti: [], piatti: true },
-  'p2-laboratory': { n: 3, r: 1.6, min: 0.8, max: 1.3, lato: 1.5, muri: ['#dfe6ea', '#b9c8d2'], tetti: [], piatti: true },
-  'desert-resort': { n: 10, r: 4.6, min: 0.3, max: 1.5, lato: 0.8, ...ROVINA }, 'relic-castle': { n: 12, r: 3.6, min: 0.4, max: 2, lato: 0.9, ...ROVINA },
-  'route-4': { n: 6, r: 4, min: 0.6, max: 0.9, lato: 1.15, muri: ['#ecd9b4', '#dcc294'], tetti: ['#c98a4b', '#b0703f'] },
+  'nuvema-town': { n: 6, r: 4.8, fila: 2.3, muri: ['#fdf3df', '#f7ead0', '#fbf6ea'], tetti: ['#4f86b8', '#5c97c4', '#c8664d'], mod: [['casetta', 3], ['villa', 2], ['alta', 1]], unici: ['laboratorio'] },
+  'accumula-town': { n: 11, r: 5, muri: ['#fbeed6', '#f3dfc4', '#fdf7ea'], tetti: ['#d97a45', '#c9603f', '#e0934f'], mod: [['casetta', 3], ['alta', 3], ['villa', 2], ['palazzina', 1]], centro: true },
+  'striaton-city': { n: 14, r: 5.8, muri: ['#f7efe0', '#e9e2cf', '#fbf6ea'], tetti: ['#5d9c74', '#4b8a7c', '#7aa65c'], mod: [['casetta', 2], ['alta', 3], ['villa', 2], ['palazzina', 3]], unici: ['scuola'], centro: true, palestra: '#5fae6a' },
+  'nacrene-city': { n: 11, r: 5.8, muri: ['#c98d6c', '#b9775a', '#d8a382'], tetti: ['#7a6a66', '#8d7a70', '#5f6f7c'], mod: [['capannone', 6], ['alta', 1], ['casetta', 1]], centro: true, palestra: 'museo' },
+  'castelia-city': { n: 34, r: 7.4, fila: 1.8, fitta: true, muri: ['#e8ecef', '#c9d8e4', '#b5cbdc', '#e6dccb', '#d5dfd9', '#a9bfd3'], tetti: ['#6c7f92', '#4f8fa8', '#b0755a'], mod: [['torre4a', 2], ['torre7a', 3], ['torre10a', 2], ['torre5b', 2], ['torre9b', 3], ['torre6c', 2], ['torre11c', 2], ['torre14c', 1], ['palazzina', 2]], centro: true, palestra: '#94a52a' },
+  'nimbasa-city': { n: 17, r: 6.4, muri: ['#fdf0d2', '#f6d9e2', '#dfe9f6', '#fbe3bd'], tetti: ['#8a63b8', '#e0688f', '#f0b23e', '#4f9fcf'], mod: [['palazzina', 4], ['torre4a', 1], ['torre5b', 1], ['alta', 2], ['villa', 1]], centro: true, palestra: '#e9b92f' },
+  'driftveil-city': { n: 14, r: 6, muri: ['#eed9b8', '#e3c79e', '#f5e8d0'], tetti: ['#b9583c', '#a34a3a', '#c97a43', '#6b7f8c'], mod: [['capannone', 3], ['palazzina', 2], ['alta', 2], ['villa', 2], ['fila', 1]], centro: true, palestra: '#c99a4b' },
+  'mistralton-city': { n: 9, r: 6, muri: ['#f8f3e6', '#e8eef0', '#fbf6ea'], tetti: ['#4f9fcf', '#7ab648', '#5a8fb0'], mod: [['capannone', 3], ['casetta', 3], ['villa', 1]], centro: true, palestra: '#7fa6e8' },
+  'icirrus-city': { n: 11, r: 5.6, muri: ['#d9c3a5', '#c9ae8c', '#e8d9c0'], tetti: ['#6d5a4e', '#7e8f9c', '#5d6f86'], mod: [['casetta', 4], ['alta', 3], ['villa', 2]], centro: true, palestra: '#7fcfe0' },
+  'opelucid-city': { n: 16, r: 6.3, muri: ['#e9dcc4', '#d5c3a4', '#f1e8d6'], tetti: ['#5a4a45', '#74524a', '#3f5560'], mod: [['alta', 4], ['villa', 3], ['palazzina', 3], ['casetta', 1]], centro: true, palestra: '#5b5fc7' },
+  'lacunosa-town': { n: 7, r: 3.9, muri: ['#ece3d2', '#f6eedf'], tetti: ['#7b5a86', '#5f6fa0', '#8d6a5a'], mod: [['casetta', 3], ['alta', 2]], centro: true },
+  'undella-town': { n: 8, r: 5, fila: 2.2, muri: ['#ffffff', '#f7fbfd', '#fdf5e6'], tetti: ['#3fa3c9', '#58bcd0', '#f0a25c'], mod: [['villa', 4], ['casetta', 2], ['alta', 1]], centro: true },
+  'anville-town': { n: 7, r: 4.2, muri: ['#f3e2c4', '#e9d2ae'], tetti: ['#a9683f', '#8f5a3c'], mod: [['casetta', 3], ['alta', 1], ['capannone', 1]] },
+  'cold-storage': { n: 9, r: 4.6, muri: ['#9fc3d6', '#7fa9c0', '#c9d8e0'], tetti: ['#e08a4a', '#4f8fb0', '#c8543f'], mod: [['pila', 4], ['fila', 3]], unici: ['cella'] },
+  'route-9': { n: 0, r: 3.4, muri: ['#f3dcc0'], tetti: ['#4f8fb0'], mod: [], unici: ['emporio'] },
+  'dreamyard': { n: 7, r: 3.6, muri: ['#c7c2bd', '#b5b3b5', '#d8d2c6'], tetti: ['#9a8f88'], mod: [['muretto', 5], ['portale', 1]] },
+  'p2-laboratory': { n: 1, r: 2.4, muri: ['#dfe6ea', '#b9c8d2'], tetti: ['#6f8494'], mod: [['fila', 1]], unici: ['laboratorio'] },
+  'desert-resort': { n: 9, r: 5, ...ROVINA }, 'relic-castle': { n: 9, r: 4.2, ...ROVINA },
+  'route-4': { n: 5, r: 4.4, muri: ['#ecd9b4', '#dcc294'], tetti: ['#c98a4b', '#b0703f'], mod: [['casetta', 2], ['fila', 1]] },
 }
 const FORESTE: [string, number, number][] = [['pinwheel-forest', 90, 6.5], ['rumination-field', 26, 4], ['lostlorn-forest', 60, 5.5], ['white-forest', 105, 7.5], ['entralink', 18, 3], ['giant-chasm', 22, 4]]
 /** Dove passano le strade: lì non si costruisce e non si pianta. */
-const VIE = STRADE.flatMap(([a, b]) => strada(a, b))
+const VIE = STRADE.flatMap(([a, b]) => { const p = strada(a, b); return p.flatMap((q, i) => (i ? [{ x: (q.x + p[i - 1].x) / 2, y: (q.y + p[i - 1].y) / 2 }, q] : [q])) as { x: number; y: number }[] })
 const RUOTA = new THREE.Vector3(0, 1, 0)
+interface Lotto { x: number; y: number; w: number; d: number; h: number }
+/** Il terreno sotto un rettangolo: la quota più alta, e se è abbastanza piano. */
+const terreno = (x: number, y: number, w: number, d: number, salto = 0.34) => { let su = -9, giu = 9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = quota(x + (i * w) / 2, y + (j * d) / 2); su = Math.max(su, q); giu = Math.min(giu, q) } return { su, piano: giu > 0 && su - giu < salto } }
+const sgombra = (vie: { x: number; y: number }[], x: number, y: number, w: number, d: number, aria: number) => vie.every(p => Math.hypot(Math.max(0, Math.abs(p.x - x) - w / 2), Math.max(0, Math.abs(p.y - y) - d / 2)) > aria)
+/** Quel punto è lontano almeno così dalle strade? */
+export const fuoriStrada = (x: number, y: number, a: number) => sgombra(VIE, x, y, 0, 0, a)
+/** I monumenti hanno il loro lotto, lontano dalle strade: le case si dispongono intorno. */
+export const SITI: Record<string, Lotto> = Object.fromEntries(([['nimbasa-city', 3.4, 1.5, 4.9], ['mistralton-city', 6.4, 1.2, 0.2]] as const).map(([id, w, d, h]) => {
+  const l = LUOGHI.find(q => q.id === id)!, vie = VIE.filter(p => Math.hypot(p.x - l.x, p.y - l.y) < 14)
+  for (const salto of [0.3, 0.6, 1.2]) for (const k of [1, 0.85, 0.7]) for (let r = 1.2; r < 5.8; r += 0.4) for (const a of [-1.57, -1.1, -2.04, -0.7, -2.44, 0, 3.14, 0.6, 2.5, 1.1, 2, 1.57]) { const x = l.x + Math.cos(a) * r, y = l.y + Math.sin(a) * r; if (terreno(x, y, w * k, d, salto).piano && sgombra(vie, x, y, w * k, d, 0.35)) return [id, { x, y, w: w * k, d, h }] }
+  return [id, { x: l.x, y: l.y, w, d, h }]
+}))
 
 export function creaPezzi() {
-  const case_: Pezzo[] = [], tetti: Pezzo[] = [], abeti: Pezzo[] = [], frondosi: Pezzo[] = [], centri: Pezzo[] = [], palestre: Pezzo[] = [], sassi: Pezzo[] = []
+  const case_: Edificio[] = [], abeti: Pezzo[] = [], frondosi: Pezzo[] = [], centri: Edificio[] = [], palestre: Edificio[] = [], sassi: Pezzo[] = [], lotti: Lotto[] = Object.values(SITI), vicini = (l: { x: number; y: number }) => ({ vie: VIE.filter(p => Math.hypot(p.x - l.x, p.y - l.y) < 13), presi: lotti.filter(p => Math.hypot(p.x - l.x, p.y - l.y) < 15) })
   const M = (x: number, y: number, h: number, sx: number, sy: number, sz: number, rot = 0) => new THREE.Matrix4().compose(inScena(x, y, h), new THREE.Quaternion().setFromAxisAngle(RUOTA, rot), new THREE.Vector3(sx, sy, sz))
-  const piede = (x: number, y: number, w: number, d = w) => { const a = w / 2, b = d / 2, q = [quota(x, y), quota(x - a, y - b), quota(x + a, y - b), quota(x - a, y + b), quota(x + a, y + b)], m = Math.min(...q); return { m, piano: m > 0 && Math.max(...q) - m < 0.55 } }
   LUOGHI.forEach((l, i) => {
-    const r = rnd(977 + i * 131), c = CITTA[l.id], presi: [number, number, number][] = [], vie = VIE.filter(p => Math.hypot(p.x - l.x, p.y - l.y) < 11), libera = (x: number, y: number, r: number) => vie.every(p => Math.hypot(p.x - x, p.y - y) > r)
+    const r = rnd(977 + i * 131), c = CITTA[l.id], { vie, presi } = vicini(l)
     if (c) {
-      // i due edifici che si cercano sempre, davanti e in vista: prima loro, poi le case intorno
-      const posto = (lati: number[], w: number, d: number, dove: Pezzo[]) => { for (const q of [0.6, 0.72, 0.48, 0.84, 0.36]) for (const a of lati) { const x = l.x + Math.cos(a) * c.r * q, y = l.y + Math.sin(a) * c.r * q * 0.86, f = piede(x, y, w, d); if (!f.piano || !libera(x, y, w * 0.5 + 0.35) || presi.some(p => Math.hypot(p[0] - x, p[1] - y) < (p[2] + w) * 0.6)) continue; presi.push([x, y, w * 1.05]); dove.push({ loc: i, m: M(x, y, f.m - 0.04, 1, 1, 1) }); return } }
-      if (c.centro) posto([2.2, 1.9, 2.6, 1.57, 3.1, 1.1, 3.6, 0.6, 4.3, 5.2], 1.9, 1.5, centri); if (c.palestra) posto([0.8, 1.1, 0.45, 1.4, 0, 1.8, 5.8, 2.3, 5.2, 4.3], 2.4, 1.8, palestre)
-      const tante = presi.length + c.n
-      for (let t = 0; t < c.n * 16 && presi.length < tante; t++) {
-        const a = r() * 6.283, q = Math.sqrt(r()) * c.r, x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q * 0.86, w = c.lato * (0.82 + r() * 0.36)
-        if (q < (c.vuoto ?? 0.8) || !libera(x, y, w * 0.5 + 0.5) || presi.some(p => Math.hypot(p[0] - x, p[1] - y) < (p[2] + w) * (c.piatti || c.max > 4 ? 0.62 : 0.7))) continue
-        const f = piede(x, y, w); if (f.m <= 0 || (!f.piano && !c.piatti)) continue
-        presi.push([x, y, w])
-        const h = c.min + (c.max - c.min) * Math.pow(r(), 1.5) * (0.35 + (1 - q / c.r) * 0.9), d = w * (0.78 + r() * 0.2), muro = c.muri[Math.floor(r() * c.muri.length)], g = f.m - 0.05
-        case_.push({ loc: i, m: M(x, y, g, w, h, d), c: muro })
-        if (h > 3.6 && r() > 0.35) case_.push({ loc: i, m: M(x, y, g + h, w * 0.62, h * 0.24, d * 0.62), c: muro })
-        else if (h > 2 || c.piatti) { if (!c.piatti) case_.push({ loc: i, m: M(x + w * 0.16, y - d * 0.12, g + h, w * 0.3, 0.2, d * 0.3), c: '#aab4bd' }) }
-        else { const tetto = c.tetti[Math.floor(r() * c.tetti.length)], gira = r() > 0.6, alto = Math.min(w, d) * (0.42 + r() * 0.14); tetti.push({ loc: i, m: M(x, y, g + h - 0.02, (gira ? d : w) * 1.16, alto, (gira ? w : d) * 1.2, gira ? Math.PI / 2 : 0), c: tetto }); if (r() > 0.45) case_.push({ loc: i, m: M(x + w * 0.24, y - d * 0.18, g + h, 0.15, alto * 1.02, 0.15), c: '#b9705a' }) }
+      const vista: Lotto[] = [], scelto = <T,>(v: T[]) => v[Math.floor(r() * v.length)]
+      const entra = (x: number, y: number, m: { w: number; d: number; h: number }, aria = 0.16) => terreno(x, y, m.w, m.d, m.w > 2.8 ? 0.5 : 0.42).piano && sgombra(vie, x, y, m.w, m.d, 0.36) && presi.every(p => Math.abs(p.x - x) > (p.w + m.w) / 2 + aria || Math.abs(p.y - y) > (p.d + m.d) / 2 + (c.fitta ? 0.3 : 0.62))
+        && vista.every(p => y < p.y || y - p.y > (p.d + m.d) / 2 + m.h * 0.95 || Math.abs(p.x - x) > (p.w + m.w) / 2) // davanti a chi si cerca sempre la vista resta aperta
+      const alza = (tipo: string, x: number, y: number, dove: Edificio[], c: string, t: string, s = 1) => { const m = MODELLI[tipo], e: Edificio = { loc: i, tipo, c, t, x, y, w: m.w * s, d: m.d * s, h: m.h * s, porta: (m.porta ?? 0) * s, m: M(x, y, terreno(x, y, m.w * s, m.d * s).su - 0.03, s, s, s) }; presi.push(e); lotti.push(e); dove.push(e); return e }
+      // gli edifici che si cercano sempre, davanti e in vista: prima loro, poi le case intorno
+      const posto = (lati: number[], tipo: string, dove: Edificio[], c0 = '#ffffff', t0 = '#ffffff') => { const m = MODELLI[tipo]; for (const q of [0.55, 0.68, 0.42, 0.8, 0.32, 0.95]) for (const a of lati) { const x = l.x + Math.cos(a) * c.r * q, y = l.y + Math.sin(a) * c.r * q * 0.86; if (!entra(x, y, m)) continue; vista.push(alza(tipo, x, y, dove, c0, t0)); return } for (let k = 0; k < 900; k++) { const a = k * 2.399, q = c.r * 1.25 * Math.sqrt(k / 900), x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q; if (entra(x, y, { ...m, h: 1 })) { vista.push(alza(tipo, x, y, dove, c0, t0)); return } } }
+      if (c.centro) posto([2.2, 1.9, 2.6, 1.57, 3.1, 1.1, 3.6, 0.6, 4.3, 5.2], 'centro', centri)
+      if (c.palestra) posto([0.8, 1.1, 0.45, 1.4, 0, 1.8, 5.8, 2.3, 5.2, 4.3], c.palestra === 'museo' ? 'museo' : 'palestra', palestre, '#f4ede0', c.palestra === 'museo' ? '#8d7a70' : c.palestra)
+      for (const u of c.unici ?? []) posto([4.3, 5.1, 3.7, 5.7, 3.1, 0, 2.4, 0.7, 1.6], u, case_, c.muri[0], c.tetti[0])
+      // le altre in file, come nelle città del gioco: si provano tutti i lotti e si tengono i più centrali
+      const passo = c.fila ?? 2, tot = c.mod.reduce((a, m) => a + m[1], 0), righe = Math.ceil(c.r / passo) + 1, punti: [number, number, number][] = []
+      for (let k = -righe; k <= righe; k++) for (let x = -c.r; x <= c.r; x += 0.15) { const y = k * passo + 0.35, q = Math.hypot(x / c.r, y / (c.r * 0.9)); if (q <= 1) punti.push([l.x + x + (k % 2) * 0.15, l.y + y, q + r() * 0.5]) }
+      let quante = 0; for (const [x, y] of punti.sort((a, b) => a[2] - b[2])) {
+        if (quante >= c.n) break; let g = r() * tot; const nord = (y - l.y) / c.r; let tipo = c.mod.find(m => (g -= m[1]) < 0)?.[0] ?? c.mod[0][0]
+        if (tipo.startsWith('torre') && MODELLI[tipo].h > 3.4 - nord * 5) tipo = nord > 0.35 ? 'palazzina' : 'torre5b' // i più alti stanno dietro
+        const s = 0.94 + r() * 0.1, m = MODELLI[tipo]; if (!entra(x, y, { w: m.w * s, d: m.d * s, h: m.h * s })) continue; alza(tipo, x, y, case_, scelto(c.muri), scelto(c.tetti), s); quante++
       }
     }
+  })
+  // il verde per ultimo, quando ogni edificio ha già il suo posto
+  LUOGHI.forEach((l, i) => {
+    const r = rnd(5077 + i * 131), { vie, presi } = vicini(l), libera = (x: number, y: number, r: number) => vie.every(p => Math.hypot(p.x - x, p.y - y) > r)
+    const lontano = (x: number, y: number, a: number) => presi.every(p => Math.hypot(Math.max(0, Math.abs(p.x - x) - p.w / 2), Math.max(0, Math.abs(p.y - y) - p.d / 2)) > a)
     const f = FORESTE.find(q => q[0] === l.id), n = f ? f[1] : l.k === 'percorso' ? 15 : l.k === 'citta' ? 8 : l.k === 'rovina' && !['desert-resort', 'relic-castle', 'abyssal-ruins'].includes(l.id) ? 10 : 0, sabbia = l.id === 'route-4'
     for (let t = 0, k = 0; t < n * 7 && k < n; t++) {
       const a = r() * 6.283, q = f ? Math.sqrt(r()) * f[2] : 1.8 + r() * 4.2, x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q
-      if (q < (f ? 1.2 : 1.7) || !libera(x, y, 1.15) || LUOGHI.some(o => o !== l && Math.hypot(o.x - x, o.y - y) < 1.9) || presi.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] * 0.6 + 0.45)) continue
+      if (q < (f ? 1.2 : 1.7) || !libera(x, y, 1.15) || LUOGHI.some(o => o !== l && Math.hypot(o.x - x, o.y - y) < 1.9) || !lontano(x, y, 0.75)) continue
       if (l.k === 'citta' && y - l.y > 0.8 && Math.abs(x - l.x) < 5) continue // davanti alle case non si pianta: le coprirebbe
       const g = quota(x, y); if (g < 0.16 || g > 5.5) continue
+      if (presi.some(p => p.h > 1.2 && 'tipo' in p && y > p.y && y - p.y < p.d / 2 + 2.2 && Math.abs(p.x - x) < p.w / 2 + 0.5)) continue // nessuna chioma davanti a una facciata
+      if (l.id === 'lacunosa-town' && Math.abs(Math.hypot(x - l.x, y - l.y) - 4.75) < 1) continue // qui ci sono le mura
       if (l.id === 'giant-chasm' && Math.hypot(x - l.x, y - l.y) > 4) continue
       const s = 0.62 + r() * 0.5, m = M(x, y, g - 0.05, s, s * (0.95 + r() * 0.45), s, r() * 6)
       ;(r() < (sabbia ? 0 : f ? 0.45 : 0.6) ? frondosi : abeti).push({ loc: i, m }); k++
     }
     const ns = l.k === 'grotta' ? 12 : l.k === 'percorso' || l.k === 'rovina' ? 5 : 0
-    for (let t = 0, k = 0; t < ns * 5 && k < ns; t++) { const a = r() * 6.283, q = 1.6 + r() * 4.4, x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q, g = quota(x, y), s = 0.35 + r() * 0.75; if (g < 0.1 || !libera(x, y, 1.1)) continue; sassi.push({ loc: i, m: M(x, y, g - 0.06, s, s * (0.7 + r() * 0.5), s, r() * 6), c: ['#b9b4b2', '#a39e9f', '#c9c0b6'][k % 3] }); k++ }
+    for (let t = 0, k = 0; t < ns * 5 && k < ns; t++) { const a = r() * 6.283, q = 1.6 + r() * 4.4, x = l.x + Math.cos(a) * q, y = l.y + Math.sin(a) * q, g = quota(x, y), s = 0.35 + r() * 0.75; if (g < 0.1 || !libera(x, y, 1.1) || !lontano(x, y, 0.6)) continue; sassi.push({ loc: i, m: M(x, y, g - 0.06, s, s * (0.7 + r() * 0.5), s, r() * 6), c: ['#b9b4b2', '#a39e9f', '#c9c0b6'][k % 3] }); k++ }
   })
-  return { case_, tetti, abeti, frondosi, centri, palestre, sassi }
+  /** È libero, qui? */ const libero = (x: number, y: number, a = 0.15) => lotti.every(p => Math.abs(p.x - x) > p.w / 2 + a || Math.abs(p.y - y) > p.d / 2 + a)
+  return { case_, abeti, frondosi, centri, palestre, sassi, libero }
 }

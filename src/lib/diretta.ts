@@ -12,7 +12,7 @@ import { LENTI, PEZZI, scartoDi, unisci, type Lente, type NomeLento, type NomePe
 import { VUOTO, type Salvataggio } from './stato'
 
 export interface InCampo { id: number; ps: number; psMax: number; liv: number }
-export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean; /** se fosse una lotta in doppio, chi altro c'è: il gioco non lo dice con certezza in tutte le lingue */ forse?: InCampo[] }
+export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean; /** quanti dei suoi stanno ancora in piedi, panchina compresa; il gioco ne fa vedere al più tre per lato */ vivi: number; tanti: boolean; /** se fosse una lotta in doppio, chi altro c'è: il gioco non lo dice con certezza in tutte le lingue */ forse?: InCampo[] }
 export interface Diretta { ponte: boolean; stato: StatoOnda; partita: Partita5 | null; mappa: number; luogo: string | null; lotta: Lotta | null; scarto: number | null; indirizzi: string[] }
 const NIENTE: Diretta = { ponte: false, stato: 'cerco', partita: null, mappa: 0, luogo: null, lotta: null, scarto: null, indirizzi: [] }
 export const useDiretta = create<Diretta>(() => NIENTE)
@@ -26,8 +26,12 @@ export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }
   const piu = d.getUint8(2), insieme = lati[2].length > 0 || lati[3].length > 0, quanti = insieme || !certa || piu < 1 || piu > 3 ? 1 : Math.min(piu + 1, 3)
   const pulito = (l: (InCampo & { finto: boolean })[], da = 0, a = quanti) => l.slice(da, a).filter(c => NOTE.has(c.id) && !c.finto).map(({ finto: _, ...c }) => { void _; return c }) // chi usa Illusione non si tradisce
   const forse = certa || insieme || lati[0].length < 2 ? [] : pulito(lati[1], 1, 2)
-  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])], solo: lati[1].length === 1 && !lati[3].length, ...(forse.length ? { forse } : {}) }
+  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])], solo: lati[1].length === 1 && !lati[3].length, vivi: [...lati[1], ...lati[3]].filter(c => c.ps > 0).length, tanti: lati[1].length > 2, ...(forse.length ? { forse } : {}) }
 }
+/** La memoria del gioco a volte conserva l'ultima lotta anche dopo la fine: una volta dichiarata conclusa, la stessa identica scena non conta più. */
+let conclusa: string | null = null
+const firma = (l: Lotta) => l.suo.map(x => [x.id, x.psMax, x.liv, x.ps].join()).join(';')
+export function concludi() { const d = useDiretta.getState(); if (!d.lotta) return; conclusa = firma(d.lotta); useDiretta.setState({ lotta: null }) }
 /** Traduce un'onda. Se la memoria era a metà di una scrittura restano validi i dati di prima. */
 export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
   const base = { ...NIENTE, ponte: true, stato: o.stato, scarto: o.orologio && scartoDi(o.orologio), indirizzi: o.indirizzi }
@@ -37,7 +41,8 @@ export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
   try {
     const d = new Uint8Array(DIM); for (const k of Object.keys(PEZZI) as NomePezzo[]) d.set(byte(o.pezzi[k]).subarray(0, PEZZI[k].lun), PEZZI[k].ini)
     const p = leggiPartita(d); if (!p.intera && prima.partita?.tid === p.tid && prima.partita.nome === p.nome) p.squadra = prima.partita.squadra
-    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, lotta = v ? leggiLotta(v, p.squadra, o.gioco[3] === 'O') : null
+    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, letta = v ? leggiLotta(v, p.squadra, o.gioco[3] === 'O') : null, lotta = letta && conclusa === firma(letta) ? null : letta
+    if (lotta || !letta) conclusa = null
     if (lotta) p.squadra = p.squadra.map(c => { const x = lotta.mio.find(y => y.id === c.id && y.psMax === c.psMax && y.liv === c.liv); return x ? { ...c, ps: x.ps } : c })
     return { ...base, partita: p, mappa, luogo: luogoDiMappa(mappa), lotta }
   } catch { return { ...base, stato: 'titolo' } }

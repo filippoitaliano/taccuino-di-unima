@@ -38,7 +38,7 @@ interface Vista { sez: Sezione; /** la card con le informazioni, sopra la mappa 
 /** Messaggio breve in fondo allo schermo, con un'azione facoltativa per tornare indietro. */
 export interface Avviso { testo: string; azione?: { nome: string; fai: () => void } }
 /** Scene ad altezza d'occhi: incontro in natura, grandezza reale, foto di gruppo, prova di una lotta. */
-export type Vivo = { modo: 'incontro'; loc: string } | { modo: 'gruppo'; loc: string } | { modo: 'vero'; id: number } | { modo: 'diretta'; /** aperta dal taccuino, che poi la richiude */ sola?: boolean } | { modo: 'evolve'; da: number; id: number; nome: string; cromatico: boolean } | { modo: 'lotta'; sfida: Sfida['id'] }
+export type Vivo = { modo: 'incontro'; loc: string } | { modo: 'gruppo'; loc: string } | { modo: 'vero'; id: number } | { modo: 'diretta'; /** aperta dal taccuino, che poi la richiude */ sola?: boolean } | { modo: 'interno'; /** il numero di mappa dell'edificio */ mappa: number } | { modo: 'evolve'; da: number; id: number; nome: string; cromatico: boolean } | { modo: 'lotta'; sfida: Sfida['id'] }
 export const useVista = create<Vista & { vai: (p: Partial<Vista>) => void }>(set => ({ sez: 'viaggio', aperta: false, luogo: null, pkmn: null, sfida: null, voce: null, planetario: false, cinema: null, carta: null, vivo: null, cielo: false, avviso: null, ora: new Date(), dove: null, dal3ds: false, vai: p => set(p.sez && p.aperta === undefined ? { ...p, aperta: true } : p) })) // andare in una sezione apre la card
 /** L'ora di Unima: quella di questo dispositivo, o quella del 3DS quando il taccuino lo segue. */
 let scarto = 0

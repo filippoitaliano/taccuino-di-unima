@@ -1,3 +1,4 @@
+import { QuiDentro } from './ui/QuiDentro'
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { adesso, useStato, useTempo, useVista, type Sezione } from './lib/stato'
 import { musica, suona } from './lib/suoni'
@@ -64,7 +65,7 @@ export function App() {
         <div className="testa" onPointerDown={telefono ? trascina : undefined}><b>{SEZ.find(x => x[0] === v.sez)![1]}</b>{telefono && <i aria-hidden />}<span>{!telefono && <button onClick={() => setPieno(!pieno)}>{pieno ? 'Restringi' : 'Allarga'}</button>}<button aria-label="Chiudi la card" onClick={chiudi}>✕</button></span></div>
         <Aria /><div className="contenuto" ref={pan} key={v.sez}>{s.iniziato && <Sez />}</div>
       </aside>
-      <Filo /><Eventi />{!nascosto && <Aralia dove={dove ?? FERMATE[s.m].luogo} telefono={telefono} />}<Cinema /><CartaAperta />
+      {!nascosto && !(telefono && aperta) && <QuiDentro />}<Filo /><Eventi />{!nascosto && <Aralia dove={dove ?? FERMATE[s.m].luogo} telefono={telefono} />}<Cinema /><CartaAperta />
       <AvvisoBreve />
       {v.planetario && <Suspense fallback={<div className="dalvivo" />}><Planetario /></Suspense>}
       {v.vivo && <Suspense fallback={<div className="dalvivo" />}><Vivo scelta={v.vivo} key={JSON.stringify(v.vivo)} /></Suspense>}

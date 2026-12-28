@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import nomi from '../data/gen/items.json'
 import slug from '../data/gen/itemslug.json'
-import { confrontaEventi, nuoviNelBox, type Evento, type Istantanea } from '../lib/eventi'
+import { confrontaEventi, nuoviNelBox, raduna, type Evento, type Istantanea } from '../lib/eventi'
 import type { Creatura } from '../lib/gen5'
 import { aCheServe, urlOggetto } from '../lib/oggetti'
 import { macchina } from '../lib/borsa'
@@ -28,6 +28,14 @@ describe('che cosa è appena successo', () => {
     const male = ist({ squadra: [cr(1, 498, { ps: 5 })] }); expect(chiavi(confrontaEventi(male, ist(), gia))).toEqual(['cura'])
     expect(confrontaEventi(male, ist({ borsa: [[17, 1], [4, 5]] }), gia)).toEqual([]); expect(confrontaEventi(male, ist({ lotta: true }), gia)).toEqual([])
   })
+})
+describe('il riepilogo dei livelli', () => {
+  const c = (pid: number, liv: number) => ({ pid, id: 498, liv }) as unknown as Creatura
+  it('raccoglie livelli, mosse di chi è salito e premio, e lascia il resto com’era', () => {
+    const l: Evento[] = [{ k: 'mossa', c: c(1, 9), mossa: 52 }, { k: 'livello', c: c(1, 9), da: 8, su: [2, 1, 1, 1, 0, 1] }, { k: 'livello', c: c(2, 7), da: 6, su: [1, 0, 0, 0, 0, 1] }, { k: 'mossa', c: c(3, 5), mossa: 33 }, { k: 'ko', c: c(3, 5) }, { k: 'premio', n: 120 }], q = raduna(l)
+    expect(q.map(e => e.k)).toEqual(['crescita', 'mossa', 'ko']); const g = q[0] as Extract<Evento, { k: 'crescita' }>; expect(g.v.map(x => [x.c.pid, x.da, x.mosse])).toEqual([[1, 8, [52]], [2, 6, []]]); expect(g.premio).toBe(120)
+  })
+  it('senza livelli non cambia niente', () => { const l: Evento[] = [{ k: 'premio', n: 80 }, { k: 'cura' }]; expect(raduna(l)).toBe(l) })
 })
 describe('gli oggetti', () => {
   const ids = Object.keys(nomi).map(Number)

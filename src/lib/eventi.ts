@@ -12,6 +12,7 @@ export type Evento =
   | { k: 'evolve'; c: Creatura; da: number }
   | { k: 'livello'; c: Creatura; da: number; /** di quanto sono salite le statistiche */ su: number[] }
   | { k: 'mossa'; c: Creatura; mossa: number }
+  | { k: 'crescita'; v: Crescita[]; /** quanto si è vinto nella stessa lotta */ premio: number }
   | { k: 'ko'; c: Creatura }
   | { k: 'stremati' }
   | { k: 'cura' }
@@ -19,6 +20,7 @@ export type Evento =
   | { k: 'dex'; id: number }
   | { k: 'ora'; momento: Momento }
   | { k: 'stagione'; stagione: number }
+export interface Crescita { c: Creatura; da: number; su: number[]; mosse: number[] }
 export interface Cosa { id: number; n: number; /** quanti ne hai adesso */ tot: number }
 /** Un istante della partita, con ciò che serve al confronto. */
 export interface Istantanea { tid: number; nome: string; /** minuti di gioco */ tempo: number; borsa: Borsa; soldi: number; squadra: Creatura[]; presi: number[]; /** tra questo istante e il precedente c'è stata una lotta */ lotta: boolean }
@@ -51,11 +53,17 @@ export function confrontaEventi(a: Istantanea | null, b: Istantanea, gia: Readon
   if (b.lotta && b.soldi > a.soldi) out.push({ k: 'premio', n: b.soldi - a.soldi })
   return out
 }
+/** Chi è salito di livello si festeggia insieme, con le mosse imparate e il premio: una schermata sola invece di una fila di avvisi. */
+export function raduna(l: Evento[]): Evento[] {
+  const su = l.flatMap(e => (e.k === 'livello' ? [e] : [])); if (!su.length) return l
+  const chi = new Set(su.map(e => e.c.pid)), premio = l.reduce((t, e) => t + (e.k === 'premio' ? e.n : 0), 0)
+  return [{ k: 'crescita', v: su.map(e => ({ c: e.c, da: e.da, su: e.su, mosse: l.flatMap(x => (x.k === 'mossa' && x.c.pid === e.c.pid ? [x.mossa] : [])) })), premio }, ...l.filter(e => e.k !== 'livello' && e.k !== 'premio' && !(e.k === 'mossa' && chi.has(e.c.pid)))]
+}
 /** Chi è comparso nei Box senza essere mai passato dalla squadra. */
 export const nuoviNelBox = (dentro: (Creatura & { box: number })[], nomi: string[], gia: ReadonlySet<number>, presi: ReadonlySet<number>): Evento[] => dentro.filter(c => !c.uovo && !gia.has(c.pid)).map(c => ({ k: 'preso', c, nuovo: !presi.has(c.id), box: nomi[c.box] ?? null }))
 
 /** Le cose grandi si guardano una alla volta; le piccole scorrono di lato. */
-export const GRANDI = new Set<Evento['k']>(['oggetti', 'preso', 'nato', 'evolve'])
+export const GRANDI = new Set<Evento['k']>(['oggetti', 'preso', 'nato', 'evolve', 'crescita'])
 export interface Voce { n: number; e: Evento; t: number }
 let conta = 0
 export const useCoda = create<{ grandi: Voce[]; piccole: Voce[] }>(() => ({ grandi: [], piccole: [] }))

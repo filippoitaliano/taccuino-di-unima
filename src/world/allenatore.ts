@@ -10,7 +10,7 @@ const rotondo = (r: number, sx: number, sy: number, sz: number, x: number, y: nu
 const tubo = (a: number, b: number, h: number, x: number, y: number, z = 0) => new THREE.CylinderGeometry(a, b, h, 12).translate(x, y, z)
 const PELLE = '#f7cda8', SCURO = '#2c2a33'
 /** Ogni parte ha l'origine nella sua giuntura, così le basta ruotare. */
-function parti(e: Eroe): Record<'testa' | 'busto' | 'braccio' | 'gamba', Parte[]> {
+export function parti(e: Eroe): Record<'testa' | 'busto' | 'braccio' | 'gamba', Parte[]> {
   const occhi: Parte[] = [-1, 1].flatMap(s => [[rotondo(0.055, 0.8, 1.35, 0.5, s * 0.135, 0.27, 0.325), SCURO, true], [rotondo(0.018, 1, 1, 1, s * 0.135 + 0.015, 0.31, 0.352), '#ffffff', true]] as Parte[])
   const viso: Parte[] = [[rotondo(0.36, 1, 0.95, 0.96, 0, 0.33, 0), PELLE, true], ...occhi]
   if (e === 'm') return {
@@ -60,7 +60,7 @@ export class Allenatore {
   dietro(d: number): { x: number; y: number; h: number } { let qui: { x: number; y: number; h: number } = this; for (let i = this.scia.length - 1; i >= 0; i--) { const p = this.scia[i], s = Math.hypot(p.x - qui.x, p.y - qui.y); if (s >= d) { const k = d / s; return { x: qui.x + (p.x - qui.x) * k, y: qui.y + (p.y - qui.y) * k, h: qui.h + (p.h - qui.h) * k } } d -= s; qui = p } return { x: qui.x, y: qui.y, h: qui.h } }
   /** Va in un luogo: a piedi se è vicino, con un balzo se è lontano. */
   vai(id: string, aperto: (id: string) => boolean, subito: boolean) {
-    this.aperto = aperto; const l = LUOGHI.find(q => q.id === id)!, qui = posa(this.centro(id) ?? l), era = this.loc; if (era === id && !subito) return; this.loc = id
+    this.aperto = aperto; const l = LUOGHI.find(q => q.id === id)!, qui = posa(this.centro(id) ?? l), era = this.loc; if (era === id && !subito) return; this.loc = id; this.porta = null
     if (subito || !era) { this.fila = []; this.fuori = []; this.meta = null; this.salto = 0; this.metti(qui); return }
     const via = this.meta ? null : cammino(era, id, aperto)
     if (!via) { this.fila = []; this.fuori = []; this.meta = qui; this.salto = Math.max(this.salto, 0.001); return }
@@ -68,7 +68,10 @@ export class Allenatore {
     const resto = this.fila.length && !this.spasso ? this.fila : [...this.fuori].reverse(); this.fila = [...resto, ...via]; this.fuori = []; this.spasso = false
     let L = 0, a: { x: number; y: number } = this; for (const p of this.fila) { L += Math.hypot(p.x - a.x, p.y - a.y); a = p } this.passoV = THREE.MathUtils.clamp(L / 6, 2, 6)
   }
-  private spasso = false
+  private spasso = false; private porta: { p: Punto; dentro: boolean; k: number } | null = null
+  /** Entra da una porta e sparisce dietro; con null torna fuori. */
+  entra(p: { x: number; y: number } | null) { if (!p) { if (this.porta) this.porta.dentro = false; return } if (this.porta?.dentro && this.porta.p.x === p.x && this.porta.p.y === p.y) return; if (this.meta || (this.fila.length && !this.spasso)) return; const q = posa(p); this.porta = { p: q, dentro: true, k: this.porta?.k ?? 0 }; this.fila = []; this.passoV = 2 }
+  get nascosto() { return !!this.porta && this.porta.k > 0.5 }
   /** Dove passa la strada in quel luogo: sui ponti è l'impalcato, non l'acqua sotto. */
   private centro(id: string) { return VIE.get(id)?.[0]?.[1][0] }
   /** Da fermi, ogni tanto due passi avanti e indietro lungo una strada del posto. */
@@ -77,6 +80,9 @@ export class Allenatore {
     const [, l] = vie[Math.floor(Math.random() * vie.length)], n = Math.floor(Math.random() * 4), su = l.slice(0, n + 1).filter(p => !p.mare); this.fila = [...[...this.fuori].reverse(), ...su]; this.fuori = su; this.spasso = true; this.passoV = 1.25
   }
   passo(dt: number, t: number, dist: number, calmo: boolean) {
+    const u = this.porta; if (u) { // verso la porta, poi dentro; e il contrario quando si esce
+      const arrivato = Math.hypot(u.p.x - this.x, u.p.y - this.y) < 0.12; if (u.dentro) { if (!arrivato && !this.fila.length) { if (calmo) this.metti(u.p); else { this.fila = [u.p]; this.fuori = [u.p]; this.spasso = true } } if (arrivato) u.k = Math.min(1, u.k + dt * 3.2) } else { u.k = Math.max(0, u.k - dt * 3.2); if (!u.k) { this.porta = null; this.attesa = 1.2 } }
+    }
     if (calmo && (this.fila.length || this.meta)) { this.metti(this.meta ?? this.fila[this.fila.length - 1]); this.fila = []; this.fuori = []; this.meta = null; this.salto = 0 }
     if (this.salto > 0) { this.salto += dt / 0.55; if (this.salto >= 1 && this.meta) { this.metti(this.meta); this.meta = null } if (this.salto >= 2) this.salto = 0 }
     let avanza = this.salto ? 0 : this.passoV * dt; this.cammina = this.fila.length > 0 && !this.salto
@@ -84,9 +90,9 @@ export class Allenatore {
       const p = this.fila[0], dx = p.x - this.x, dy = p.y - this.y, d = Math.hypot(dx, dy); if (d > 0.02) this.verso = Math.atan2(dx, dy)
       if (d <= avanza) { this.x = p.x; this.y = p.y; this.h = p.h; avanza -= d; this.fila.shift() } else { const k = avanza / d; this.x += dx * k; this.y += dy * k; const q = quota(this.x, this.y), dritto = this.h + (p.h - this.h) * k, u = this.scia[this.scia.length - 1]; if (!u || Math.hypot(u.x - this.x, u.y - this.y) > 0.4) { this.scia.push({ x: this.x, y: this.y, h: this.h, mare: false }); if (this.scia.length > 24) this.scia.shift() } this.h = q > 0 && Math.abs(q - dritto) < 0.5 ? q : dritto; avanza = 0 }
     }
-    if (!this.cammina && !calmo && this.loc && !this.salto) { this.attesa -= dt; if (this.attesa < 0) { this.attesa = 5 + Math.random() * 7; this.gironzola() } }
-    const sc = THREE.MathUtils.clamp(dist / 26, 0.8, 2.8), via = this.salto ? Math.abs(1 - this.salto) : 1, acqua = quota(this.x, this.y) <= 0 && this.h < 0.4; this.mare += ((acqua ? 1 : 0) - this.mare) * Math.min(1, dt * 7)
-    const v = this.g.position.copy(inScena(this.x, this.y, this.h)); v.y += (1 - via) * 5 * (this.salto ? 1 : 0) + (acqua ? Math.sin(t * 2) * 0.05 : 0); this.g.scale.setScalar(Math.max(0.0001, sc * via))
+    if (!this.cammina && !calmo && this.loc && !this.salto && !this.porta) { this.attesa -= dt; if (this.attesa < 0) { this.attesa = 5 + Math.random() * 7; this.gironzola() } }
+    const sc = THREE.MathUtils.clamp(dist / 26, 0.8, 2.8), via = (this.salto ? Math.abs(1 - this.salto) : 1) * (1 - (this.porta?.k ?? 0)), acqua = quota(this.x, this.y) <= 0 && this.h < 0.4; this.mare += ((acqua ? 1 : 0) - this.mare) * Math.min(1, dt * 7)
+    const v = this.g.position.copy(inScena(this.x, this.y, this.h)); v.y += (this.salto ? (1 - via) * 5 : 0) + (acqua ? Math.sin(t * 2) * 0.05 : 0); this.g.scale.setScalar(Math.max(0.0001, sc * via))
     let giro = this.verso - this.g.rotation.y; giro = Math.atan2(Math.sin(giro), Math.cos(giro)); this.g.rotation.y += this.salto ? dt * 14 : giro * Math.min(1, dt * 9)
     this.barca.scale.setScalar(Math.max(0.0001, this.mare)); const p = this.pezzi, piedi = this.cammina && this.mare < 0.5; if (piedi) this.fase += dt * (5 + (this.passoV / sc) * 1.7); const o = piedi ? Math.sin(this.fase) : 0, m = (k: string, r: number) => { p[k].rotation.x += (r - p[k].rotation.x) * Math.min(1, dt * 16) }
     m('gambaS', o * 0.75); m('gambaD', -o * 0.75); m('braccioS', -o * 0.8); m('braccioD', o * 0.8); p.braccioS.rotation.z = 0.16; p.braccioD.rotation.z = -0.16

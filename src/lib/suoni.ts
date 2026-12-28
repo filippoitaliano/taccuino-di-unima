@@ -75,6 +75,11 @@ export const suona = {
   scossa: () => { if (attivo && ctx) { nota(420, ctx.currentTime, 0.07, 0.1, 'square', 0.002, true); nota(300, ctx.currentTime + 0.12, 0.07, 0.08, 'square', 0.002, true) } },
   preso: () => { if (attivo && ctx) [72, 76, 79, 84, 83, 84, 88].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.1, 0.6, 0.09)) },
   fuori: () => { if (attivo && ctx) [60, 66, 72].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.05, 0.2, 0.08, 'sawtooth', 0.004, true)) },
+  posa: (i = 0) => { if (attivo && ctx) nota(hz([64, 67, 71, 74, 78, 81][i % 6]), ctx.currentTime, 0.3, 0.07) },
+  cura: () => { if (attivo && ctx) { const t = ctx.currentTime; [57, 64, 69, 73].forEach((n, i) => nota(hz(n), t + i * 0.04, 2.3, 0.035)); for (let i = 0; i < 10; i++) nota(hz([85, 88, 93][i % 3]), t + 0.15 + i * 0.22, 0.2, 0.028) } },
+  guariti: () => { if (attivo && ctx) [69, 73, 76, 81, 85].forEach((n, i) => nota(hz(n), ctx!.currentTime + [0, 0.1, 0.2, 0.36, 0.5][i], 0.8, 0.075)) },
+  porta: () => { if (attivo && ctx) { soffio(ctx.currentTime, 0.35, 0.05, 1200, 0.08); [76, 83].forEach((n, i) => nota(hz(n), ctx!.currentTime + 0.12 + i * 0.13, 0.5, 0.05)) } },
+  treno: () => { if (attivo && ctx) { soffio(ctx.currentTime, 2.4, 0.2, 260, 0.9); for (let i = 0; i < 7; i++) nota(95, ctx.currentTime + i * (0.16 + i * 0.03), 0.06, 0.05, 'square', 0.002, true) } },
   ciao: () => { if (attivo && ctx) [79, 76, 84].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.085, 0.24, 0.05)) },
   no: () => { if (attivo && ctx) nota(170, ctx.currentTime, 0.18, 0.09, 'sawtooth', 0.004, true) },
 }

@@ -11,6 +11,8 @@ import { Allenatore, type Eroe } from './allenatore'
 import { accendiVetri, vestiCase, vestiTerra, vestiTetti } from './trame'
 import { Pellicola } from './pellicola'
 import { Fauna } from './fauna'
+import type { Posto } from '../lib/edifici'
+import { ingombri, Passanti } from './passanti'
 import { Lampioni, Viavai, animaMare, batuffolo, ciuffo, ventila } from './vita'
 import { GRIGIO, type Meteo, type Momento } from '../lib/tempo'
 
@@ -117,7 +119,7 @@ export class Mondo {
 
     // chi gioca, con un cerchio ai piedi per ritrovarlo da lontano
     this.anello = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e0402f', transparent: true, depthWrite: false }))
-    this.scena.add(this.io.g, this.anello)
+    this.scena.add(this.io.g, this.anello, this.gente.g)
 
     // fogli nascosti
     const carta = mat('#ffffff', { side: THREE.DoubleSide, emissive: C('#ffd76a'), emissiveIntensity: 0.5 })
@@ -173,6 +175,13 @@ export class Mondo {
     const f = luogo(n.dove ?? FERMATE[n.m].luogo); this.io.veste(n.eroe); this.io.vai(f.id, id => { const k = LUOGHI.findIndex(l => l.id === id); return this.bersaglio[k] === 1 }, subito || this.titolo)
     this.fogli.forEach(x => { x.o.visible = !n.trovati.includes(x.id) && this.bersaglio[x.l] === 1 })
     if (n.m !== p.m || n.rete !== p.rete || n.compagno !== p.compagno || n.dove !== p.dove || n.tutto !== p.tutto || stag || subito) this.fauna.imposta(n.tutto ? FERMATE.length - 1 : n.m, n.stagione, n.rete, i => this.bersaglio[i] === 1, n.compagno ? { id: n.compagno, x: f.x + 1.6, y: f.y + 2.2 } : null)
+  }
+  private gente = new Passanti(); private dove_: { loc: string; tipo: Posto | null } | null = null
+  /** Chi gioca è entrato in un edificio: sul plastico cammina fino alla porta giusta, o a una casa qualunque se non si sa quale. */
+  dentro(q: { loc: string; tipo: Posto | null } | null) { this.dove_ = q; if (!q) this.io.entra(null) }
+  private bussa() {
+    const q = this.dove_; if (!q || this.stato.dove !== q.loc) return; const i = LUOGHI.findIndex(l => l.id === q.loc), l = LUOGHI[i], [case_, , centri, palestre] = this.edifici.map(k => this.ist[k].pezzi.filter(p => p.loc === i)), v = q.tipo === 'centro' && centri.length ? centri : (q.tipo === 'palestra' || q.tipo === 'museo') && palestre.length ? palestre : case_.length ? case_ : centri; if (!v.length) return
+    const d = (p: Pezzo) => Math.hypot(p.m.elements[12] + W / 2 - l.x, p.m.elements[14] + H / 2 - l.y), p = [...v].sort((a, b) => d(a) - d(b))[0], e = p.m.elements; this.io.entra({ x: e[12] + W / 2, y: e[14] + H / 2 + (p.c ? Math.hypot(e[8], e[10]) * 0.5 : 0.75) + 0.12 })
   }
   set effetti(v: boolean) { this.film.accesa = v; this.misura() }
   private sporco = true
@@ -303,6 +312,7 @@ export class Mondo {
 
     this.onde.forEach((m, i) => { m.opacity = (0.62 - i * 0.12) * (0.62 + 0.38 * Math.sin(t * 0.9 - i * 1.1)) })
     const vista = this.cam.position.distanceTo(this.ctl.target); this.io.passo(dt, t, vista, this.calmo); this.io.g.visible = this.anello.visible = !this.titolo; const sc = THREE.MathUtils.clamp(vista / 46, 0.7, 2.2)
+    if (this.dove_) this.bussa(); const qui = this.stato.dove ?? FERMATE[this.stato.m].luogo, j = LUOGHI.findIndex(l => l.id === qui); this.gente.citta(!this.titolo && !this.calmo && LUOGHI[j].k === 'citta' && this.apre[j] > 0.98 ? qui : null, ingombri(this.edifici.filter((_, k) => k !== 1).flatMap(k => this.ist[k].pezzi), j, W, H), this.w < 700 ? 5 : 8); if (!this.calmo) this.gente.passo(dt, THREE.MathUtils.clamp(vista / 26, 0.8, 2.8), this.io); this.gente.g.visible = !this.titolo && vista < 90
     this.fauna.guida = this.io.dietro(1.25 * (this.io.g.scale.x || 1))
     const pu = (t * 0.4) % 1; this.anello.position.copy(this.io.g.position).setY(this.io.h + 0.1); this.anello.scale.setScalar((0.5 + pu * 1.3) * sc); (this.anello.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - pu)
     this.corri(dt, t); this.fogli.forEach((x, i) => { x.o.rotation.y = t * 1.1 + i; x.o.position.y += Math.sin(t * 2 + i) * 0.0025; x.o.scale.setScalar(sc * 0.9) })

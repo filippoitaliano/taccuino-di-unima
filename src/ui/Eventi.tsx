@@ -44,19 +44,31 @@ function Arrivato({ e, fai }: { e: Extract<Evento, { k: 'preso' | 'nato' }>; fai
     {e.k === 'preso' && e.nuovo && d.u !== null && <div className="album"><Barra v={presi} max={UNIMA.length} c="#ffd34d" /><small>Nuovo nel Pokédex: {presi} su {UNIMA.length}</small></div>}
     <div className="scelte centro"><button className="primario" onClick={() => fai(() => useVista.getState().vai({ carta: { c, dove: box } }))}>Guarda la sua carta</button><button onClick={() => fai(() => useVista.getState().vai({ vivo: { modo: 'vero', id: c.id } }))}>Vedilo dal vivo</button><button onClick={() => fai(() => {})}>Continua</button></div></>
 }
-const titolo = (e: Evento) => (e.k === 'oggetti' ? (e.soldi ? 'Hai comprato' : 'Hai ottenuto') : e.k === 'nato' ? 'È nato!' : e.k === 'evolve' ? 'Si è evoluto' : e.k === 'preso' ? (e.c.cromatico ? 'Un cromatico!' : e.nuovo ? 'Preso! È nuovo' : 'Preso!') : '')
-const tinta = (e: Evento) => (e.k === 'oggetti' ? (tipoMacchina(e.cose[0].id) !== null ? TINTE[tipoMacchina(e.cose[0].id)!] : '#f0a93a') : 'c' in e ? TINTE[specie(e.c.id).t[0]] : '#f0a93a')
+/** La squadra è cresciuta: chi è salito, di quanto, che cosa ha imparato, e quanto manca al prossimo passo. */
+function Cresciuti({ e, fai }: { e: Extract<Evento, { k: 'crescita' }>; fai: (f: () => void) => void }) {
+  const uno = e.v.length === 1, carta = (c: Creatura) => fai(() => useVista.getState().vai({ carta: { c, dove: null } }))
+  return <><ul className={'cresciuti' + (uno ? ' uno' : '')}>{e.v.map(({ c, da, su, mosse }, i) => { const pro = prossime(c), ev = pro.evolve
+    return <li key={c.pid} style={{ '--i': i, '--suo': TINTE[specie(c.id).t[0]] } as CSSProperties}><div className="salto"><Ritratto id={c.id} modo="vivo" cromatico={c.cromatico} /></div>
+      <div className="come"><h2>{chiamalo(c)}</h2><p className="scala"><span>Lv. {da}</span><i aria-hidden>→</i><b className="cifra">{c.liv}</b></p>
+        <dl className="aumenti">{su.map((x, k) => <div key={k} className={x > 0 ? 'su' : ''}><dt>{STAT[k]}</dt><dd>{c.st[k]}{x > 0 && <em>+{x}</em>}</dd></div>)}</dl>
+        {mosse.map(m => <p key={m} className="nuova"><span>Impara</span> <b>{MOSSE[m]?.[0] ?? 'una mossa nuova'}</b>{MOSSE[m] && <Tipo t={MOSSE[m][1]} />}</p>)}
+        <div className="verso"><Barra v={crescita(c).fatta} max={1} c="#6fd3ff" /><small>{ev && ev.liv - c.liv <= 3 ? (ev.liv > c.liv ? `Si evolve al livello ${ev.liv}: ci siamo quasi!` : 'È pronto a evolversi!') : `Verso il livello ${Math.min(100, c.liv + 1)}`}</small></div></div></li> })}</ul>
+    {e.premio > 0 && <p className="nota">E hai vinto {e.premio.toLocaleString('it-IT')} ₽.</p>}
+    <div className="scelte centro"><button className="primario" onClick={() => fai(() => {})}>Avanti!</button>{uno && <button onClick={() => carta(e.v[0].c)}>Guarda la sua carta</button>}</div></>
+}
+const titolo = (e: Evento) => (e.k === 'crescita' ? (e.v.length > 1 ? 'La squadra cresce!' : 'Sale di livello!') : e.k === 'oggetti' ? (e.soldi ? 'Hai comprato' : 'Hai ottenuto') : e.k === 'nato' ? 'È nato!' : e.k === 'evolve' ? 'Si è evoluto' : e.k === 'preso' ? (e.c.cromatico ? 'Un cromatico!' : e.nuovo ? 'Preso! È nuovo' : 'Preso!') : '')
+const tinta = (e: Evento) => (e.k === 'crescita' ? TINTE[specie(e.v[0].c.id).t[0]] : e.k === 'oggetti' ? (tipoMacchina(e.cose[0].id) !== null ? TINTE[tipoMacchina(e.cose[0].id)!] : '#f0a93a') : 'c' in e ? TINTE[specie(e.c.id).t[0]] : '#f0a93a')
 
 /** Una cosa grande alla volta, al centro. Se ne va da sola; se la tocchi o la guardi col mouse, aspetta. */
 function Grande({ v }: { v: Voce }) {
-  const e = v.e, [ferma, setFerma] = useState(false), [via, setVia] = useState(false), dura = e.k === 'oggetti' ? 6500 : 9500, resta = useRef(dura)
+  const e = v.e, [ferma, setFerma] = useState(false), [via, setVia] = useState(false), dura = e.k === 'oggetti' ? 6500 : e.k === 'crescita' ? 9000 + e.v.length * 1500 : 9500, resta = useRef(dura)
   const esci = (f: () => void) => { suona.tic(); setVia(true); setTimeout(() => { togliVoce(v.n); f() }, 220) }
-  useEffect(() => { if (e.k === 'oggetti') suona.foglio(); else { suona.preso(); if ('c' in e) verso(e.c.id) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (e.k === 'oggetti') suona.foglio(); else if (e.k === 'crescita') { suona.guariti(); verso(e.v[0].c.id) } else { suona.preso(); if ('c' in e) verso(e.c.id) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ferma || via) return; const t0 = Date.now(), t = setTimeout(() => { setVia(true); setTimeout(() => togliVoce(v.n), 260) }, resta.current); return () => { clearTimeout(t); resta.current = Math.max(1500, resta.current - (Date.now() - t0)) } }, [ferma, via, v.n])
   useEffect(() => { const f = (k: KeyboardEvent) => { if (k.key === 'Escape') { k.stopImmediatePropagation(); esci(() => {}) } }; addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true) }) // eslint-disable-line react-hooks/exhaustive-deps
   return <div className={'evento' + (via ? ' via' : '')} style={{ '--luce': tinta(e) } as CSSProperties} onClick={x => { if (x.target === x.currentTarget) esci(() => {}) }}><i className="raggi" aria-hidden />
-    <div className="premio" role="status" onPointerEnter={x => { if (x.pointerType === 'mouse') setFerma(true) }} onPointerLeave={() => setFerma(false)}><p className="sopra">{titolo(e)}</p>
-      {e.k === 'oggetti' ? <Oggetti cose={e.cose} soldi={e.soldi} fai={esci} /> : e.k === 'preso' || e.k === 'nato' ? <Arrivato e={e} fai={esci} /> : e.k === 'evolve' ? <><div className="gloria grande"><Ritratto id={e.c.id} modo="vivo" cromatico={e.c.cromatico} /></div><h2>{specie(e.c.id).n}</h2><p>{specie(e.da).n} si è evoluto.</p><div className="scelte centro"><button className="primario" onClick={() => esci(() => useVista.getState().vai({ vivo: { modo: 'vero', id: e.c.id } }))}>Vedilo dal vivo</button></div></> : null}
+    <div className={'premio' + (e.k === 'crescita' ? ' largo' : '')} role="status" onPointerEnter={x => { if (x.pointerType === 'mouse') setFerma(true) }} onPointerLeave={() => setFerma(false)}><p className="sopra">{titolo(e)}</p>
+      {e.k === 'crescita' ? <Cresciuti e={e} fai={esci} /> : e.k === 'oggetti' ? <Oggetti cose={e.cose} soldi={e.soldi} fai={esci} /> : e.k === 'preso' || e.k === 'nato' ? <Arrivato e={e} fai={esci} /> : e.k === 'evolve' ? <><div className="gloria grande"><Ritratto id={e.c.id} modo="vivo" cromatico={e.c.cromatico} /></div><h2>{specie(e.c.id).n}</h2><p>{specie(e.da).n} si è evoluto.</p><div className="scelte centro"><button className="primario" onClick={() => esci(() => useVista.getState().vai({ vivo: { modo: 'vero', id: e.c.id } }))}>Vedilo dal vivo</button></div></> : null}
       <i className="conto" style={{ animationDuration: dura + 'ms', animationPlayState: ferma ? 'paused' : 'running' }} aria-hidden /></div></div>
 }
 

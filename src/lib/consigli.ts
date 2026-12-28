@@ -8,7 +8,8 @@ import { migliore, mosseConsigliate } from './lotta'
 import type { Creatura, Partita5 } from './gen5'
 
 /** Se quel Pokémon vive proprio lì, può essere selvatico. */
-export const vive = (id: number, loc: string | null, stagione: number, m: number) => !!loc && (abitanti(loc, 30, stagione).some(x => x.id === id) || UNICI.some(u => u[0] === id && u[1] === loc && u[2] <= m))
+/** Con `liv` conta anche il livello: chi è fuori misura per quel posto viaggia con un allenatore. */
+export const vive = (id: number, loc: string | null, stagione: number, m: number, liv?: number) => !!loc && (abitanti(loc, 30, stagione).some(x => x.id === id && (liv === undefined || (liv >= x.a && liv <= x.b))) || UNICI.some(u => u[0] === id && u[1] === loc && u[2] <= m))
 export interface Colpo { c: Creatura; mossa: number; colpi: number }
 /** I colpi che lo stendono prima, uno per compagno. */
 export function colpiMigliori(n: InCampo, squadra: Creatura[], quanti = 3): Colpo[] {

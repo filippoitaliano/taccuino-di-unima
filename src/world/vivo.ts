@@ -4,6 +4,11 @@ import * as THREE from 'three'
 import { specie } from '../lib/dati'
 import { GRIGIO, type Meteo, type Momento } from '../lib/tempo'
 import { TINTE } from '../ui/tinte'
+import type { Posto } from '../lib/edifici'
+import { colorate, type Parte } from './paese'
+import { Figura, GENTE, partiDi, spalti, type Aspetto } from './gente'
+import { arreda, sala, type Arredo } from './interni'
+import { parti, type Eroe } from './allenatore'
 import { alberoGeo, unisci } from './oggetti'
 import { Pellicola } from './pellicola'
 import { Pupazzo, prendiFoglio, type Posa } from './pupazzi'
@@ -26,7 +31,9 @@ const rnd = (s: number) => () => { s = (s * 16807) % 2147483647; return (s - 1) 
 const fiore = () => { const s = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, q = 0.034 + 0.034 * Math.abs(Math.sin(a * 2.5)); if (i) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(q, 0) } return new THREE.ShapeGeometry(s) }
 const dolce = (t: number) => t * t * (3 - 2 * t), stretto = (x: number) => Math.min(1, Math.max(0, x))
 const mat = (c: THREE.ColorRepresentation, o: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true, ...o })
-export interface Scenario { bioma: Bioma; stagione: number; momento: Momento; seme?: number; tipo?: number; meteo: Meteo }
+/** Le città piccole, dove si lotta in piazza fra le case e non fra i palazzi. */
+const PAESI = new Set(['nuvema-town', 'accumula-town', 'striaton-city', 'nacrene-city', 'mistralton-city', 'icirrus-city', 'lacunosa-town', 'undella-town', 'anville-town'])
+export interface Scenario { bioma: Bioma; stagione: number; momento: Momento; seme?: number; tipo?: number; meteo: Meteo; /** dentro a un edificio */ posto?: Posto; loc?: string }
 interface Attore { p: Pupazzo; id: number; x: number; z: number; t: number; posa: Posa; vx: number; via: number; base: number }
 interface Azione { t: number; dur: number; f: (k: number, dt: number) => void; fine?: () => void }
 
@@ -37,6 +44,7 @@ export class Vivo {
   private attori: Attore[] = []; private azioni: Azione[] = []; private aria?: { o: THREE.Points; v: Float32Array; k: string }; private coriandoli: THREE.InstancedMesh; private cor: { p: THREE.Vector3; v: THREE.Vector3; r: number; g: number; vita: number }[] = []
   private punta = { x: 0, y: 0 }; private ang = 0; private angV = 0; private su = 0; private vista = { d: 9.4, h: 1.75, my: 1.25, x: 0, mx: 0 }; private meta = { ...this.vista }; private scosso = 0
   private sotto = 0; private lampi = false; private emi0 = 1; private lampo = 0; suTuono: (() => void) | null = null; private vivo = true; private t0 = 0; private t = 0; private lento = 0; private dpr = 1; private w = 1; private h = 1; private tinta = new THREE.Color(1, 1, 1); private riflesso = false; private scenario?: Scenario; private anima: ((t: number) => void)[] = []; private M = new THREE.Matrix4(); private palla: THREE.Group; private regolo = new THREE.Group()
+  /** la stanza in cui ci si trova, con chi ci lavora; e chi è venuto in visita */ arredo: Arredo | null = null; abitanti: Figura[] = []; private ospiti: Figura[] = []; private tifo: { value: number } | null = null; suTocco: ((a: Attore) => void) | null = null
   constructor(private tela: HTMLCanvasElement, private calmo: boolean, effetti: boolean) {
     this.r = new THREE.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
     this.dpr = Math.min(devicePixelRatio || 1, 1.75); this.r.setPixelRatio(this.dpr); this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 0.92; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap
@@ -46,27 +54,28 @@ export class Vivo {
     for (let i = 0; i < 140; i++) { this.cor.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: Math.random() * 6, g: 1, vita: 0 }); this.coriandoli.setMatrixAt(i, this.M.makeScale(0, 0, 0)) }
     this.palla = this.creaPalla(); this.palla.visible = false; this.scena.add(this.palla)
     this.film = new Pellicola(this.r, this.scena, this.cam); this.film.accesa = effetti
-    let giu: number | null = null, x0 = 0
-    tela.addEventListener('pointerdown', e => { giu = e.pointerId; x0 = e.clientX; tela.setPointerCapture(e.pointerId) })
+    let giu: number | null = null, x0 = 0, da = [0, 0, 0]
+    tela.addEventListener('pointerdown', e => { giu = e.pointerId; x0 = e.clientX; da = [e.clientX, e.clientY, performance.now()]; tela.setPointerCapture(e.pointerId) })
     tela.addEventListener('pointermove', e => { const b = tela.getBoundingClientRect(); this.punta = { x: ((e.clientX - b.left) / b.width) * 2 - 1, y: ((e.clientY - b.top) / b.height) * 2 - 1 }; if (giu === e.pointerId) { this.angV -= (e.clientX - x0) * 0.0042; x0 = e.clientX } })
-    const su = () => { giu = null }; tela.addEventListener('pointerup', su); tela.addEventListener('pointercancel', su)
+    const su = () => { giu = null }; tela.addEventListener('pointerup', e => { su(); if (this.suTocco && Math.hypot(e.clientX - da[0], e.clientY - da[1]) < 8 && performance.now() - da[2] < 450) { const a = this.chiTocca(e.clientX, e.clientY); if (a) this.suTocco(a) } }); tela.addEventListener('pointercancel', su)
     requestAnimationFrame(this.giro)
   }
 
   // ── scenografia ─────────────────────────────────────────────────────
   prepara(s: Scenario) {
-    this.scenario = s; this.svuota(); const c = CIELO[s.momento], r = rnd(1000 + (s.seme ?? 1) * 97), st = STAG[s.stagione], chiuso = ['grotta', 'cristalli', 'torre', 'rovina', 'palestra', 'palazzo'].includes(s.bioma)
+    this.scenario = s; this.svuota(); this.scena.background = null; if (s.posto && s.posto !== 'palestra') { this.stanza(s, s.posto); return }
+    const c = CIELO[s.momento], r = rnd(1000 + (s.seme ?? 1) * 97), st = STAG[s.stagione], chiuso = ['grotta', 'cristalli', 'torre', 'rovina', 'palestra', 'palazzo'].includes(s.bioma)
     const g = this.mondo, agg = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, ombre = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = ombre; o.receiveShadow = ombre; g.add(o); return o }
-    const sopra = C(chiuso ? { grotta: '#1a1c2c', cristalli: '#0b1a3a', torre: '#1f2036', rovina: '#3a2a22', palestra: '#141824', palazzo: '#241a30' }[s.bioma as 'grotta'] : c.su), sotto = C(chiuso ? { grotta: '#4a4a5e', cristalli: '#1e5f9c', torre: '#5a5878', rovina: '#a8743e', palestra: '#2a3350', palazzo: '#6b4a68' }[s.bioma as 'grotta'] : s.bioma === 'deserto' && c.notte < 0.3 ? '#ffe2b0' : c.giu)
+    const sopra = C(chiuso ? { grotta: '#1a1c2c', cristalli: '#0b1a3a', torre: '#1f2036', rovina: '#3a2a22', palestra: '#5d6c92', palazzo: '#241a30' }[s.bioma as 'grotta'] : c.su), sotto = C(chiuso ? { grotta: '#4a4a5e', cristalli: '#1e5f9c', torre: '#5a5878', rovina: '#a8743e', palestra: '#b9c4dc', palazzo: '#6b4a68' }[s.bioma as 'grotta'] : s.bioma === 'deserto' && c.notte < 0.3 ? '#ffe2b0' : c.giu)
     const gr = chiuso ? 0 : GRIGIO[s.meteo], plumbeo = C(s.meteo === 'sabbia' ? '#c99a58' : s.meteo === 'neve' ? '#c3d3e4' : s.meteo === 'nebbia' ? '#cfd9df' : '#66788e').multiplyScalar(1 - c.notte * 0.82); sopra.lerp(plumbeo, gr); sotto.lerp(plumbeo.clone().lerp(C('#ffffff'), 0.25 * (1 - c.notte)), gr * 0.85); this.lampi = !chiuso && s.meteo === 'temporale'
-    this.scena.fog = new THREE.Fog(sotto, chiuso ? 9 : s.meteo === 'nebbia' ? 5 : 20 - gr * 9, chiuso ? 34 : s.meteo === 'nebbia' ? 30 : s.meteo === 'sabbia' ? 40 : 88 - gr * 26)
+    this.scena.fog = new THREE.Fog(sotto, s.bioma === 'palestra' ? 20 : chiuso ? 9 : s.meteo === 'nebbia' ? 5 : 20 - gr * 9, s.bioma === 'palestra' ? 60 : chiuso ? 34 : s.meteo === 'nebbia' ? 30 : s.meteo === 'sabbia' ? 40 : 88 - gr * 26)
     // cielo sfumato con sole o luna e stelle
     const cm = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: sopra }, b: { value: sotto }, n: { value: chiuso ? 0 : c.notte * (1 - gr) }, s: { value: new THREE.Vector3(...c.dir).setZ(-Math.abs(c.dir[2]) - 14).normalize() }, d: { value: C(c.sole) }, v: { value: chiuso ? 0 : 1 - gr }, uT: this.uT }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader: 'uniform vec3 a, b, s, d; uniform float n, v, uT; varying vec3 p; float h(vec3 q){return fract(sin(dot(q,vec3(127.1,311.7,74.7)))*43758.5);} void main(){ vec3 q = normalize(p); float y = clamp(q.y * 1.7 + .02, 0., 1.); vec3 c = mix(b, a, pow(y, .62)); float k = dot(q, s); c += v * d * (smoothstep(.9965, .998, k) * (1.6 - n * .3) + pow(max(k, 0.), 60.) * .35 + pow(max(k, 0.), 7.) * .16); vec3 g = floor(q * 95.); float r = h(g); vec3 f = fract(q * 95.) - .5; c += n * step(.9915, r) * smoothstep(.34, .0, length(f)) * (.7 + .5 * sin(uT * 2. + r * 900.)) * smoothstep(.02, .3, q.y) * 1.5; gl_FragColor = vec4(c, 1.); }' })
     const cie = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 20), cm); cie.renderOrder = -5; g.add(cie)
     this.sole.color.set(chiuso ? { grotta: '#ffd9a8', cristalli: '#8fd2ff', torre: '#cdd6ff', rovina: '#ffcf8a', palestra: '#ffffff', palazzo: '#ffe6cf' }[s.bioma as 'grotta'] : c.sole); this.sole.intensity = chiuso ? 2.1 : c.i * (1 - gr * 0.62); if (gr) this.sole.color.lerp(C('#dfe8f2'), gr * 0.7); this.sole.position.fromArray(chiuso ? [5, 15, 7] : c.dir).add(this.sole.target.position)
     this.emi.color.copy(sopra).lerp(C('#ffffff'), chiuso ? 0.25 : 0.62 - c.notte * 0.45); this.emi.groundColor.set(chiuso ? sotto : c.suolo); this.emi.intensity = this.emi0 = chiuso ? 1.5 : c.amb * (1 + gr * 0.18)
-    this.tinta.copy(this.sole.color).lerp(C('#ffffff'), 0.55).multiplyScalar((chiuso ? 1.02 : 1.12 - c.notte * 0.34) * (1 - gr * 0.14)); this.riflesso = s.bioma === 'mare'; this.r.toneMappingExposure = { palestra: 0.8, palazzo: 0.95 }[s.bioma as 'palestra'] ?? (chiuso ? 1.1 : s.stagione === 3 ? 1 : 1.16)
+    this.tinta.copy(this.sole.color).lerp(C('#ffffff'), 0.55).multiplyScalar((chiuso ? 1.02 : 1.12 - c.notte * 0.34) * (1 - gr * 0.14)); this.riflesso = s.bioma === 'mare'; this.r.toneMappingExposure = { palestra: 0.86, palazzo: 0.95 }[s.bioma as 'palestra'] ?? (chiuso ? 1.1 : s.stagione === 3 ? 1 : 1.16)
     this.film.regola({ fuoco: [0.5, 0.5], ampiezza: [0.62, 0.36], sfoca: 1, satura: 1.12, bagliore: s.bioma === 'palestra' ? 0.1 : chiuso ? 0.4 : 0.07 + c.notte * 0.36, soglia: s.bioma === 'palestra' ? 1.5 : chiuso ? 0.9 : 1.6 - c.notte * 0.8, vignetta: chiuso ? 0.5 : 0.3 + c.notte * 0.15 })
 
     // quinte: colline ritagliate, sempre più pallide verso l'orizzonte
@@ -78,6 +87,7 @@ export class Vivo {
     const lontano = (hex: string, k: number) => C(hex).lerp(sotto, k)
     if (!chiuso) {
       if (s.bioma === 'deserto') { [[-13, 1.2, 0.2, 0.1], [-22, 2.6, 0.13, 0.28], [-36, 5, 0.09, 0.5], [-56, 9, 0.06, 0.72]].forEach(([z, a, o, k]) => quinta(z, a, o, lontano('#e2b368', k))) }
+      else if (s.bioma === 'citta' && PAESI.has(s.loc ?? '')) this.paese(g, r, c.notte, st, lontano, s.stagione === 3)
       else if (s.bioma === 'citta') { [[-15, 4.5, 0.1], [-26, 9, 0.32], [-42, 17, 0.56]].forEach(([z, a, k], j) => { const sh = new THREE.Group(); for (let i = 0; i < 26; i++) { const x = (i - 13) * (2.6 + j * 1.5) + r() * 1.3, h = a * (0.45 + r() * 0.75), w = 1.7 + r() * 1.5 + j; if (Math.abs(x) < 2.4 - j * 0.5) continue; const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, 1.6).translate(0, h / 2, 0), this.muro(lontano(['#f0e2d2', '#c9d6ea', '#f3cdbb', '#dfe6ee', '#cfe2d6'][i % 5], k), c.notte, 1 - k * 0.6)); o.position.set(x, 0, z + r() * 2); o.castShadow = o.receiveShadow = j < 1; sh.add(o) } g.add(sh) }) }
       else if (s.bioma === 'mare') { [[-46, 5, 0.09, 0.55], [-64, 9, 0.06, 0.76]].forEach(([z, a, o, k]) => quinta(z, a, o, lontano(st.colle, k))) }
       else { [[-12, 1.5, 0.27, 0.06], [-19, 3, 0.19, 0.24], [-30, 5.6, 0.12, 0.46], [-48, 10, 0.075, 0.68], [-70, 17, 0.05, 0.82]].forEach(([z, a, o, k]) => quinta(z, a * (s.bioma === 'bosco' ? 1.35 : 1), o, lontano(st.colle, k))) }
@@ -136,12 +146,9 @@ export class Vivo {
       const p = new THREE.PointLight(s.bioma === 'torre' ? '#a9baff' : '#ffb35c', 30, 18, 1.5); p.position.set(0, 4, -8); g.add(p); this.anima.push(t => fuochi.forEach((o, i) => { o.scale.y = 1 + Math.sin(t * 9 + i * 2) * 0.16 }))
     }
     if (s.bioma === 'palestra') {
-      const tc = C(TINTE[s.tipo ?? 0]), ch = mat(tc.clone().lerp(C('#fff'), 0.12)), bi = mat('#ffffff'), rg = new THREE.RingGeometry(2.7, 2.82, 48).rotateX(-Math.PI / 2)
-      agg(rg, new THREE.MeshBasicMaterial({ color: tc }), 0, 0.02, 0, false); agg(new THREE.BoxGeometry(13, 0.02, 0.12), new THREE.MeshBasicMaterial({ color: tc }), 0, 0.02, 0, false)
-      for (let i = 0; i < 6; i++) agg(new THREE.BoxGeometry(30, 0.9, 1.3), i % 2 ? bi : ch, 0, 0.45 + i * 0.85, -8.5 - i * 1.35)
-      for (let i = 0; i < 90; i++) agg(new THREE.CapsuleGeometry(0.2, 0.3, 2, 6), mat(C(['#ffffff', '#dfe5ec', TINTE[s.tipo ?? 0], '#98a4b5'][i % 4])), (r() - 0.5) * 26, 1.3 + (i % 6) * 0.85, -8.4 - (i % 6) * 1.35, false)
-      for (const x of [-6.4, -2.2, 2.2, 6.4]) { const o = agg(new THREE.PlaneGeometry(1.7, 4.4), mat(tc, { side: THREE.DoubleSide, emissive: tc, emissiveIntensity: 0.35 }), x, 8.6, -12.5, false); this.anima.push(t => { o.rotation.y = Math.sin(t * 0.8 + x) * 0.14 }) }
-      for (const x of [-5.5, 5.5]) { const l = new THREE.SpotLight('#ffffff', 95, 26, 0.42, 0.6, 1.5); l.position.set(x, 11, 4); l.target.position.set(-x * 0.35, 0, -0.5); g.add(l, l.target) }
+      const tc = C(TINTE[s.tipo ?? 0]); agg(new THREE.RingGeometry(2.7, 2.82, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: tc }), 0, 0.02, 0, false); agg(new THREE.RingGeometry(5.9, 6.05, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 0, 0.018, 0, false); agg(new THREE.BoxGeometry(11.8, 0.02, 0.12), new THREE.MeshBasicMaterial({ color: tc }), 0, 0.02, 0, false)
+      this.tifo = spalti(g, tc, r, this.uT, innerWidth < 900).tifo; if (s.loc) sala(s.loc, g, r, this.anima)
+      for (const x of [-5.5, 5.5]) { const l = new THREE.SpotLight('#ffffff', 70, 26, 0.42, 0.6, 1.5); l.position.set(x, 11, 4); l.target.position.set(-x * 0.35, 0, -0.5); g.add(l, l.target) } const fila = new THREE.PointLight('#fff1da', 46, 17, 1.3); fila.position.set(0, 7.5, -4); g.add(fila)
     }
     this.creaAria(s, chiuso, c.notte)
   }
@@ -149,6 +156,27 @@ export class Vivo {
     const m = mat(col, { flatShading: false }); m.onBeforeCompile = sh => { sh.uniforms.uN = { value: notte * forza }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ; varying vec3 vN2;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = (modelMatrix * vec4(position,1.)).xyz; vN2 = normal;')
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ, vN2; uniform float uN;').replace('#include <color_fragment>', '#include <color_fragment>\n vec2 u = vec2(abs(vN2.x) > .5 ? vQ.z : vQ.x, vQ.y) / vec2(.62, .8), q = fract(u); float fi = step(abs(vN2.y), .5) * step(.24, q.x) * step(q.x, .76) * step(.28, q.y) * step(q.y, .78), ac = step(.45, fract(sin(dot(floor(u), vec2(41.3, 289.1))) * 45758.5)); diffuseColor.rgb *= 1. - .22 * fi * (1. - uN);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1., .72, .34) * fi * ac * uN * 1.5;') }
     return m
+  }
+  /** Una piazza di paese: due file di case a falde coi vetri accesi la sera, le colline dietro, e chi si ferma a guardare. */
+  private paese(g: THREE.Group, r: () => number, notte: number, st: { foglia: string[] }, lontano: (c: string, k: number) => THREE.Color, neve: boolean) {
+    for (const [z, h, k] of [[-46, 7, 0.45], [-34, 4.6, 0.25]]) for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(9 + r() * 5, h * (0.6 + r() * 0.6), 5), new THREE.MeshStandardMaterial({ color: lontano(st.foglia[i % st.foglia.length], k), roughness: 1 })); o.position.set((i - 4) * 10 + r() * 4, -0.4, z); g.add(o) }
+    const P: Parte[] = [], V: Parte[] = [], muri = ['#fbeed8', '#f6dfc6', '#e9f0ee', '#f8e6e0', '#fff6e6'], tetti = ['#c8553d', '#3f7fa8', '#5d9a6a', '#d08a3c', '#8a5f8f']
+    for (const [z, n, passo] of [[-11.5, 8, 4.9], [-18, 10, 5.6]]) for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * passo + (r() - 0.5) * 0.7, w = 3.1 + r() * 0.8, h = 2.1 + r() * 1.1 + (z < -15 ? 1.2 : 0), d = 2.8, f = z + d / 2, su = 1.2 + r() * 0.5, m = muri[Math.floor(r() * 5)], te = C(tetti[Math.floor(r() * 5)]).lerp(C('#ffffff'), neve ? 0.72 : 0).getStyle(), mo = (q: THREE.BufferGeometry, X: number, Y: number, Z = 0) => q.translate(x + X, Y, f + Z), scat = (a: number, b: number, e: number) => new THREE.BoxGeometry(a, b, e)
+      const fr = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, su)]); P.push([mo(scat(w, h, d), 0, h / 2, -d / 2), m], [new THREE.ExtrudeGeometry(fr, { depth: d, bevelEnabled: false }).translate(x, h, z - d / 2), m], [mo(scat(w + 0.08, 0.34, d + 0.08), 0, 0.17, -d / 2), '#b9a58e']); const a = Math.atan2(su, w / 2), L = Math.hypot(su, w / 2) + 0.36
+      for (const l of [-1, 1]) P.push([scat(L, 0.16, d + 0.6).translate(0, 0.08, 0).rotateZ(-l * a).translate(x + l * (w / 4 + 0.13), h + su / 2 - 0.13, z), te]); P.push([scat(0.42, 1.1, 0.42).translate(x + w * 0.26, h + su * 0.72, z - 0.5), '#b98f78'], [mo(scat(0.86, 1.52, 0.1), -w * 0.2, 0.76, 0.03), '#ffffff'], [mo(scat(0.68, 1.42, 0.1), -w * 0.2, 0.71, 0.06), te], [mo(new THREE.SphereGeometry(0.05, 8, 6), -w * 0.2 + 0.24, 0.7, 0.13), '#ffe08a'], [mo(scat(1.1, 0.1, 0.5), -w * 0.2, 1.66, 0.22), te])
+      for (const [X, Y] of [[w * 0.24, 1.15], ...(h > 2.6 ? [[-w * 0.2, h - 0.5], [w * 0.24, h - 0.5]] : [])]) { P.push([mo(scat(0.94, 0.88, 0.08), X, Y, 0.02), '#ffffff'], [mo(scat(0.06, 0.74, 0.04), X, Y, 0.09), '#ffffff'], [mo(scat(0.78, 0.06, 0.04), X, Y, 0.09), '#ffffff'], [mo(scat(0.98, 0.18, 0.24), X, Y - 0.5, 0.1), '#8a5a3c']); V.push([mo(scat(0.78, 0.72, 0.03), X, Y, 0.07), '#ffffff']); for (let q = -2; q < 3; q++) P.push([mo(new THREE.SphereGeometry(0.1, 7, 5), X + q * 0.19, Y - 0.37, 0.16), ['#ee6d92', '#ffd34d', '#ffffff'][(q + 2 + i) % 3], true]) }
+    }
+    const o = new THREE.Mesh(colorate(P), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })); o.castShadow = o.receiveShadow = true; g.add(o, new THREE.Mesh(colorate(V), new THREE.MeshStandardMaterial({ vertexColors: true, color: notte > 0.3 ? '#ffd98a' : '#a9d3ea', roughness: 0.2, emissive: C('#ffb84d'), emissiveIntensity: notte > 0.3 ? 1.1 : 0 })))
+    for (const [i, x] of [-5.3, -3.9, 0.9, 5.2].entries()) { const f = new Figura(partiDi(GENTE[Math.floor(r() * GENTE.length)])); f.g.position.set(x, 0, -7.4 - (i % 2) * 0.7); f.verso = f.g.rotation.y = -x * 0.07; this.scena.add(f.g); this.abitanti.push(f) }
+  }
+  /** Un interno arredato, con la luce di quell'ora. */
+  private stanza(s: Scenario, posto: Exclude<Posto, 'palestra'>) {
+    const A = arreda(posto, this.mondo, { stagione: s.stagione, momento: s.momento, meteo: s.meteo, loc: s.loc ?? '', largo: this.w / this.h }, rnd(1000 + (s.seme ?? 1) * 97), this.anima), l = A.luce; this.arredo = A; this.lampi = false; this.riflesso = false
+    this.scena.background = C(A.sfondo); this.scena.fog = new THREE.Fog(A.sfondo, 18, 40); this.sole.color.set(l.sole); this.sole.intensity = l.i; this.sole.position.set(4.5, 13, 9).add(this.sole.target.position); this.emi.color.set(l.amb); this.emi.groundColor.set(l.giu); this.emi.intensity = this.emi0 = l.ai; this.tinta.set(l.sole).lerp(C('#ffffff'), 0.6).multiplyScalar(1.04); this.r.toneMappingExposure = l.espo
+    this.film.regola({ fuoco: [0.5, 0.5], ampiezza: [0.7, 0.42], sfoca: 0.6, satura: 1.08, bagliore: 0.12, soglia: 1.4, vignetta: 0.28 })
+    for (const x of A.gente) { const f = new Figura(partiDi(x.a)); f.g.position.set(x.x, x.y ?? 0, x.z); f.g.scale.setScalar(x.s ?? 1); f.verso = f.g.rotation.y = x.verso; this.scena.add(f.g); this.abitanti.push(f) }
+    this.creaAria({ ...s, bioma: 'palazzo' }, true, 0)
   }
   private creaAria(s: Scenario, chiuso: boolean, notte: number) {
     const k = chiuso ? (s.bioma === 'cristalli' ? 'scintille' : 'polvere') : s.meteo === 'sabbia' || s.meteo === 'neve' ? s.meteo : s.meteo === 'pioggia' || s.meteo === 'temporale' ? 'pioggia' : s.bioma === 'deserto' ? 'polvere' : s.bioma === 'mare' ? 'spruzzi' : s.stagione === 1 ? (notte > 0.3 ? 'lucciole' : 'pollini') : s.stagione === 0 ? 'petali' : 'foglie'
@@ -162,7 +190,7 @@ export class Vivo {
     const g = new THREE.Group(), f = (a: number, b: number, c: string) => { const o = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 5, 0, 6.2832, a, b), mat(c)); o.castShadow = true; g.add(o) }
     f(0, 1.45, '#0a63cf'); f(1.45, 0.24, '#11151b'); f(1.69, 1.45, '#ffffff'); const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.075), mat('#ffd34d', { emissive: C('#ffb300'), emissiveIntensity: 0.4 })); d.position.z = 0.24; g.add(d); return g
   }
-  private svuota() { this.anima = []; this.aria = undefined; this.mondo.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of [m.material].flat()) if (x) { (x as THREE.PointsMaterial).map?.dispose(); x.dispose() } }); this.mondo.clear() }
+  private svuota() { this.abitanti.forEach(f => f.butta()); this.abitanti = []; this.arredo = null; this.tifo = null; this.anima = []; this.aria = undefined; this.mondo.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of [m.material].flat()) if (x) { (x as THREE.PointsMaterial).map?.dispose(); x.dispose() } }); this.mondo.clear() }
 
   // ── attori ──────────────────────────────────────────────────────────
   async entra(id: number, o: { x?: number; z?: number; alto?: number; posa?: Posa; rete: boolean; modo?: 'balzo' | 'subito' | 'cala'; specchio?: boolean }): Promise<Attore> {
@@ -175,7 +203,7 @@ export class Vivo {
   }
   /** Altezza di scena: rispetta le proporzioni ma tiene tutti visibili. */
   altezza(id: number) { return 1.35 + 1.55 * Math.min(1, Math.sqrt(specie(id).ht / 26)) }
-  via() { this.attori.forEach(a => a.p.butta()); this.attori = []; this.azioni = []; this.palla.visible = false; this.uVuoto.value.w = 0; this.regolo.clear() }
+  via() { this.ospiti.forEach(f => f.butta()); this.ospiti = []; this.attori.forEach(a => a.p.butta()); this.attori = []; this.azioni = []; this.palla.visible = false; this.uVuoto.value.w = 0; this.regolo.clear() }
   togli(a: Attore) { a.p.butta(); this.attori = this.attori.filter(x => x !== a) }
   fai(dur: number, f: (k: number, dt: number) => void, fine?: () => void) { this.azioni.push({ t: 0, dur, f, fine }) }
   attendi(s: number) { return new Promise<void>(ok => this.fai(this.calmo ? s * 0.4 : s, () => {}, ok)) }
@@ -189,10 +217,29 @@ export class Vivo {
     if (this.calmo) { await this.attendi(0.4); return }
     const x0 = a.x, z0 = a.z, dx = b.x - a.x, dz = b.z - a.z
     await new Promise<void>(ok => this.fai(0.3, k => { const e = Math.sin(k * Math.PI * 0.5); a.p.g.position.set(x0 + dx * 0.24 * e, 0, z0 + dz * 0.24 * e); a.p.piega = -Math.sign(dx) * 0.14 * e }, ok))
-    this.scoppia(b.x, b.p.alto * 0.55, b.z + 0.15, [TINTE[tipo], '#ffffff', TINTE[tipo]], 22 + forza * 60, 3 + forza * 4); this.colpo.color.set(TINTE[tipo]); this.colpo.position.set(b.x, 1.4, b.z + 1); this.scosso = 0.25 + forza * 0.7
+    this.scoppia(b.x, b.p.alto * 0.55, b.z + 0.15, [TINTE[tipo], '#ffffff', TINTE[tipo]], 22 + forza * 60, 3 + forza * 4); this.colpo.color.set(TINTE[tipo]); if (this.scenario?.bioma === 'citta') this.abitanti.forEach((f, i) => { f.saluto = 0.9 + i * 0.2 }); this.colpo.position.set(b.x, 1.4, b.z + 1); if (this.tifo) this.tifo.value = 1.2; this.scosso = 0.25 + forza * 0.7
     this.fai(0.34, k => { a.p.g.position.set(x0 + dx * 0.24 * (1 - k), 0, z0 + dz * 0.24 * (1 - k)); a.p.piega *= 0.8 }, () => { a.p.g.position.set(x0, 0, z0); a.p.piega = 0 })
     await new Promise<void>(ok => this.fai(0.5, k => { b.p.g.position.x = b.x + Math.sin(k * 40) * 0.12 * (1 - k); b.p.bianco = Math.max(0, 0.9 - k * 3); this.colpo.intensity = (1 - k) * 60 }, () => { b.p.g.position.x = b.x; b.p.bianco = 0; this.colpo.intensity = 0; ok() }))
   }
+  // ── negli edifici ───────────────────────────────────────────────────
+  /** Dentro casa i Pokémon stanno accanto alle persone: un po' più piccoli che nell'erba. */
+  altezzaDentro(id: number) { return 0.72 + 0.95 * Math.min(1, Math.sqrt(specie(id).ht / 26)) }
+  ospite(chi: Eroe | Aspetto, x: number, z: number, verso = 0) { const f = new Figura(typeof chi === 'string' ? parti(chi) : partiDi(chi)); f.g.position.set(x, 0, z); f.verso = f.g.rotation.y = verso; this.scena.add(f.g); this.ospiti.push(f); return f }
+  /** Cammina in linea retta fino a un punto, poi guarda dove le si dice. */
+  passeggia(f: Figura, x: number, z: number, poi = 0, v = 2.3) { const p = f.g.position, x0 = p.x, z0 = p.z, L = Math.hypot(x - x0, z - z0); if (this.calmo || L < 0.05) { p.set(x, 0, z); f.verso = poi; return Promise.resolve() } f.cammina = true; f.verso = Math.atan2(x - x0, z - z0); return new Promise<void>(ok => this.fai(L / v, k => { p.x = x0 + (x - x0) * k; p.z = z0 + (z - z0) * k }, () => { f.cammina = false; f.verso = poi; ok() })) }
+  /** Un saltello di gioia, coi coriandoli. */
+  festa(a: Attore, colori = ['#ff8fb0', '#ffffff', '#ffd34d'], n = 14) { this.scoppia(a.x, a.p.alto * 0.8 + a.base, a.z + 0.1, colori, n, 2.6); if (!this.calmo) this.fai(0.55, k => { a.p.alza = a.base + Math.sin(k * Math.PI) * 0.55; a.p.schiaccia = 1 + Math.sin(k * Math.PI * 2) * 0.09 }, () => { a.p.alza = a.base; a.p.schiaccia = 1 }) }
+  /** Le cure: ognuno torna nella Ball, le Ball si posano sulla macchina una alla volta, la luce lavora, e riecco tutti. */
+  async curaTutti(chi: Attore[], suono: { posa: (i: number) => void; lavora: () => void; fine: () => void; fuori: (i: number) => void }) {
+    const m = this.arredo?.macchina; if (!m || !chi.length) return; const mia = this.scenario, palle: THREE.Object3D[] = [], inf = this.abitanti[0], arco = (o: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, d: number, fine?: () => void) => new Promise<void>(ok => this.fai(d, k => { o.position.lerpVectors(a, b, dolce(k)); o.position.y += Math.sin(k * Math.PI) * 1.1; o.rotation.x = k * 12.57 }, () => { o.rotation.x = 0; fine?.(); ok() })); if (inf) inf.saluto = 1.6
+    try {
+      await Promise.all(chi.slice(0, 6).map(async (a, i) => { await this.attendi(0.3 + i * 0.42); const p = this.palla.clone(); p.scale.setScalar(0.52); p.visible = true; const su = new THREE.Vector3(a.x, a.p.alto * 0.5, a.z); p.position.copy(su); palle[i] = p; await new Promise<void>(ok => this.fai(0.3, k => { a.p.bianco = Math.min(1, k * 2.4); a.p.g.scale.setScalar(Math.max(0.001, 1 - dolce(k))) }, ok)); a.p.g.visible = false; this.scena.add(p); await arco(p, su, m.posti[i], 0.62); suono.posa(i); this.fai(0.25, k => m.accendi(i, k)) }))
+      await this.attendi(0.35); suono.lavora(); await new Promise<void>(ok => this.fai(this.calmo ? 0.8 : 2.5, k => { m.raggio(Math.sin(k * Math.PI) * (0.8 + 0.2 * Math.sin(k * 60))); if (!this.calmo) chi.forEach((_, i) => { if (i < 6) { m.accendi(i, 0.4 + 0.6 * Math.pow(Math.max(0, Math.sin(k * 16 - i * 0.9)), 2)); palle[i].position.y = m.posti[i].y + Math.abs(Math.sin(k * 16 - i * 0.9)) * 0.07 } }) }, ok)); m.raggio(0); suono.fine()
+      await Promise.all(chi.slice(0, 6).map(async (a, i) => { await this.attendi(0.2 + i * 0.16); m.accendi(i, 0); await arco(palle[i], m.posti[i].clone(), new THREE.Vector3(a.x, 0.4, a.z), 0.5); palle[i].removeFromParent(); suono.fuori(i); a.p.g.visible = true; await new Promise<void>(ok => this.fai(0.32, k => { a.p.bianco = 1 - k; a.p.g.scale.setScalar(0.2 + 0.8 * dolce(k)) }, () => { a.p.bianco = 0; a.p.g.scale.setScalar(1); ok() })); this.festa(a, ['#8dffd0', '#ffffff', '#ffd34d', '#ff8fb0'], 18) }))
+    } finally { palle.forEach(p => p?.removeFromParent()); if (this.scenario === mia) m.raggio(0) }
+  }
+  /** Chi c'è sotto il dito. */
+  private chiTocca(x: number, y: number) { const b = this.tela.getBoundingClientRect(), v = new THREE.Vector3(); let m: Attore | null = null, q = 96; for (const a of this.attori) { v.set(a.x, a.p.alto * 0.5 + a.base, a.z).project(this.cam); const d = Math.hypot(b.left + (v.x * 0.5 + 0.5) * b.width - x, b.top + (0.5 - v.y * 0.5) * b.height - y); if (d < q) { q = d; m = a } } return m }
   esausto(a: Attore) { return new Promise<void>(ok => this.fai(0.6, k => { a.p.alza = a.base - k * a.p.alto * 0.7; a.p.opaco(1 - k) }, () => { this.togli(a); ok() })) }
   /** Lancio: arco, risucchio, tre oscillazioni al massimo. Restituisce quando la sfera si ferma o si riapre. */
   async lancia(a: Attore, scosse: number, preso: boolean, suono: (q: 'lancia' | 'dentro' | 'scossa' | 'preso' | 'fuori') => void) {
@@ -232,6 +279,7 @@ export class Vivo {
     this.angV = THREE.MathUtils.clamp(this.angV, -0.62, 0.62); this.ang += (this.angV + (this.calmo ? 0 : this.punta.x * 0.07) - this.ang) * Math.min(1, dt * 4); this.su += ((this.calmo ? 0 : -this.punta.y * 0.22) - this.su) * Math.min(1, dt * 3); this.scosso = Math.max(0, this.scosso - dt * 1.4)
     const sc = this.scosso * this.scosso * 0.32, d = v.d
     this.cam.position.set(v.x + Math.sin(this.ang) * d + Math.sin(t * 0.33) * 0.07 + (Math.random() - 0.5) * sc, Math.max(0.35, v.h + this.su + Math.sin(t * 0.47) * 0.04 + (Math.random() - 0.5) * sc), Math.cos(this.ang) * d); this.cam.lookAt(v.mx, v.my, 0)
+    for (const f of this.abitanti) f.passo(this.calmo ? 0 : dt, t); for (const f of this.ospiti) f.passo(this.calmo ? 1 : dt, t); if (this.tifo) this.tifo.value += ((this.calmo ? 0 : 0.3) - this.tifo.value) * Math.min(1, dt * 0.9)
     this.anima.forEach(f => f(t)); if (this.lampi && !this.calmo && Math.random() < dt * 0.11) { this.lampo = 1; this.suTuono?.() } this.lampo = Math.max(0, this.lampo - dt * 2.4); this.emi.intensity = this.emi0 * (1 + this.lampo * (0.6 + 0.4 * Math.sin(this.lampo * 30)) * 2.6)
     for (const a of this.attori) { a.t += dt; const p = a.p; if (!this.azioni.length || p.schiaccia === 1 || Math.abs(p.schiaccia - 1) < 0.03) { p.schiaccia = 1 + Math.sin(a.t * 2.3) * 0.012; if (a.base) p.alza += (a.base + Math.sin(a.t * 1.8) * 0.13 - p.alza) * Math.min(1, dt * 5) } p.passo(this.calmo ? 0 : dt, this.cam, this.tinta, this.sole.position, 0.25, this.riflesso ? 0.16 : 0.36) }
     this.cor.forEach((q, i) => { if (q.vita <= 0) return; q.vita -= dt; q.v.y -= q.g * dt; q.v.multiplyScalar(1 - dt * 1.4); q.p.addScaledVector(q.v, dt); if (q.p.y < 0.03) { q.p.y = 0.03; q.v.set(0, 0, 0) } const s = q.vita <= 0 ? 0 : Math.min(1, q.vita * 3); this.M.makeRotationFromEuler(new THREE.Euler(q.r + this.t * 6, q.r * 2 + this.t * 4, 0)).scale(new THREE.Vector3(s, s, s)).setPosition(q.p); this.coriandoli.setMatrixAt(i, this.M) }); this.coriandoli.instanceMatrix.needsUpdate = true

@@ -38,7 +38,7 @@ export const NOMI_META: Record<Meta['t'], string> = { voce: 'Dimmi di più', luo
 export const vaiA = (x: Meta) => useVista.getState().vai(x.t === 'voce' ? { vivo: null, sez: 'enciclopedia', voce: x.id } : x.t === 'luogo' ? { vivo: null, sez: 'luoghi', luogo: x.id } : { vivo: null, sez: 'pokedex', pkmn: x.id as number })
 
 function Fumetto({ b }: { b: Battuta }) {
-  const nome = useStato(s => s.nome), calmo = useStato(s => s.calmo), m = useM(), testo = conNome(b.d.t, nome), [n, setN] = useState(calmo ? testo.length : 0), [ferma, setFerma] = useState(false), [via, setVia] = useState(false), finito = n >= testo.length, resta = useRef(3600 + testo.length * 42), meta = metaDi(b, m)
+  const nome = useStato(s => s.nome), calmo = useStato(s => s.calmo), m = useM(), testo = conNome(b.d.t, nome), [n, setN] = useState(calmo ? testo.length : 0), [ferma, setFerma] = useState(false), [via, setVia] = useState(false), finito = n >= testo.length, resta = useRef(10000 + testo.length * 90), meta = metaDi(b, m)
   const esci = (congedata: boolean, f?: () => void) => { if (via) return; setVia(true); setTimeout(() => { zitta(congedata); f?.() }, calmo ? 0 : 260) }
   useEffect(() => suona.ciao(), [])
   useEffect(() => { if (finito) return; const t0 = Date.now() + 350, t = setInterval(() => setN(x => Math.max(x, Math.round((Date.now() - t0) / 17))), 34); // a tempo, non a passi: anche se la mappa pesa, il testo non resta indietro
@@ -49,7 +49,8 @@ function Fumetto({ b }: { b: Battuta }) {
   return <div className={'aralia' + (via ? ' via' : '')} onPointerEnter={e => { if (e.pointerType === 'mouse') setFerma(true) }} onPointerLeave={() => setFerma(false)} onFocus={() => setFerma(true)} onBlur={() => setFerma(false)}>
     <div className="fumetto"><b className="chi-parla">Prof.ssa Aralia</b><button className="basta-ar" aria-label="Grazie, basta così" onClick={() => { suona.tic(); esci(true) }}>✕</button>
       <p aria-hidden onClick={() => setN(testo.length)}>{testo.slice(0, n)}<span>{testo.slice(n)}</span></p>
-      {meta && <button className="meta-ar" onClick={() => { suona.apri(); esci(false, () => vaiA(meta)) }}>{NOMI_META[meta.t]}</button>}</div>
+      {meta && <button className="meta-ar" onClick={() => { suona.apri(); esci(false, () => vaiA(meta)) }}>{NOMI_META[meta.t]}</button>}
+      {/* la linguetta nasce dal bordo: stesso tratto, nessuna giuntura */}<svg className="coda-ar" viewBox="0 0 36 46" aria-hidden><path d="M-3 1H1.5C1.5 13 13 20 32 21C20 26 6 32 1.5 45H-3Z" fill="#fff" /><path d="M1.5 0C1.5 13 13 20 32 21C20 26 6 32 1.5 46" fill="none" stroke="var(--insegna)" strokeWidth="3" strokeLinejoin="round" /></svg></div>
     <Busto u={b.d.u ?? 'felice'} parla={!finito && !calmo} /></div>
 }
 

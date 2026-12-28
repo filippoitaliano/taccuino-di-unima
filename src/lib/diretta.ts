@@ -12,7 +12,7 @@ import { LENTI, PEZZI, scartoDi, unisci, type Lente, type NomeLento, type NomePe
 import { VUOTO, type Salvataggio } from './stato'
 
 export interface InCampo { id: number; ps: number; psMax: number; liv: number }
-export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean; /** quanti dei suoi stanno ancora in piedi, panchina compresa; il gioco ne fa vedere al più tre per lato */ vivi: number; tanti: boolean; /** se fosse una lotta in doppio, chi altro c'è: il gioco non lo dice con certezza in tutte le lingue */ forse?: InCampo[] }
+export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean; /** quanti dei suoi stanno ancora in piedi, panchina compresa; il gioco ne fa vedere al più tre per lato */ vivi: number; tanti: boolean; /** se fosse una lotta in doppio, chi altro c'è: il gioco non lo dice con certezza in tutte le lingue */ forse?: InCampo[]; /** quante volte è entrato un Pokémon identico a quello appena caduto: da noi, da loro */ gemelli?: [number, number] }
 export interface Diretta { ponte: boolean; stato: StatoOnda; partita: Partita5 | null; mappa: number; luogo: string | null; lotta: Lotta | null; scarto: number | null; indirizzi: string[] }
 const NIENTE: Diretta = { ponte: false, stato: 'cerco', partita: null, mappa: 0, luogo: null, lotta: null, scarto: null, indirizzi: [] }
 export const useDiretta = create<Diretta>(() => NIENTE)
@@ -32,6 +32,11 @@ export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }
 let conclusa: string | null = null
 const firma = (l: Lotta) => l.suo.map(x => [x.id, x.psMax, x.liv, x.ps].join()).join(';')
 export function concludi() { const d = useDiretta.getState(); if (!d.lotta) return; conclusa = firma(d.lotta); useDiretta.setState({ lotta: null }) }
+/** Due Pokémon uguali di fila (stessa specie, livello e PS) in memoria si distinguono solo così: uno era a terra, e adesso è in piedi. Allora è entrato un altro. */
+export function gemelli(ora: Lotta, prima: Lotta | null): Lotta {
+  const nuovo = (a?: InCampo, b?: InCampo) => +!!(a && b && !a.ps && b.ps > 0 && a.id === b.id && a.psMax === b.psMax && a.liv === b.liv), g = prima?.gemelli ?? [0, 0], n: [number, number] = [g[0] + nuovo(prima?.mio[0], ora.mio[0]), g[1] + nuovo(prima?.suo[0], ora.suo[0])]
+  return n[0] || n[1] ? { ...ora, gemelli: n } : ora
+}
 /** Traduce un'onda. Se la memoria era a metà di una scrittura restano validi i dati di prima. */
 export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
   const base = { ...NIENTE, ponte: true, stato: o.stato, scarto: o.orologio && scartoDi(o.orologio), indirizzi: o.indirizzi }
@@ -41,7 +46,7 @@ export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
   try {
     const d = new Uint8Array(DIM); for (const k of Object.keys(PEZZI) as NomePezzo[]) d.set(byte(o.pezzi[k]).subarray(0, PEZZI[k].lun), PEZZI[k].ini)
     const p = leggiPartita(d); if (!p.intera && prima.partita?.tid === p.tid && prima.partita.nome === p.nome) p.squadra = prima.partita.squadra
-    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, letta = v ? leggiLotta(v, p.squadra, o.gioco[3] === 'O') : null, lotta = letta && conclusa === firma(letta) ? null : letta
+    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, letta = v ? leggiLotta(v, p.squadra, o.gioco[3] === 'O') : null, lotta = letta && conclusa !== firma(letta) ? gemelli(letta, prima.lotta) : null
     if (lotta || !letta) conclusa = null
     if (lotta) p.squadra = p.squadra.map(c => { const x = lotta.mio.find(y => y.id === c.id && y.psMax === c.psMax && y.liv === c.liv); return x ? { ...c, ps: x.ps } : c })
     return { ...base, partita: p, mappa, luogo: luogoDiMappa(mappa), lotta }

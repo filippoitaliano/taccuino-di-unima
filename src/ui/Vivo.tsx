@@ -85,7 +85,7 @@ function Diretta({ t }: { t: Teatro }) {
   const [L, setL] = useState(vera), [accesa, setAccesa] = useState(!!vera), [giro, setGiro] = useState(0); if (vera && vera !== L) setL(vera); if (!!vera !== accesa) { setAccesa(!!vera); if (vera) setGiro(giro + 1) }
   const primo = p?.squadra.find(c => !c.uovo && c.ps > 0), io = L ? (svelato ? L.mio[0] ?? null : null) : primo ? { id: primo.id, ps: primo.ps, psMax: primo.psMax, liv: primo.liv } : null, lui = L && svelato ? L.suo[0] ?? null : null, persona = !!L && !selvatico
   const mio = useRef<{ k: string; a: Attore } | null>(null), suo = useRef<{ k: string; a: Attore } | null>(null), psM = useRef(0), psS = useRef(0), livello = useRef(''), chi = useRef<{ lui: Figura; io: Figura } | null>(null), [voce, setVoce] = useState(''), nomeMio = io && ((p?.squadra.find(c => c.id === io.id && c.psMax === io.psMax) ?? p?.squadra.find(c => c.id === io.id))?.nome || specie(io.id).n)
-  const kM = io ? [io.id, !!L, giro].join() : '', kS = lui ? [lui.id, lui.psMax, lui.liv, giro].join() : ''
+  const kM = io ? [io.id, !!L, giro, L?.gemelli?.[0] ?? 0].join() : '', kS = lui ? [lui.id, lui.psMax, lui.liv, giro, L?.gemelli?.[1] ?? 0].join() : ''
   useEffect(() => { t.via(); t.radura(L ? 4.6 : 1.2, L ? 0.7 : 1); t.inquadra(L ? { d: str ? 12 : 9.6, h: 2.1, my: str ? 0.6 : 1.15, x: 0, mx: 0 } : { d: str ? 8 : 6.6, h: 1.4, my: str ? 0.4 : 0.9, x: 0, mx: 0 }); return () => { t.via(); mio.current = suo.current = chi.current = null } }, [t, !L]) // eslint-disable-line react-hooks/exhaustive-deps
   // chi sfida arriva di persona; quando manda in campo qualcuno fa un passo indietro
   const LUI = str ? [2.3, -3.3] : [3.75, -3.2], IO = str ? [-1.75, 0.2] : [-3.7, 0.5]

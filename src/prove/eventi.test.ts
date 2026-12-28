@@ -3,6 +3,7 @@ import nomi from '../data/gen/items.json'
 import slug from '../data/gen/itemslug.json'
 import { confrontaEventi, nuoviNelBox, raduna, type Evento, type Istantanea } from '../lib/eventi'
 import type { Creatura } from '../lib/gen5'
+import { gemelli, type Lotta } from '../lib/diretta'
 import { aCheServe, urlOggetto } from '../lib/oggetti'
 import { macchina } from '../lib/borsa'
 
@@ -36,6 +37,12 @@ describe('il riepilogo dei livelli', () => {
     expect(q.map(e => e.k)).toEqual(['crescita', 'mossa', 'ko']); const g = q[0] as Extract<Evento, { k: 'crescita' }>; expect(g.v.map(x => [x.c.pid, x.da, x.mosse])).toEqual([[1, 8, [52]], [2, 6, []]]); expect(g.premio).toBe(120)
   })
   it('senza livelli non cambia niente', () => { const l: Evento[] = [{ k: 'premio', n: 80 }, { k: 'cura' }]; expect(raduna(l)).toBe(l) })
+})
+describe('due Pokémon identici di fila', () => {
+  const x = (ps: number, liv = 12) => ({ id: 504, ps, psMax: 34, liv }), l = (suo: number, mio = 40): Lotta => ({ mio: [{ id: 498, ps: mio, psMax: 40, liv: 14 }], suo: [x(suo)], solo: false, vivi: 1, tanti: false })
+  const segui = (...v: Lotta[]) => v.reduce<Lotta | null>((p, o) => gemelli(o, p), null)!
+  it('se il primo cade e ne entra uno uguale, è un altro', () => { expect(segui(l(34), l(10), l(0), l(34)).gemelli).toEqual([0, 1]); expect(segui(l(34), l(0), l(34), l(5), l(0), l(0), l(34)).gemelli).toEqual([0, 2]); expect(segui(l(9), l(9, 0), l(9, 40)).gemelli).toEqual([1, 0]) })
+  it('una Pozione non fa entrare nessuno', () => { expect(segui(l(34), l(4), l(24)).gemelli).toBeUndefined() })
 })
 describe('gli oggetti', () => {
   const ids = Object.keys(nomi).map(Number)

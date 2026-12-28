@@ -70,6 +70,8 @@ export const suona = {
   fruscio: () => { if (attivo && ctx) for (let i = 0; i < 4; i++) soffio(ctx.currentTime + i * 0.09, 0.14, 0.07, 3600 + i * 500, 0.02) },
   balzo: () => { if (attivo && ctx) [67, 74, 79].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.05, 0.3, 0.08, 'square', 0.004)) },
   colpo: () => { if (attivo && ctx) { soffio(ctx.currentTime, 0.22, 0.3, 700, 0.004); nota(120, ctx.currentTime, 0.2, 0.16, 'square', 0.003, true) } },
+  schianto: () => { if (attivo && ctx) { const t = ctx.currentTime; soffio(t, 0.5, 0.42, 420, 0.003); nota(70, t, 0.42, 0.24, 'square', 0.003, true); nota(140, t + 0.03, 0.16, 0.12, 'sawtooth', 0.003, true) } },
+  taglio: () => { if (attivo && ctx) { const t = ctx.currentTime; soffio(t, 0.24, 0.2, 2600, 0.09); [57, 64, 69, 76].forEach((n, i) => nota(hz(n), t + 0.08 + i * 0.03, 0.42, 0.06, 'sawtooth', 0.004)) } },
   lancia: () => { if (attivo && ctx) soffio(ctx.currentTime, 0.5, 0.1, 1800, 0.12) },
   dentro: () => { if (attivo && ctx) [88, 84, 79, 72].forEach((n, i) => nota(hz(n), ctx!.currentTime + i * 0.05, 0.22, 0.07)) },
   scossa: () => { if (attivo && ctx) { nota(420, ctx.currentTime, 0.07, 0.1, 'square', 0.002, true); nota(300, ctx.currentTime + 0.12, 0.07, 0.08, 'square', 0.002, true) } },

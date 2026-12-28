@@ -8,3 +8,7 @@
 @keyframes qui-sale{from{opacity:0;transform:translate(-50%,24px)}}
 .calmo .qui-dentro{animation:none}
 @media(max-width:700px){.dentro{padding:13px 14px 14px;gap:9px}.dentro .voce{font-size:17px}.in-cura{gap:7px 10px}.in-cura li{grid-template-columns:30px 1fr;gap:6px}.in-cura b{font-size:13px}}
+/* il cammino in palestra: una linea sola, tre fermate */
+.percorso{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 6px;padding:0;list-style:none}.percorso li{position:relative;padding:24px 12px 0 0;display:grid;align-content:start;color:#aebccd;font-size:14.5px;line-height:1.3}.percorso li::before{content:"";position:absolute;top:9px;left:0;right:0;height:4px;background:#3a4759}.percorso li:last-child::before{display:none}.percorso li::after{content:"";position:absolute;top:2px;left:0;width:18px;height:18px;border-radius:50%;background:#3a4759;box-sizing:border-box}
+.percorso b{font-size:16px;color:#dfe7f0}.percorso .fatto::before,.percorso .fatto::after{background:var(--c)}.percorso .adesso::after{background:#fff;border:5px solid var(--c);width:22px;height:22px;top:0}.percorso .adesso b{color:#fff}.percorso .adesso span{color:#e4eaf2}
+.percorso i{display:flex;gap:4px;margin-top:5px}.percorso u{width:13px;height:13px;border-radius:50%;background:linear-gradient(#e2403a 0 43%,#11151b 43% 57%,#fff 57%)}

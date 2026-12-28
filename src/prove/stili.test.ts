@@ -13,6 +13,12 @@ it('nessun nome di stile è definito in due fogli diversi', () => {
   expect(dove.size).toBeGreaterThan(100)
   expect([...dove].filter(([c, f]) => f.size > 1 && !VOLUTI.includes(c)).map(([c, f]) => `${c}: ${[...f].join(', ')}`)).toEqual([])
 })
+it('i fogli delle lotte non riusano un nome che altrove ha già un significato', () => {
+  const nomi = (s: string) => new Set([...s.replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap(([, x]) => [...x.matchAll(/\.([a-z][\w-]*)/g)].map(y => y[1])))
+  const soli = new Set<string>(); for (const f of readdirSync('src').filter(f => f.endsWith('.css') && f !== 'anime.css')) for (const [, x] of readFileSync('src/' + f, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)) for (const c of x.split(',')) { const m = /^\.([\w-]+)$/.exec(c.trim()); if (m) soli.add(m[1]) }
+  const APPOSTA = ['dalvivo', 'presenta', 'stato', 'ritratto', 'sigillo', 'sr', 'calmo'] // quelli che si vestono in modo diverso proprio nelle lotte
+  expect([...nomi(readFileSync('src/anime.css', 'utf8'))].filter(n => soli.has(n) && !APPOSTA.includes(n))).toEqual([])
+})
 it('nessuna animazione è definita due volte', () => {
   const dove = new Map<string, string[]>()
   for (const f of readdirSync('src').filter(f => f.endsWith('.css'))) for (const [, n] of readFileSync('src/' + f, 'utf8').matchAll(/@keyframes ([\w-]+)/g)) dove.set(n, [...(dove.get(n) ?? []), f])

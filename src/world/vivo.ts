@@ -10,6 +10,7 @@ import { Figura, GENTE, partiDi, spalti, type Aspetto } from './gente'
 import { arreda, sala, type Arredo } from './interni'
 import { parti, type Eroe } from './allenatore'
 import { alberoGeo, unisci } from './oggetti'
+import { Colpi, diPersona } from './colpi'
 import { Pellicola } from './pellicola'
 import { Pupazzo, prendiFoglio, type Posa } from './pupazzi'
 
@@ -33,10 +34,12 @@ const dolce = (t: number) => t * t * (3 - 2 * t), stretto = (x: number) => Math.
 const mat = (c: THREE.ColorRepresentation, o: Partial<THREE.MeshStandardMaterialParameters> = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true, ...o })
 /** Le città piccole, dove si lotta in piazza fra le case e non fra i palazzi. */
 const PAESI = new Set(['nuvema-town', 'accumula-town', 'striaton-city', 'nacrene-city', 'mistralton-city', 'icirrus-city', 'lacunosa-town', 'undella-town', 'anville-town'])
-export interface Scenario { bioma: Bioma; stagione: number; momento: Momento; seme?: number; tipo?: number; meteo: Meteo; /** dentro a un edificio */ posto?: Posto; loc?: string }
+export interface Scenario { bioma: Bioma; stagione: number; momento: Momento; seme?: number; tipo?: number; meteo: Meteo; /** dentro a un edificio */ posto?: Posto; loc?: string; /** si lotta qui: l'arredo si fa più in là */ lotta?: boolean; /** la sfida che tutti aspettavano: luci e tifo al massimo */ capo?: boolean }
 interface Attore { p: Pupazzo; id: number; x: number; z: number; t: number; posa: Posa; vx: number; via: number; base: number }
+type Terna = [number, number, number]
 interface Azione { t: number; dur: number; f: (k: number, dt: number) => void; fine?: () => void }
 
+const DIR = new THREE.Vector3(), QUI = new THREE.Vector3()
 export class Vivo {
   scena = new THREE.Scene(); cam = new THREE.PerspectiveCamera(34, 1, 0.1, 260); r: THREE.WebGLRenderer; film: Pellicola; pausa = false; fisso = false; private mondo = new THREE.Group()
   private sole = new THREE.DirectionalLight(); private emi = new THREE.HemisphereLight(); private colpo = new THREE.PointLight('#fff', 0, 14, 1.3)
@@ -45,6 +48,7 @@ export class Vivo {
   private punta = { x: 0, y: 0 }; private ang = 0; private angV = 0; private su = 0; private vista = { d: 9.4, h: 1.75, my: 1.25, x: 0, mx: 0 }; private meta = { ...this.vista }; private scosso = 0
   private sotto = 0; private lampi = false; private emi0 = 1; private lampo = 0; suTuono: (() => void) | null = null; private vivo = true; private t0 = 0; private t = 0; private lento = 0; private dpr = 1; private w = 1; private h = 1; private tinta = new THREE.Color(1, 1, 1); private riflesso = false; private scenario?: Scenario; private anima: ((t: number) => void)[] = []; private M = new THREE.Matrix4(); private palla: THREE.Group; private regolo = new THREE.Group()
   /** la stanza in cui ci si trova, con chi ci lavora; e chi è venuto in visita */ arredo: Arredo | null = null; abitanti: Figura[] = []; private ospiti: Figura[] = []; private tifo: { value: number } | null = null; suTocco: ((a: Attore) => void) | null = null
+  colpi: Colpi; private ripresa: (Parameters<Vivo['riprendi']>[0] & { t: number }) | null = null; private passa: { p: THREE.Vector3; s: THREE.Vector3; r: number; f: number; t: number; dur: number } | null = null; private sguardo = new THREE.Vector3(); private passi = new WeakMap<Figura, number>(); private rollio = 0; private spinta = 0; private campo = 1; private fermo = 0; private lentezza = 1; private perQuanto = 0; private fov0 = 34
   constructor(private tela: HTMLCanvasElement, private calmo: boolean, effetti: boolean) {
     this.r = new THREE.WebGLRenderer({ canvas: tela, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
     this.dpr = Math.min(devicePixelRatio || 1, 1.75); this.r.setPixelRatio(this.dpr); this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 0.92; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap
@@ -52,6 +56,7 @@ export class Vivo {
     this.scena.add(s, s.target, this.emi, this.colpo, this.mondo, this.regolo)
     this.coriandoli = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.09), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 140); this.coriandoli.frustumCulled = false; this.coriandoli.setColorAt(0, C('#fff')); this.scena.add(this.coriandoli)
     for (let i = 0; i < 140; i++) { this.cor.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: Math.random() * 6, g: 1, vita: 0 }); this.coriandoli.setMatrixAt(i, this.M.makeScale(0, 0, 0)) }
+    this.colpi = new Colpi((d, f, fine) => this.fai(d, f, fine)); this.scena.add(this.colpi.g)
     this.palla = this.creaPalla(); this.palla.visible = false; this.scena.add(this.palla)
     this.film = new Pellicola(this.r, this.scena, this.cam); this.film.accesa = effetti
     let giu: number | null = null, x0 = 0, da = [0, 0, 0]
@@ -63,7 +68,7 @@ export class Vivo {
 
   // ── scenografia ─────────────────────────────────────────────────────
   prepara(s: Scenario) {
-    this.scenario = s; this.svuota(); this.scena.background = null; if (s.posto && s.posto !== 'palestra') { this.stanza(s, s.posto); return }
+    this.scenario = s; this.svuota(); this.mondo.position.z = s.lotta && s.posto && s.posto !== 'palestra' ? -1.5 : 0; this.scena.background = null; if (s.posto && s.posto !== 'palestra') { this.stanza(s, s.posto); return }
     const c = CIELO[s.momento], r = rnd(1000 + (s.seme ?? 1) * 97), st = STAG[s.stagione], chiuso = ['grotta', 'cristalli', 'torre', 'rovina', 'palestra', 'palazzo'].includes(s.bioma)
     const g = this.mondo, agg = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, ombre = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = ombre; o.receiveShadow = ombre; g.add(o); return o }
     const sopra = C(chiuso ? { grotta: '#1a1c2c', cristalli: '#0b1a3a', torre: '#1f2036', rovina: '#3a2a22', palestra: '#5d6c92', palazzo: '#241a30' }[s.bioma as 'grotta'] : c.su), sotto = C(chiuso ? { grotta: '#4a4a5e', cristalli: '#1e5f9c', torre: '#5a5878', rovina: '#a8743e', palestra: '#b9c4dc', palazzo: '#6b4a68' }[s.bioma as 'grotta'] : s.bioma === 'deserto' && c.notte < 0.3 ? '#ffe2b0' : c.giu)
@@ -148,7 +153,7 @@ export class Vivo {
     if (s.bioma === 'palestra') {
       const tc = C(TINTE[s.tipo ?? 0]); agg(new THREE.RingGeometry(2.7, 2.82, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: tc }), 0, 0.02, 0, false); agg(new THREE.RingGeometry(5.9, 6.05, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 0, 0.018, 0, false); agg(new THREE.BoxGeometry(11.8, 0.02, 0.12), new THREE.MeshBasicMaterial({ color: tc }), 0, 0.02, 0, false)
       this.tifo = spalti(g, tc, r, this.uT, innerWidth < 900).tifo; if (s.loc) sala(s.loc, g, r, this.anima)
-      for (const x of [-5.5, 5.5]) { const l = new THREE.SpotLight('#ffffff', 70, 26, 0.42, 0.6, 1.5); l.position.set(x, 11, 4); l.target.position.set(-x * 0.35, 0, -0.5); g.add(l, l.target) } const fila = new THREE.PointLight('#fff1da', 46, 17, 1.3); fila.position.set(0, 7.5, -4); g.add(fila)
+      for (const x of [-5.5, 5.5]) { const l = new THREE.SpotLight(s.capo ? C('#ffffff').lerp(tc, 0.35) : '#ffffff', s.capo ? 150 : 70, 26, s.capo ? 0.34 : 0.42, 0.6, 1.5); l.position.set(x, 11, 4); l.target.position.set(-x * 0.35, 0, -0.5); g.add(l, l.target) } const fila = new THREE.PointLight('#fff1da', s.capo ? 26 : 46, 17, 1.3); fila.position.set(0, 7.5, -4); g.add(fila)
     }
     this.creaAria(s, chiuso, c.notte)
   }
@@ -175,7 +180,7 @@ export class Vivo {
     const A = arreda(posto, this.mondo, { stagione: s.stagione, momento: s.momento, meteo: s.meteo, loc: s.loc ?? '', largo: this.w / this.h }, rnd(1000 + (s.seme ?? 1) * 97), this.anima), l = A.luce; this.arredo = A; this.lampi = false; this.riflesso = false
     this.scena.background = C(A.sfondo); this.scena.fog = new THREE.Fog(A.sfondo, 18, 40); this.sole.color.set(l.sole); this.sole.intensity = l.i; this.sole.position.set(4.5, 13, 9).add(this.sole.target.position); this.emi.color.set(l.amb); this.emi.groundColor.set(l.giu); this.emi.intensity = this.emi0 = l.ai; this.tinta.set(l.sole).lerp(C('#ffffff'), 0.6).multiplyScalar(1.04); this.r.toneMappingExposure = l.espo
     this.film.regola({ fuoco: [0.5, 0.5], ampiezza: [0.7, 0.42], sfoca: 0.6, satura: 1.08, bagliore: 0.12, soglia: 1.4, vignetta: 0.28 })
-    for (const x of A.gente) { const f = new Figura(partiDi(x.a)); f.g.position.set(x.x, x.y ?? 0, x.z); f.g.scale.setScalar(x.s ?? 1); f.verso = f.g.rotation.y = x.verso; this.scena.add(f.g); this.abitanti.push(f) }
+    for (const x of A.gente) { const f = new Figura(partiDi(x.a)); f.g.position.set(x.x, x.y ?? 0, x.z + this.mondo.position.z); f.g.scale.setScalar(x.s ?? 1); f.verso = f.g.rotation.y = x.verso; this.scena.add(f.g); this.abitanti.push(f) }
     this.creaAria({ ...s, bioma: 'palazzo' }, true, 0)
   }
   private creaAria(s: Scenario, chiuso: boolean, notte: number) {
@@ -203,7 +208,7 @@ export class Vivo {
   }
   /** Altezza di scena: rispetta le proporzioni ma tiene tutti visibili. */
   altezza(id: number) { return 1.35 + 1.55 * Math.min(1, Math.sqrt(specie(id).ht / 26)) }
-  via() { this.ospiti.forEach(f => f.butta()); this.ospiti = []; this.attori.forEach(a => a.p.butta()); this.attori = []; this.azioni = []; this.palla.visible = false; this.uVuoto.value.w = 0; this.regolo.clear() }
+  via() { this.ospiti.forEach(f => f.butta()); this.ospiti = []; this.attori.forEach(a => a.p.butta()); this.attori = []; this.azioni = []; this.colpi.azzera(); this.ripresa = this.passa = null; this.fermo = this.perQuanto = 0; this.palla.visible = false; this.uVuoto.value.w = 0; this.regolo.clear() }
   togli(a: Attore) { a.p.butta(); this.attori = this.attori.filter(x => x !== a) }
   fai(dur: number, f: (k: number, dt: number) => void, fine?: () => void) { this.azioni.push({ t: 0, dur, f, fine }) }
   attendi(s: number) { return new Promise<void>(ok => this.fai(this.calmo ? s * 0.4 : s, () => {}, ok)) }
@@ -212,21 +217,40 @@ export class Vivo {
   inquadra(v: Partial<Vivo['vista']>, subito = false) { Object.assign(this.meta, v); if (subito) Object.assign(this.vista, this.meta) }
   gira(a: number) { this.angV = a }
   scoppia(x: number, y: number, z: number, colori: string[], n = 40, v = 4) { const c = new THREE.Color(); let k = 0; for (let i = 0; i < this.cor.length && k < n; i++) { const q = this.cor[i]; if (q.vita > 0) continue; k++; const a = Math.random() * 6.28; q.p.set(x, y, z); q.v.set(Math.cos(a) * v * Math.random(), v * (0.5 + Math.random() * 0.8), Math.sin(a) * v * Math.random() * 0.6); q.vita = 0.7 + Math.random() * 0.8; q.g = 8; this.coriandoli.setColorAt(i, c.set(colori[k % colori.length])) } this.coriandoli.instanceColor!.needsUpdate = true }
-  /** Un attacco: chi colpisce scatta in avanti, chi subisce trema, coriandoli del colore del tipo. */
-  async attacca(a: Attore, b: Attore, tipo: number, forza: number) {
-    if (this.calmo) { await this.attendi(0.4); return }
-    const x0 = a.x, z0 = a.z, dx = b.x - a.x, dz = b.z - a.z
-    await new Promise<void>(ok => this.fai(0.3, k => { const e = Math.sin(k * Math.PI * 0.5); a.p.g.position.set(x0 + dx * 0.24 * e, 0, z0 + dz * 0.24 * e); a.p.piega = -Math.sign(dx) * 0.14 * e }, ok))
-    this.scoppia(b.x, b.p.alto * 0.55, b.z + 0.15, [TINTE[tipo], '#ffffff', TINTE[tipo]], 22 + forza * 60, 3 + forza * 4); this.colpo.color.set(TINTE[tipo]); if (this.scenario?.bioma === 'citta') this.abitanti.forEach((f, i) => { f.saluto = 0.9 + i * 0.2 }); this.colpo.position.set(b.x, 1.4, b.z + 1); if (this.tifo) this.tifo.value = 1.2; this.scosso = 0.25 + forza * 0.7
-    this.fai(0.34, k => { a.p.g.position.set(x0 + dx * 0.24 * (1 - k), 0, z0 + dz * 0.24 * (1 - k)); a.p.piega *= 0.8 }, () => { a.p.g.position.set(x0, 0, z0); a.p.piega = 0 })
-    await new Promise<void>(ok => this.fai(0.5, k => { b.p.g.position.x = b.x + Math.sin(k * 40) * 0.12 * (1 - k); b.p.bianco = Math.max(0, 0.9 - k * 3); this.colpo.intensity = (1 - k) * 60 }, () => { b.p.g.position.x = b.x; b.p.bianco = 0; this.colpo.intensity = 0; ok() }))
+  /** Un attacco: chi colpisce prende lo slancio, il colpo parte, il tempo si ferma un istante, chi subisce vola indietro.
+   *  Con `cine` la camera segue tutto da vicino. `impatto` arriva nell'istante giusto: lì si aggiornano i PS e la grafica. */
+  async attacca(a: Attore, b: Attore, tipo: number, forza: number, o: { cine?: boolean; ko?: boolean; impatto?: () => void } = {}) {
+    if (this.calmo) { await this.attendi(0.4); o.impatto?.(); return }
+    const x0 = a.x, z0 = a.z, dx = b.x - a.x, dz = b.z - a.z, s = Math.sign(dx) || 1, corpo = diPersona(tipo), va = corpo ? 0.66 : 0.16, H = b.p.alto * 0.52 + b.base, lar = this.stretto ? 1.35 : 1, posto = (k: number, y = 0) => a.p.g.position.set(x0 + dx * k, y, z0 + dz * k)
+    if (o.cine) { const mio = a.posa === 'dietro', m = Math.max(3.5, a.p.alto * 1.9) * lar; if (mio) this.riprendi({ da: [a.x - 1.5, 0.75, a.z + m], a: [a.x - 0.7, 0.55, a.z + m * 0.82], su: [b.x * 0.35, 1.25, b.z], rollio: [0.05, 0.11], campo: [1, 0.86], dur: 0.5 }); else this.riprendi({ da: [a.x - 1.5, 0.65, a.z + m * 1.05], a: [a.x - 0.6, 0.5, a.z + m * 0.85], su: [a.x, a.p.alto * 0.55, a.z], rollio: [-0.05, -0.12], campo: [1, 0.88], dur: 0.5 }) }
+    await new Promise<void>(ok => this.fai(o.cine ? 0.34 : 0.2, k => { const e = Math.sin(k * Math.PI * 0.5); a.p.schiaccia = 1 - e * 0.16; posto(-0.05 * e); a.p.piega = s * 0.1 * e }, ok))
+    if (o.cine) { const m = Math.max(3.9, b.p.alto * 2.05) * lar; this.riprendi({ da: [b.x - s * 2.6, 1.15, b.z + m * 1.25], a: [b.x - s * 1.1, 0.85, b.z + m], su: [b.x, H, b.z], rollio: [s * 0.03, s * 0.1], campo: [1.08, 0.94], dur: 0.6, morbida: true }) }
+    void new Promise<void>(ok => this.fai(corpo ? 0.17 : 0.13, k => { const e = 1 - (1 - k) * (1 - k); a.p.schiaccia = 0.84 + e * 0.24; posto(-0.05 + (va + 0.05) * e, corpo ? Math.sin(k * Math.PI) * 0.25 : 0); a.p.piega = -s * 0.2 * e; if (corpo) this.colpi.spruzza(a.p.g.position.clone().setY(0.3), ['#ffffff'], 2, 0.8, 0, 0.35) }, ok)); if (corpo) await this.attendi(0.15)
+    await this.colpi.parte(tipo, new THREE.Vector3(x0 + dx * va, a.p.alto * 0.55 + a.base, z0 + dz * va + 0.2), new THREE.Vector3(b.x, H, b.z + 0.15), b.p.alto, forza, this.cam)
+    o.impatto?.(); const su = new THREE.Vector3(b.x, H, b.z + 0.15); this.colpi.arriva(tipo, su, forza, this.cam); this.scoppia(b.x, H, b.z + 0.15, [TINTE[tipo], '#ffffff', TINTE[tipo]], 14 + forza * 40, 3 + forza * 4)
+    if (this.scenario?.bioma === 'citta') this.abitanti.forEach((f, i) => { f.saluto = 0.9 + i * 0.2 }); if (this.tifo) this.tifo.value = 1.2
+    this.colpo.color.set(TINTE[tipo]); this.colpo.position.set(b.x, 1.4, b.z + 1); this.scosso = 0.35 + forza * 0.75; if (o.cine) this.fermo = 0.07 + forza * 0.12
+    this.fai(0.42, k => { const e = 1 - k * k * (3 - 2 * k); posto(va * e, corpo ? Math.sin(k * Math.PI) * 0.7 : 0); a.p.piega *= 0.86; a.p.schiaccia += (1 - a.p.schiaccia) * 0.2 }, () => { a.p.g.position.set(x0, 0, z0); a.p.piega = 0; a.p.schiaccia = 1 })
+    const vola = 0.25 + forza * 0.75
+    await new Promise<void>(ok => this.fai(o.ko ? 0.4 : 0.55, k => { const e = Math.sin(Math.min(1, k * 1.3) * Math.PI), ind = o.ko ? k * vola * 1.3 : e * vola * 0.6; b.p.g.position.set(b.x + s * ind + Math.sin(k * 44) * 0.09 * (1 - k), 0, b.z); b.p.alza = b.base + (o.ko ? Math.sin(k * Math.PI * 0.6) * vola * 1.1 : e * forza * 0.5); b.p.piega = -s * (o.ko ? k * 0.5 : e * 0.22); b.p.bianco = Math.max(0, 0.85 - k * 4); this.colpo.intensity = (1 - k) * 60 }, () => { if (!o.ko) { b.p.g.position.set(b.x, 0, b.z); b.p.alza = b.base; b.p.piega = 0 } b.p.bianco = 0; this.colpo.intensity = 0; ok() }))
+    if (o.cine && !o.ko) this.lascia()
   }
+  // ── la macchina da presa ────────────────────────────────────────────
+  get stretto() { return this.w / this.h < 0.8 }
+  /** Un'inquadratura: parte da un punto, scivola verso un altro. Senza `morbida` è uno stacco netto. Resta lì finché non ne arriva un'altra, o finché non si lascia. */
+  riprendi(q: { da: Terna; a: Terna; su: Terna; suA?: Terna; rollio?: [number, number]; campo?: [number, number]; dur: number; morbida?: boolean }) { if (this.calmo) return; if (q.morbida) this.parto(0.32); else this.passa = null; this.ripresa = { ...q, t: 0 } }
+  /** Torna all'inquadratura di sempre, con calma. */
+  lascia(dur = 0.8) { if (!this.ripresa) return; this.parto(dur); this.ripresa = null }
+  private parto(dur: number) { this.passa = { p: this.cam.position.clone(), s: this.sguardo.clone(), r: this.rollio, f: this.campo, t: 0, dur } }
+  rallenta(quanto: number, s: number) { if (!this.calmo) { this.lentezza = quanto; this.perQuanto = s } }
+  /** Dove si trova sullo schermo, in percentuale. */
+  dove(a: Attore): [number, number] { const v = new THREE.Vector3(a.p.g.position.x, a.p.alto * 0.55 + a.p.alza, a.z).project(this.cam); return [Math.min(88, Math.max(12, (v.x * 0.5 + 0.5) * 100)), Math.min(70, Math.max(18, (0.5 - v.y * 0.5) * 100))] }
   // ── negli edifici ───────────────────────────────────────────────────
   /** Dentro casa i Pokémon stanno accanto alle persone: un po' più piccoli che nell'erba. */
   altezzaDentro(id: number) { return 0.72 + 0.95 * Math.min(1, Math.sqrt(specie(id).ht / 26)) }
   ospite(chi: Eroe | Aspetto, x: number, z: number, verso = 0) { const f = new Figura(typeof chi === 'string' ? parti(chi) : partiDi(chi)); f.g.position.set(x, 0, z); f.verso = f.g.rotation.y = verso; this.scena.add(f.g); this.ospiti.push(f); return f }
   /** Cammina in linea retta fino a un punto, poi guarda dove le si dice. */
-  passeggia(f: Figura, x: number, z: number, poi = 0, v = 2.3) { const p = f.g.position, x0 = p.x, z0 = p.z, L = Math.hypot(x - x0, z - z0); if (this.calmo || L < 0.05) { p.set(x, 0, z); f.verso = poi; return Promise.resolve() } f.cammina = true; f.verso = Math.atan2(x - x0, z - z0); return new Promise<void>(ok => this.fai(L / v, k => { p.x = x0 + (x - x0) * k; p.z = z0 + (z - z0) * k }, () => { f.cammina = false; f.verso = poi; ok() })) }
+  passeggia(f: Figura, x: number, z: number, poi = 0, v = 2.3) { const p = f.g.position, x0 = p.x, z0 = p.z, L = Math.hypot(x - x0, z - z0); if (this.calmo || L < 0.05) { p.set(x, 0, z); f.verso = poi; return Promise.resolve() } f.cammina = true; f.verso = Math.atan2(x - x0, z - z0); const n = (this.passi.get(f) ?? 0) + 1; this.passi.set(f, n); const mia = () => this.passi.get(f) === n /* un ordine nuovo cancella quello di prima */; return new Promise<void>(ok => this.fai(L / v, k => { if (mia()) { p.x = x0 + (x - x0) * k; p.z = z0 + (z - z0) * k } }, () => { if (mia()) { f.cammina = false; f.verso = poi } ok() })) }
   /** Un saltello di gioia, coi coriandoli. */
   festa(a: Attore, colori = ['#ff8fb0', '#ffffff', '#ffd34d'], n = 14) { this.scoppia(a.x, a.p.alto * 0.8 + a.base, a.z + 0.1, colori, n, 2.6); if (!this.calmo) this.fai(0.55, k => { a.p.alza = a.base + Math.sin(k * Math.PI) * 0.55; a.p.schiaccia = 1 + Math.sin(k * Math.PI * 2) * 0.09 }, () => { a.p.alza = a.base; a.p.schiaccia = 1 }) }
   /** Le cure: ognuno torna nella Ball, le Ball si posano sulla macchina una alla volta, la luce lavora, e riecco tutti. */
@@ -271,15 +295,23 @@ export class Vivo {
   // ── ciclo ───────────────────────────────────────────────────────────
   /** Pixel coperti dalla targa in basso: la scena si alza di conseguenza. */
   set margine(v: number) { this.sotto = v; this.misura() }
-  misura() { const b = this.tela.parentElement!.getBoundingClientRect(); this.w = Math.max(1, b.width); this.h = Math.max(1, b.height); this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.fov = this.cam.aspect < 0.8 ? 50 : 34; this.cam.setViewOffset(this.w, this.h, 0, this.sotto * 0.42, this.w, this.h); this.cam.updateProjectionMatrix(); this.film.misura(this.w, this.h) }
-  passo(dt: number) {
+  misura() { const b = this.tela.parentElement!.getBoundingClientRect(); this.w = Math.max(1, b.width); this.h = Math.max(1, b.height); this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.fov = (this.fov0 = this.cam.aspect < 0.8 ? 50 : 34) * this.campo; this.colpi.alto = this.h * this.dpr * (this.cam.aspect < 0.8 ? 1.07 : 1.63) * 0.5; this.cam.setViewOffset(this.w, this.h, 0, this.sotto * 0.42, this.w, this.h); this.cam.updateProjectionMatrix(); this.film.misura(this.w, this.h) }
+  passo(vero: number) {
+    // il fermo immagine dell'impatto e il rallentatore valgono per la scena, non per la camera
+    this.fermo = Math.max(0, this.fermo - vero); this.perQuanto = Math.max(0, this.perQuanto - vero); const dt = vero * (this.fermo ? 0.04 : this.perQuanto ? this.lentezza : 1); this.colpi.passo(dt)
     this.t += dt; const t = this.calmo ? 0 : this.t; this.uT.value = t
     for (const a of [...this.azioni]) { a.t += dt; const k = Math.min(1, a.t / a.dur); a.f(k, dt); if (k >= 1) { this.azioni = this.azioni.filter(x => x !== a); a.fine?.() } }
     const v = this.vista, m = this.meta, k = 1 - Math.exp(-dt * 2.6); for (const q of Object.keys(v) as (keyof typeof v)[]) v[q] += (m[q] - v[q]) * k
     this.angV = THREE.MathUtils.clamp(this.angV, -0.62, 0.62); this.ang += (this.angV + (this.calmo ? 0 : this.punta.x * 0.07) - this.ang) * Math.min(1, dt * 4); this.su += ((this.calmo ? 0 : -this.punta.y * 0.22) - this.su) * Math.min(1, dt * 3); this.scosso = Math.max(0, this.scosso - dt * 1.4)
     const sc = this.scosso * this.scosso * 0.32, d = v.d
-    this.cam.position.set(v.x + Math.sin(this.ang) * d + Math.sin(t * 0.33) * 0.07 + (Math.random() - 0.5) * sc, Math.max(0.35, v.h + this.su + Math.sin(t * 0.47) * 0.04 + (Math.random() - 0.5) * sc), Math.cos(this.ang) * d); this.cam.lookAt(v.mx, v.my, 0)
-    for (const f of this.abitanti) f.passo(this.calmo ? 0 : dt, t); for (const f of this.ospiti) f.passo(this.calmo ? 1 : dt, t); if (this.tifo) this.tifo.value += ((this.calmo ? 0 : 0.3) - this.tifo.value) * Math.min(1, dt * 0.9)
+    this.cam.position.set(v.x + Math.sin(this.ang) * d + Math.sin(t * 0.33) * 0.07 + (Math.random() - 0.5) * sc, Math.max(0.35, v.h + this.su + Math.sin(t * 0.47) * 0.04 + (Math.random() - 0.5) * sc), Math.cos(this.ang) * d); this.sguardo.set(v.mx, v.my, 0); let ro = 0, ca = 1
+    const q = this.ripresa; if (q) { q.t += vero; const u = dolce(Math.min(1, q.t / q.dur)), su2 = q.suA ?? q.su, m = (a: number, b: number) => a + (b - a) * u; this.cam.position.set(m(q.da[0], q.a[0]) + (Math.random() - 0.5) * sc, m(q.da[1], q.a[1]) + (Math.random() - 0.5) * sc, m(q.da[2], q.a[2])); this.sguardo.set(m(q.su[0], su2[0]), m(q.su[1], su2[1]), m(q.su[2], su2[2])); if (q.rollio) ro = m(...q.rollio); if (q.campo) ca = m(...q.campo) }
+    const c = this.passa; if (c) { c.t += vero; const u = dolce(Math.min(1, c.t / c.dur)); this.cam.position.lerpVectors(c.p, this.cam.position, u); this.sguardo.lerpVectors(c.s, this.sguardo, u); ro = c.r + (ro - c.r) * u; ca = c.f + (ca - c.f) * u; if (c.t >= c.dur) this.passa = null }
+    // gli sprite sono fatti di pixel: nelle riprese la camera non si avvicina mai tanto da sgranarli
+    let indietro = 0; const tg = Math.tan((this.fov0 * ca * Math.PI) / 360); if (q || c) { DIR.subVectors(this.sguardo, this.cam.position).normalize(); for (const a of this.attori) { QUI.set(a.p.g.position.x, a.p.alto * 0.5, a.p.g.position.z).sub(this.cam.position); const z = QUI.dot(DIR), l = Math.sqrt(Math.max(0, QUI.lengthSq() - z * z)); if (z > 0.2 && l < z * tg * Math.max(1, this.cam.aspect) * 1.2 + 0.6) indietro = Math.max(indietro, a.p.alto / (2 * tg * (this.stretto ? 0.34 : 0.42)) - z) } }
+    this.spinta = q && !q.morbida && q.t <= vero * 1.5 ? indietro : this.spinta + (indietro - this.spinta) * Math.min(1, vero * 7); if (this.spinta > 0.001 && (q || c)) { this.cam.position.addScaledVector(DIR, -this.spinta); this.cam.position.y = Math.max(0.4, this.cam.position.y) }
+    this.rollio = ro; if (Math.abs(ca - this.campo) > 0.0005) { this.campo = ca; this.cam.fov = this.fov0 * ca; this.cam.updateProjectionMatrix() } this.cam.lookAt(this.sguardo); if (ro) this.cam.rotateZ(ro)
+    for (const f of this.abitanti) f.passo(this.calmo ? 0 : dt, t); for (const f of this.ospiti) f.passo(this.calmo ? 1 : dt, t); if (this.tifo) this.tifo.value += ((this.calmo ? 0 : this.scenario?.capo ? 0.9 : this.scenario?.lotta ? 0.14 : 0.3) - this.tifo.value) * Math.min(1, dt * 0.9)
     this.anima.forEach(f => f(t)); if (this.lampi && !this.calmo && Math.random() < dt * 0.11) { this.lampo = 1; this.suTuono?.() } this.lampo = Math.max(0, this.lampo - dt * 2.4); this.emi.intensity = this.emi0 * (1 + this.lampo * (0.6 + 0.4 * Math.sin(this.lampo * 30)) * 2.6)
     for (const a of this.attori) { a.t += dt; const p = a.p; if (!this.azioni.length || p.schiaccia === 1 || Math.abs(p.schiaccia - 1) < 0.03) { p.schiaccia = 1 + Math.sin(a.t * 2.3) * 0.012; if (a.base) p.alza += (a.base + Math.sin(a.t * 1.8) * 0.13 - p.alza) * Math.min(1, dt * 5) } p.passo(this.calmo ? 0 : dt, this.cam, this.tinta, this.sole.position, 0.25, this.riflesso ? 0.16 : 0.36) }
     this.cor.forEach((q, i) => { if (q.vita <= 0) return; q.vita -= dt; q.v.y -= q.g * dt; q.v.multiplyScalar(1 - dt * 1.4); q.p.addScaledVector(q.v, dt); if (q.p.y < 0.03) { q.p.y = 0.03; q.v.set(0, 0, 0) } const s = q.vita <= 0 ? 0 : Math.min(1, q.vita * 3); this.M.makeRotationFromEuler(new THREE.Euler(q.r + this.t * 6, q.r * 2 + this.t * 4, 0)).scale(new THREE.Vector3(s, s, s)).setPosition(q.p); this.coriandoli.setMatrixAt(i, this.M) }); this.coriandoli.instanceMatrix.needsUpdate = true
@@ -290,7 +322,7 @@ export class Vivo {
     this.lento = this.lento * 0.95 + (g > 0.03 && g < 0.3 ? 0.05 : 0); if (!this.fisso && this.lento > 0.7) { if (this.film.accesa) this.film.accesa = false; else if (this.dpr > 0.8) { this.dpr = Math.max(0.8, this.dpr * 0.8); this.r.setPixelRatio(this.dpr); this.misura() } this.lento = 0 }
     this.passo(Math.min(0.05, g)); this.film.gira()
   }
-  chiudi() { this.vivo = false; this.via(); this.svuota(); this.film.butta(); this.r.dispose() }
+  chiudi() { this.vivo = false; this.via(); this.colpi.butta(); this.svuota(); this.film.butta(); this.r.dispose() }
 }
 export type { Attore, Bioma }
 export { biomaDi }

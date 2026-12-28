@@ -19,6 +19,8 @@ Dici a che punto sei e il taccuino mostra solo quello. Tutto il resto della regi
 - **Enciclopedia**: 88 voci in sette costellazioni, da accendere leggendole, anche in un planetario 3D da girare con il dito. Più un dizionario di mosse, abilità, nature, strumenti e gruppi uova, i posti migliori dove allenarsi e una ricerca su tutto.
 - **Strumenti**: calcolatore di cattura, tabella dei tipi, cose da raccogliere, stagioni, «Indovina chi».
 - Musica e suoni d'ambiente generati dal vivo, uso senza rete.
+- **Le lotte del 3DS, come in un cartone:** ogni entrata, colpo e KO aspetta il suo turno, con inquadrature, rallentatore ed effetti per tipo. Un cartellino dice sempre chi hai davanti: selvatico, allenatore, rivale o capopalestra. Si calma da «Lotte in stile anime» in Opzioni.
+- **Il cammino in palestra:** la sala, gli allenatori battuti, chi comanda. Si ricava dalle lotte vinte lì dentro e dalla medaglia, perché il 3DS non dice a che punto è l'enigma.
 - **Dentro gli edifici:** quando sul 3DS varchi una porta, entra anche il taccuino. Palestre, museo, metropolitana, teatro, laboratorio, case e negozi hanno la loro stanza 3D. Il Centro Pokémon lo riconosce la prima volta che curi la squadra, e la cura si guarda dal vivo. Se un posto non lo conosce lo chiede, e se ne ricorda.
 - **Professoressa Aralia:** si affaccia quando arrivi in un posto, trovi qualcosa, catturi una specie nuova o vinci una medaglia, e racconta una cosa breve. Non si ripete, non anticipa niente, e quello che ha detto resta negli appunti dell'enciclopedia.
 - **Salvataggi:** automatici a ogni fermata e medaglia, a mano quando vuoi (pulsante sulla mappa o Ctrl+S), da caricare, annullare, scaricare e riaprire altrove.

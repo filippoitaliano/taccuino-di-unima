@@ -30,6 +30,7 @@ export const GENTE: Aspetto[] = [
 ]
 export const MESTIERI = {
   infermiera: { pelle: '#fbd9bf', capelli: '#ef9db4', taglio: 'crocchia', maglia: '#ffffff', sotto: '#f4a7b4', gonna: true, camice: '#fff2f0' }, guida: { pelle: '#d79c70', capelli: '#3a2a24', taglio: 'coda', maglia: '#f2ead9', sotto: '#3f5560', camice: '#46607a' },
+  maestra: { pelle: '#e3ab7f', capelli: '#7a3f2c', taglio: 'crocchia', maglia: '#fff3d6', sotto: '#5b4a7a', gonna: true, camice: '#c95f58', occhiali: true },
   scienza: { pelle: '#f7cda8', capelli: '#5a4636', taglio: 'corto', maglia: '#8fc7a0', sotto: '#4b4f5c', camice: '#ffffff', occhiali: true }, commessa: { pelle: '#b87a50', capelli: '#26222c', taglio: 'lungo', maglia: '#f7f3e8', sotto: '#2f6fa8', camice: '#3f8fd0' }, capotreno: { pelle: '#f3c39b', capelli: '#46342c', taglio: 'corto', maglia: '#2f4a3f', sotto: '#2a3038', camice: '#3e6b57', cappello: '#2f5145' },
 } satisfies Record<string, Aspetto>
 

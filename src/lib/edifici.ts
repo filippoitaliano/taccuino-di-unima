@@ -3,9 +3,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export const POSTI = ['centro', 'palestra', 'museo', 'metro', 'musical', 'laboratorio', 'negozio', 'ufficio', 'casa'] as const
+export const POSTI = ['centro', 'palestra', 'museo', 'metro', 'musical', 'laboratorio', 'scuola', 'negozio', 'ufficio', 'casa'] as const
 export type Posto = (typeof POSTI)[number]
-export const NOMI_POSTO: Record<Posto, string> = { centro: 'Centro Pokémon', palestra: 'Palestra', museo: 'Museo', metro: 'Stazione della metropolitana', musical: 'Teatro Musical', laboratorio: 'Laboratorio', negozio: 'Negozio', ufficio: 'Palazzo di uffici', casa: 'Casa' }
+export const NOMI_POSTO: Record<Posto, string> = { centro: 'Centro Pokémon', palestra: 'Palestra', museo: 'Museo', metro: 'Stazione della metropolitana', musical: 'Teatro Musical', laboratorio: 'Laboratorio', scuola: 'Scuola per allenatori', negozio: 'Negozio', ufficio: 'Palazzo di uffici', casa: 'Casa' }
 
 /** Ultima mappa di ogni città; la prima, quella all'aperto, fa da chiave. */
 const CITTA: [number, number, string][] = [[6, 15, 'striaton-city'], [16, 27, 'nacrene-city'], [28, 61, 'castelia-city'], [62, 95, 'nimbasa-city'], [96, 106, 'driftveil-city'], [107, 112, 'mistralton-city'], [113, 119, 'icirrus-city'], [120, 135, 'opelucid-city'], [389, 396, 'nuvema-town'], [397, 405, 'accumula-town'], [406, 411, 'lacunosa-town'], [412, 417, 'undella-town'], [418, 421, 'anville-town']]
@@ -32,6 +32,9 @@ export function doveE(mappa: number, imparati: Imparati): Dove | null {
 }
 export const impara = (mappa: number, tipo: Posto | 'fuori') => useEdifici.setState(s => ({ imparati: { ...s.imparati, [mappa]: tipo } }))
 export const scorda = (mappa: number) => useEdifici.setState(s => { const { [mappa]: _, ...altri } = s.imparati; void _; return { imparati: altri } })
+/** Una sola città ha una scuola, ed è l'unico posto al chiuso, palestra a parte, dove lì qualcuno ti sfida: se si lotta dentro, siamo in classe. */
+export const SCUOLA = 'striaton-city'
+export function daLotta(mappa: number, imparati: Imparati): Posto | null { const d = doveE(mappa, imparati); return d && d.loc === SCUOLA && !d.certo && d.tipo !== 'scuola' ? 'scuola' : null }
 /** La squadra è appena tornata in forze qui dentro: che posto è? null se non se ne ricava niente. */
 export function daCura(mappa: number, imparati: Imparati): Posto | null {
   const d = doveE(mappa, imparati); if (!d || d.tipo) return null

@@ -4,7 +4,7 @@ import { SCENETTE, TECHE } from '../data/scenette'
 import { luogo, LUOGHI } from '../data/luoghi'
 import { SFIDE } from '../data/sfide'
 import { luogoDiMappa } from '../lib/mappe'
-import { daCura, doveE, impara, NOMI_POSTO, POSTI, scorda, useEdifici } from '../lib/edifici'
+import { daCura, daLotta, doveE, impara, NOMI_POSTO, POSTI, scorda, useEdifici } from '../lib/edifici'
 import { capoDi } from '../ui/Interno'
 import { ingombri, libero, piazze } from '../world/passanti'
 
@@ -18,6 +18,7 @@ describe('dove si trova chi gioca', () => {
     expect(di(9)!.tipo).toBeNull(); expect(daCura(9, {})).toBe('centro'); impara(9, 'centro'); expect(di(9)).toMatchObject({ tipo: 'centro', certo: false })
     expect(daCura(9, useEdifici.getState().imparati)).toBeNull(); expect(daCura(12, useEdifici.getState().imparati)).toBeNull(); expect(daCura(20, useEdifici.getState().imparati)).toBe('centro')
   })
+  it('la scuola si riconosce dalla prima lotta in classe', () => { expect(daLotta(10, {})).toBe('scuola'); expect(daLotta(10, { 10: 'casa' })).toBe('scuola'); expect(daLotta(10, { 10: 'scuola' })).toBeNull(); for (const n of [6, 7, 20, 390]) expect(daLotta(n, {}), 'mappa ' + n).toBeNull() })
   it('una cura altrove non inganna', () => { expect(daCura(7, {})).toBeNull(); expect(daCura(6, {})).toBeNull(); expect(daCura(390, {})).toBe('casa'); expect(daCura(419, {})).toBeNull() })
   it('quello che si dice a mano vale, e si può disfare', () => { impara(35, 'fuori'); expect(di(35)).toBeNull(); scorda(35); expect(di(35)).toMatchObject({ tipo: null, dubbio: true }); impara(7, 'casa'); expect(di(7)!.tipo).toBe('palestra') })
 })

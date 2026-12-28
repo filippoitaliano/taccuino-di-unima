@@ -5,7 +5,7 @@ import { puo } from '../lib/auto'
 import { ballPer, colpiMigliori, vive } from '../lib/consigli'
 import { FERMATE } from '../data/fermate'
 import { abitanti, MOSSE, TIPI, specie, visibile } from '../lib/dati'
-import { abbina, baseDi, cerca3ds, collega, fondi, lega, NIENTE_LENTO, novita, SERVIZIO, stessa, useAbbinato, useDiretta, useLegame, useLento, vicini, type Diretta, type InCampo, type Vicino } from '../lib/diretta'
+import { abbina, baseDi, cerca3ds, collega, fondi, inDoppio, lega, NIENTE_LENTO, novita, SERVIZIO, stessa, useAbbinato, useDiretta, useLegame, useLento, vicini, type Diretta, type InCampo, type Lotta, type Vicino } from '../lib/diretta'
 import { apriSav, leggiPartita, type Creatura, type Partita5 } from '../lib/gen5'
 import { efficacia } from '../lib/lotta'
 import { quanteMedaglie } from '../lib/mappe'
@@ -71,11 +71,8 @@ function Contro({ n, squadra }: { n: InCampo; squadra: Creatura[] }) {
     {n.ps > 0 && <><div className="teme"><h3>Teme</h3><div className="tipi">{teme.map(x => <Tipo key={x.t} t={x.t} x={x.x > 2 ? '×4' : undefined} />)}</div></div>
       {idee.length > 0 && <div className="mosse"><h3>I tuoi colpi migliori</h3><ul>{idee.map((x, i) => <li key={i}><Ritratto id={x.c.id} modo="vivo" /><div><b>{MOSSE[x.mossa][0]}</b><small>{x.c.nome || specie(x.c.id).n}</small></div><span>{x.colpi === 1 ? 'basta un colpo' : x.colpi + ' colpi'}</span></li>)}</ul></div>}</>}</div>
 }
-/** Fuori dall'edizione inglese il gioco non dice con certezza se la lotta è in doppio: lo dice chi gioca, così la panchina resta una sorpresa. */
-function InDoppio({ forse, squadra }: { forse: InCampo[]; squadra: Creatura[] }) {
-  const [si, setSi] = useState(false)
-  return <>{si && forse.map(n => <Contro key={n.id} n={n} squadra={squadra} />)}<div className="scelte strette"><button className="testo" aria-pressed={si} onClick={() => { suona.tic(); setSi(!si) }}>{si ? 'Non è una lotta in doppio' : 'È una lotta in doppio? Mostra anche l’altro'}</button></div></>
-}
+/** Fuori dall'edizione inglese il gioco non dice se la lotta è in doppio: finché non c'è la prova, lo può dire chi gioca. */
+const InDoppio = ({ l }: { l: Lotta }) => (l.forse || l.incerta ? <div className="scelte strette"><button className="testo" onClick={() => { suona.tic(); inDoppio(!l.doppia) }}>{l.doppia ? 'Non è una lotta in doppio' : 'È una lotta in doppio? Mostra anche l’altro'}</button></div> : null)
 /** Se chi hai davanti vive proprio qui, quale Ball tirare. */
 function QualeBall({ n, p, loc }: { n: InCampo; p: Partita5; loc: string | null }) {
   const { stagione, momento } = useTempo(), m = useStato(s => s.m); if (!loc || !n.ps || !vive(n.id, loc, stagione, m)) return null
@@ -107,7 +104,7 @@ function InDiretta({ d, p, schede }: { d: Diretta; p: Partita5; schede: React.Re
     {!perso && seguo && <div className="scelte"><button className="primario" onClick={() => { suona.apri(); useVista.getState().vai({ vivo: { modo: 'diretta' } }) }}>{d.lotta ? 'Guarda la lotta dal vivo' : 'Entra nella scena'}</button></div>}
     {perso && <p>Il 3DS non risponde da un po’: è chiuso, lontano dal Wi-Fi, o hai lasciato il gioco. Riprendo appena torna.</p>}
     {!seguo && <div className="invito"><p>{altra ? `Questo taccuino segue già la partita di ${legame.nome}. Se passi a questa, le due si mescolano: meglio cominciare un taccuino nuovo.` : 'Se il taccuino segue questa partita, squadra, Pokédex e fermate si aggiornano da soli. Prima ne salvo una copia.'}</p><div className="scelte"><button className={altra ? '' : 'primario grande'} onClick={() => comincia(p, d.mappa)}>{altra ? 'Segui comunque questa' : 'Segui questa partita'}</button></div></div>}
-    {d.lotta && !consigli && <ChiediAralia fai={() => useRegia.setState({ consigli: true, svelato: true })} testo="Stai lottando: chiedi ad Aralia" />}{consigli && d.lotta && d.lotta.suo.map((n, i) => <Contro key={n.id + ':' + i} n={n} squadra={p.squadra} />)}{consigli && d.lotta?.forse && <InDoppio forse={d.lotta.forse} squadra={p.squadra} />}{consigli && d.lotta?.solo && d.lotta.suo[0] && <QualeBall n={d.lotta.suo[0]} p={p} loc={d.luogo} />}
+    {d.lotta && !consigli && <ChiediAralia fai={() => useRegia.setState({ consigli: true, svelato: true })} testo="Stai lottando: chiedi ad Aralia" />}{consigli && d.lotta && d.lotta.suo.map((n, i) => <Contro key={n.id + ':' + i} n={n} squadra={p.squadra} />)}{consigli && d.lotta && <InDoppio l={d.lotta} />}{consigli && d.lotta?.solo && d.lotta.suo[0] && <QualeBall n={d.lotta.suo[0]} p={p} loc={d.luogo} />}
     <h2>Con te adesso</h2><ul className="equipaggio">{p.squadra.map((c, i) => c.uovo ? <li key={i} className="uovo"><i aria-hidden /><div><b>Un uovo</b></div></li> : <li key={i} className={c.ps ? '' : 'ko'}><button onClick={() => { suona.apri(); useVista.getState().vai({ carta: { c, dove: null } }) }}><Ritratto id={c.id} modo="vivo" cromatico={c.cromatico} /><div><b>{c.nome || specie(c.id).n}{c.cromatico && <em>cromatico</em>}</b><small>Lv. {c.liv}{c.ps === 0 ? ', esausto' : c.stato ? ', ' + c.stato : ''}{c.tiene && OGGETTI[c.tiene] ? ', tiene ' + OGGETTI[c.tiene] : ''}</small><Vita c={c} /><Consiglio c={c} p={p} /></div><span className="ps">{c.ps}<small>/{c.psMax}</small></span></button></li>)}</ul>
     {!d.lotta && d.luogo && seguo && <QuiIntorno loc={d.luogo} p={p} />}
     {seguo && p.borsa.length > 0 && <div className="scelte"><button onClick={() => useVista.getState().vai({ sez: 'strumenti' })}>Apri la borsa</button>{quanti(p.borsa, 421) > 0 && <button onClick={() => useVista.getState().vai({ sez: 'viaggio' })}>Dove andare adesso</button>}</div>}
@@ -154,7 +151,7 @@ function Attesa({ d, schede }: { d: Diretta; schede: React.ReactNode }) {
 /** Striscia sulla mappa: la squadra vera, e chi hai davanti. */
 export function StrisciaViva() {
   const d = useDiretta(), svelato = useRegia(r => r.svelato), vai = useVista(v => v.vai), giaLi = useVista(v => v.aperta && v.sez === 'diretta'), p = d.partita; if (d.stato !== 'gioco' || !p || giaLi) return null
-  const n = svelato ? d.lotta?.suo[0] : null
+  const n = svelato ? d.lotta?.suo.find(x => x.ps > 0) ?? d.lotta?.suo[0] : null
   return <button className={'striscia targa' + (n ? ' lotta' : '')} aria-label="Apri la diretta dal 3DS" onClick={() => { suona.tic(); vai({ sez: 'diretta' }) }}>
     {n ? <><span className="rivale"><Ritratto id={n.id} modo="vivo" /><span><b>{specie(n.id).n}</b><small>Lv. {n.liv}</small><Vita c={n} /></span></span></> : <b className="segnale">{d.luogo ? luogo(d.luogo).n : 'In diretta'}</b>}
     <span className="sei">{p.squadra.filter(c => !c.uovo).map((c, i) => <span key={i} className={c.ps ? '' : 'ko'}><Ritratto id={c.id} modo="vivo" cromatico={c.cromatico} /><Vita c={c} /></span>)}</span></button>

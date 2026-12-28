@@ -11,3 +11,6 @@
 @media(max-width:700px){.regia{padding:15px 16px 16px;gap:10px}.dalvivo .scelte{gap:8px}.stato b{font-size:16px}}
 .calmo .dalvivo,.calmo .regia,.calmo .stato{animation:none}
 .dalvivo .segmenti{justify-self:start}
+/* due contro due: targhe più strette, una sotto l'altra */
+.stato.in-due{padding:8px 14px 9px;gap:2px 12px;width:min(236px,44vw)}.stato.in-due b{font-size:16px}.stato.in-due .numeri{display:none}.stato.sua.secondo{margin-top:66px}.stato.mia.in-due:not(.secondo){margin-bottom:66px}
+.lezione .scelte button[aria-pressed=true]{background:#fff;color:#0b1220}

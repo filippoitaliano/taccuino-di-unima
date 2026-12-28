@@ -17,7 +17,7 @@ export const NUOVO = (tid: number, nome: string): Diario => ({ tid, nome, fatti:
 export const useDiario = create<{ d: Diario | null }>()(persist(() => ({ d: null as Diario | null }), { name: 'taccuino-di-unima-diario', version: 1 }))
 /** Un istante della partita: solo ciò che serve al confronto. */
 export interface Istante { tid: number; nome: string; loc: string | null; squadra: Creatura[]; medaglie: number; presi: number[]; soldi: number; suo: { id: number; liv: number; psMax: number } | null; selvatico: boolean }
-export const istante = (d: Diretta, selvatico: (id: number, loc: string | null) => boolean): Istante | null => { const p = d.partita; if (!p || d.stato !== 'gioco' || !p.intera) return null; const n = d.lotta?.suo[0] ?? null; return { tid: p.tid, nome: p.nome, loc: d.luogo, squadra: p.squadra, medaglie: p.medaglie, presi: p.presi, soldi: p.soldi, suo: n && { id: n.id, liv: n.liv, psMax: n.psMax }, selvatico: !!d.lotta?.solo && !!n && selvatico(n.id, d.luogo) } }
+export const istante = (d: Diretta, selvatico: (id: number, loc: string | null) => boolean): Istante | null => { const p = d.partita; if (!p || d.stato !== 'gioco' || !p.intera) return null; const n = d.lotta?.suo.find(x => x.ps > 0) ?? d.lotta?.suo[0] ?? null; return { tid: p.tid, nome: p.nome, loc: d.luogo, squadra: p.squadra, medaglie: p.medaglie, presi: p.presi, soldi: p.soldi, suo: n && { id: n.id, liv: n.liv, psMax: n.psMax }, selvatico: !!(d.lotta?.solo || d.lotta?.coppia) && !!n && selvatico(n.id, d.luogo) } }
 
 export function confronta(a: Istante | null, b: Istante, t: number): Fatto[] {
   if (!a || a.tid !== b.tid || a.nome !== b.nome) return [{ t, k: 'inizio', l: b.loc ?? undefined }]

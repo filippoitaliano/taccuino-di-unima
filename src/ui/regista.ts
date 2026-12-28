@@ -41,7 +41,7 @@ function scena(d: Diretta) {
   if (L && !lottava) {
     chiusa = false; clearTimeout(ritorno); inizio = { presi: new Set(d.partita!.presi), pid: new Set(d.partita!.squadra.map(c => c.pid)) }
     const aula = daLotta(d.mappa, useEdifici.getState().imparati); if (aula) impara(d.mappa, aula)
-    const n = L.suo[0], selvatico = !!n && L.solo && !useRegia.getState().posto && vive(n.id, d.luogo, cielo().stagione, s.m, n.liv), riprende = Date.now() - fermo < 60000 && dovera === d.mappa && !selvatico // chi sfida manda in campo un altro dopo una pausa lunga
+    const n = L.suo[0], selvatico = !!n && (L.solo || !!L.coppia) && !useRegia.getState().posto && vive(n.id, d.luogo, cielo().stagione, s.m, n.liv), riprende = Date.now() - fermo < 60000 && dovera === d.mappa && !selvatico // chi sfida manda in campo un altro dopo una pausa lunga
     dovera = d.mappa; vivaDa = campo(L); clearTimeout(velo); useRegia.setState({ svelato: riprende, ...(!riprende && { consigli: false }) }); if (!riprende) velo = setTimeout(svela, selvatico ? SBUCA : PRESENTA)
     const rivale = n && !selvatico ? chiSfida(n, d.luogo, s.m, s.starter) : null; useRegia.setState({ zona: null, selvatico, rivale })
     const q = useRegia.getState().posto, capo = !!rivale?.premio?.startsWith('Medaglia'); if (capo && q && !q.certo && q.tipo !== 'palestra') impara(d.mappa, 'palestra') // dove c'è chi comanda, è la palestra

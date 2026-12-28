@@ -5,14 +5,26 @@ import { FERMATE } from '../data/fermate'
 import { SFIDE } from '../data/sfide'
 import { raccolti } from './borsa'
 import { giaFatti } from './cartuccia'
-import { DEX, specie } from './dati'
+import { abitanti, DEX, specie } from './dati'
 import { DIM, leggiBox, leggiInizio, leggiPartita, leggiPensione, type Deposito, type Partita5, type Pensione } from './gen5'
 import { fermataDi, luogoDiMappa } from './mappe'
 import { LENTI, PEZZI, scartoDi, unisci, type Lente, type NomeLento, type NomePezzo, type Onda, type StatoOnda } from './pezzi'
 import { VUOTO, type Salvataggio } from './stato'
 
 export interface InCampo { id: number; ps: number; psMax: number; liv: number }
-export interface Lotta { mio: InCampo[]; suo: InCampo[]; /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean; /** quanti dei suoi stanno ancora in piedi, panchina compresa; il gioco ne fa vedere al più tre per lato */ vivi: number; tanti: boolean; /** se fosse una lotta in doppio, chi altro c'è: il gioco non lo dice con certezza in tutte le lingue */ forse?: InCampo[]; /** quante volte è entrato un Pokémon identico a quello appena caduto: da noi, da loro */ gemelli?: [number, number] }
+export interface Coppie { mio: InCampo[]; suo: InCampo[] }
+/** Chi è in campo: uno per parte, o due se è in doppio. */
+export interface Lotta extends Coppie {
+  /** davanti c'è un Pokémon solo: può essere selvatico */ solo: boolean
+  /** quanti dei suoi stanno ancora in piedi, panchina compresa; il gioco ne fa vedere al più tre per lato */ vivi: number
+  tanti: boolean
+  /** quattro in campo: sì, no, o non si sa ancora. Un gioco non inglese non lo dice: vedi `indaga` */ doppia?: boolean
+  /** non lo dice il gioco e non c'è ancora la prova: l'ha detto chi gioca, o si è capito dal posto */ incerta?: boolean
+  /** se non è (ancora) in doppio, chi altro ci sarebbe */ forse?: Coppie
+  /** il secondo dei miei è di chi lotta al mio fianco */ amico?: boolean
+  /** due selvatici insieme, nell'erba scura */ coppia?: boolean
+  /** quante volte è entrato un Pokémon identico a quello appena caduto: il mio, il suo, poi i secondi */ gemelli?: number[]
+}
 export interface Diretta { ponte: boolean; stato: StatoOnda; partita: Partita5 | null; mappa: number; luogo: string | null; lotta: Lotta | null; scarto: number | null; indirizzi: string[] }
 const NIENTE: Diretta = { ponte: false, stato: 'cerco', partita: null, mappa: 0, luogo: null, lotta: null, scarto: null, indirizzi: [] }
 export const useDiretta = create<Diretta>(() => NIENTE)
@@ -25,17 +37,40 @@ export function leggiLotta(v: Uint8Array, squadra: { id: number; psMax: number }
   const mio0 = lati[0][0]; if (!mio0 || !lati[1].length || !squadra.some(c => c.id === mio0.id && c.psMax === mio0.psMax)) return null
   const piu = d.getUint8(2), insieme = lati[2].length > 0 || lati[3].length > 0, quanti = insieme || !certa || piu < 1 || piu > 3 ? 1 : Math.min(piu + 1, 3)
   const pulito = (l: (InCampo & { finto: boolean })[], da = 0, a = quanti) => l.slice(da, a).filter(c => NOTE.has(c.id) && !c.finto).map(({ finto: _, ...c }) => { void _; return c }) // chi usa Illusione non si tradisce
-  const forse = certa || insieme || lati[0].length < 2 ? [] : pulito(lati[1], 1, 2)
-  return { mio: pulito(lati[0]), suo: [...pulito(lati[1]), ...pulito(lati[3])], solo: lati[1].length === 1 && !lati[3].length, vivi: [...lati[1], ...lati[3]].filter(c => c.ps > 0).length, tanti: lati[1].length > 2, ...(forse.length ? { forse } : {}) }
+  const comuni = { solo: lati[1].length === 1 && !lati[3].length, vivi: [...lati[1], ...lati[3]].filter(c => c.ps > 0).length, tanti: lati[1].length > 2 }
+  // con un'altra persona accanto o di fronte si è sempre in quattro: chi è da solo da una parte ne manda in campo due
+  if (insieme) return { ...comuni, mio: lati[2].length ? [...pulito(lati[0]), ...pulito(lati[2])] : pulito(lati[0], 0, 2), suo: lati[3].length ? [...pulito(lati[1]), ...pulito(lati[3])] : pulito(lati[1], 0, 2), doppia: true, ...(lati[2].length && { amico: true }) }
+  const forse = certa || lati[0].length < 2 ? null : { mio: pulito(lati[0], 1, 2), suo: pulito(lati[1], 1, 2) }
+  return { ...comuni, mio: pulito(lati[0]), suo: pulito(lati[1]), ...(quanti > 1 && { doppia: true }), ...(forse?.suo.length && { forse }) }
 }
+const chi = (x: InCampo) => [x.id, x.liv, x.psMax].join(':'), stessi = (a?: InCampo, b?: InCampo) => !!a && !!b && chi(a) === chi(b)
+/** Tutti quelli che potrebbero essere in campo, in doppio o no. */
+const coppie = (l: Lotta): Coppie => (l.forse ? { mio: [...l.mio, ...l.forse.mio], suo: [...l.suo, ...l.forse.suo] } : l)
+/** Mette in campo i secondi, o li rimanda in panchina. */
+export function inQuattro(l: Lotta, doppia: boolean | undefined, incerta: boolean): Lotta { const { forse: _, incerta: __, ...r } = l, t = coppie(l); void _; void __; return doppia ? { ...r, ...{ mio: t.mio, suo: t.suo }, doppia, ...(incerta && { incerta }) } : { ...r, mio: t.mio.slice(0, 1), suo: t.suo.slice(0, 1), doppia, forse: { mio: t.mio.slice(1), suo: t.suo.slice(1) } } }
+/** Quello che ha detto chi gioca, sfida per sfida: vale anche se la si ripete. */
+const detti = new Map<string, boolean>(), sfida = (l: Lotta) => coppie(l).suo.map(chi).sort().join()
+/** Il gioco non dice se si lotta in doppio, ma lo si capisce. In panchina nessuno perde PS: se il secondo ne perde mentre il primo resta al suo posto, sono in campo tutti e due.
+ *  Se invece i due si scambiano di posto è un cambio, e allora in campo ce n'è uno. */
+export function indaga(ora: Lotta, prima: Lotta | null, inCoppia = false): Lotta {
+  if (!ora.forse) return ora
+  const o = coppie(ora), p = prima && coppie(prima); let doppia = prima ? prima.doppia : detti.get(sfida(ora)), incerta = prima ? !!prima.incerta : !!doppia; const coppia = prima ? !!prima.coppia : inCoppia
+  if (!prima && doppia === undefined && inCoppia) doppia = incerta = true
+  for (const k of ['mio', 'suo'] as const) { const [a, b] = p?.[k] ?? [], [c, d] = o[k]; if (!a || !b || stessi(a, b)) continue; if (stessi(a, c) && stessi(b, d) && d.ps < b.ps) { doppia = true; incerta = false } else if (stessi(a, d) && stessi(b, c)) { doppia = false; incerta = false } }
+  return { ...inQuattro(ora, doppia, incerta), ...(coppia && doppia && { coppia }) }
+}
+/** Chi gioca dice com'è la lotta che ha davanti. */
+export function inDoppio(si: boolean) { const l = useDiretta.getState().lotta; if (!l || (!l.forse && !l.incerta)) return; detti.set(sfida(l), si); useDiretta.setState({ lotta: inQuattro(l, si, si) }) }
+/** Due di quelli che vivono nell'erba scura di qui: è l'unico posto dove i selvatici escono in coppia. */
+const inErbaScura = (l: Lotta, loc: string | null) => !!loc && !!l.forse && !l.tanti && coppie(l).suo.length === 2 && [0, 1, 2, 3].some(s => { const v = abitanti(loc, 30, s, m => m === 'dark-grass'); return coppie(l).suo.every(n => v.some(x => x.id === n.id && n.liv >= x.a && n.liv <= x.b)) })
 /** La memoria del gioco a volte conserva l'ultima lotta anche dopo la fine: una volta dichiarata conclusa, la stessa identica scena non conta più. */
 let conclusa: string | null = null
-const firma = (l: Lotta) => l.suo.map(x => [x.id, x.psMax, x.liv, x.ps].join()).join(';')
+const firma = (l: Lotta) => coppie(l).suo.map(x => [x.id, x.psMax, x.liv, x.ps].join()).join(';')
 export function concludi() { const d = useDiretta.getState(); if (!d.lotta) return; conclusa = firma(d.lotta); useDiretta.setState({ lotta: null }) }
 /** Due Pokémon uguali di fila (stessa specie, livello e PS) in memoria si distinguono solo così: uno era a terra, e adesso è in piedi. Allora è entrato un altro. */
 export function gemelli(ora: Lotta, prima: Lotta | null): Lotta {
-  const nuovo = (a?: InCampo, b?: InCampo) => +!!(a && b && !a.ps && b.ps > 0 && a.id === b.id && a.psMax === b.psMax && a.liv === b.liv), g = prima?.gemelli ?? [0, 0], n: [number, number] = [g[0] + nuovo(prima?.mio[0], ora.mio[0]), g[1] + nuovo(prima?.suo[0], ora.suo[0])]
-  return n[0] || n[1] ? { ...ora, gemelli: n } : ora
+  const nuovo = (a?: InCampo, b?: InCampo) => +!!(a && b && !a.ps && b.ps > 0 && stessi(a, b)), n = [0, 1].flatMap(i => (['mio', 'suo'] as const).map((k, j) => (prima?.gemelli?.[i * 2 + j] ?? 0) + nuovo(prima?.[k][i], ora[k][i]))); while (n.length > 2 && !n[n.length - 1] && !n[n.length - 2]) n.length -= 2
+  return n.some(Boolean) ? { ...ora, gemelli: n } : ora
 }
 /** Traduce un'onda. Se la memoria era a metà di una scrittura restano validi i dati di prima. */
 export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
@@ -46,7 +81,7 @@ export function leggiOnda(o: Onda, prima: Diretta = NIENTE): Diretta {
   try {
     const d = new Uint8Array(DIM); for (const k of Object.keys(PEZZI) as NomePezzo[]) d.set(byte(o.pezzi[k]).subarray(0, PEZZI[k].lun), PEZZI[k].ini)
     const p = leggiPartita(d); if (!p.intera && prima.partita?.tid === p.tid && prima.partita.nome === p.nome) p.squadra = prima.partita.squadra
-    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, letta = v ? leggiLotta(v, p.squadra, o.gioco[3] === 'O') : null, lotta = letta && conclusa !== firma(letta) ? gemelli(letta, prima.lotta) : null
+    const v = o.viva ? byte(o.viva) : null, viva = v ? v[0] | (v[1] << 8) : 0, mappa = luogoDiMappa(viva) ? viva : p.mappa, letta = v ? leggiLotta(v, p.squadra, o.gioco[3] === 'O') : null, lotta = letta && conclusa !== firma(letta) ? gemelli(indaga(letta, prima.lotta, !prima.lotta && inErbaScura(letta, luogoDiMappa(mappa))), prima.lotta) : null
     if (lotta || !letta) conclusa = null
     if (lotta) p.squadra = p.squadra.map(c => { const x = lotta.mio.find(y => y.id === c.id && y.psMax === c.psMax && y.liv === c.liv); return x ? { ...c, ps: x.ps } : c })
     return { ...base, partita: p, mappa, luogo: luogoDiMappa(mappa), lotta }

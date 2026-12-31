@@ -2,7 +2,7 @@
 
 Un modulo gira accanto a Pokémon Bianco sul 3DS e manda la partita al sito del taccuino, attraverso il Wi-Fi di casa. Non serve un computer acceso. Il taccuino mostra dove sei, la squadra con i PS veri e chi hai davanti in lotta, e avanza da solo quando vinci una medaglia.
 
-**È sperimentale.** Nessuno l'ha ancora provato su un 3DS vero. Il modulo è stato provato su un computer, con una memoria finta e un emulatore di processore (in fondo c'è l'elenco). Il primo giro sulla console è il tuo: fai prima la copia del salvataggio.
+**È sperimentale.** Finora ha girato su un solo 3DS vero, con l'edizione italiana (in fondo c'è l'elenco di cosa è stato provato). Fai prima la copia del salvataggio.
 
 ## Funziona per te?
 
@@ -16,7 +16,7 @@ Se vuoi solo aggiornare il taccuino ogni tanto, non serve niente di tutto questo
 
 ## 1. Costruisci i file per la scheda SD
 
-**Da GitHub**, senza installare niente: nel repository apri *Actions*, scegli *File per il 3DS* e apri l'esecuzione più recente con la spunta verde. In fondo alla pagina scarica `scheda-SD`. I file scadono dopo 90 giorni: se non ci sono più, premi *Run workflow* e aspetta la spunta.
+**Da GitHub**, senza installare niente (serve un account): nel repository apri *Actions*, scegli *File per il 3DS* e apri l'esecuzione più recente con la spunta verde. In fondo alla pagina scarica `scheda-SD`. I file scadono dopo 90 giorni: se non ci sono più, premi *Run workflow* e aspetta la spunta.
 
 **Oppure sul computer**, con Docker, dalla cartella del progetto:
 
@@ -26,6 +26,8 @@ docker run --rm -v "$PWD":/t taccuino-3ds
 ```
 
 I file finiscono in `mod3ds/SD`.
+
+**Hai pubblicato il tuo taccuino?** Il modulo manda la partita al servizio scritto in `modulo/linea.h`. Per usare il tuo, aggiungi il suo indirizzo, senza `https://`: `docker run --rm -e DIRETTA=il-tuo-servizio.onrender.com -v "$PWD":/t taccuino-3ds`.
 
 ## 2. Copiali
 
@@ -97,9 +99,9 @@ Il modulo legge soltanto: non scrive né nella memoria del gioco né nel salvata
 - A ogni modifica, GitHub fa collegare il modulo al servizio vero su Internet (`mod3ds/prove/dal_vero.sh`) e prova le aggiunte al nucleo Wi-Fi (`mod3ds/prove/nucleo.sh`).
 - La modifica al caricamento è provata su un computer (`mod3ds/prove/caricatore.c`).
 
-- **Su una console vera**: il 25 dicembre 2026 un 3DS con l'edizione italiana si è collegato al sito e ha mostrato in diretta luogo, ora e squadra.
+- **Su una console vera**: il 25 dicembre 2026 un 3DS con l'edizione italiana si è collegato al sito e ha mostrato in diretta luogo, ora e squadra. Giocando sono arrivate anche le lotte, nell'erba, con gli allenatori e in palestra.
 
-**Non è ancora stato provato su una console**: lotte, medaglie, Box e sessioni lunghe.
+**Non è ancora confermato su una console**: medaglie, Box, lotte in doppio e le edizioni diverse da quella italiana.
 
 ## Com'è fatto
 
@@ -111,4 +113,4 @@ Pokémon Bianco ── memoria ──> modulo/taccuino.c ── modulo/linea.h, 
 
 `patch/nucleo.patch` permette ai moduli di uscire dalla rete di casa passando dal router. `patch/nds-bootstrap.patch` cambia tre cose nel loader: carica il nucleo Wi-Fi dalla SD senza bisogno di un Luma3DS modificato, mette al loro posto i moduli prima di svuotare la memoria di passaggio (nella versione di partenza sul 3DS si perdevano), e ritenta il collegamento se cade.
 
-Questa cartella è GPL-3.0 (vedi `LICENSE`), perché si appoggia a [gen4-modern-wifi](https://github.com/jsillick/gen4-modern-wifi) e a un ramo di [nds-bootstrap](https://github.com/jsillick/nds-bootstrap). Gli indirizzi in memoria vengono da [PokeLua](https://github.com/Real96/PokeLua) e [NDS-Ironmon-Tracker](https://github.com/Brian0255/NDS-Ironmon-Tracker), il formato dei salvataggi da [PKHeX](https://github.com/kwsch/PKHeX).
+Come tutto il progetto, questa cartella è GPL-3.0 (vedi `LICENSE`): si appoggia a [gen4-modern-wifi](https://github.com/jsillick/gen4-modern-wifi) e a un ramo di [nds-bootstrap](https://github.com/jsillick/nds-bootstrap). Gli indirizzi in memoria vengono da [PokeLua](https://github.com/Real96/PokeLua) e [NDS-Ironmon-Tracker](https://github.com/Brian0255/NDS-Ironmon-Tracker), il formato dei salvataggi da [PKHeX](https://github.com/kwsch/PKHeX).

@@ -15,8 +15,10 @@ prendi nucleo "$NUCLEO" "$NUCLEO_V"; prendi loader "$LOADER" "$LOADER_V"
 
 git -C "$LAVORO/nucleo" apply "$QUI/patch/nucleo.patch"; git -C "$LAVORO/loader" apply "$QUI/patch/nds-bootstrap.patch"
 
+# DIRETTA: il servizio a cui mandare la partita, se non è quello scritto in linea.h.
+DOVE=(); if [ -n "${DIRETTA:-}" ]; then [[ "$DIRETTA" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "DIRETTA vuole solo il nome, senza https://"; exit 1; }; DOVE=("-DSITO=\"$DIRETTA\""); fi
 echo "== 1/3 modulo del taccuino"
-"$CC" -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fomit-frame-pointer -ffunction-sections -fdata-sections \
+"$CC" -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fomit-frame-pointer -ffunction-sections -fdata-sections "${DOVE[@]}" \
   -nostdlib -Wl,--gc-sections -T "$QUI/modulo/terzi/linker_module.ld" -Wl,--defsym=__run_start__=0x0DFAC000 "$QUI/modulo/taccuino.c" -lgcc -o "$LAVORO/taccuino.elf"
 "$DEVKITARM/bin/arm-none-eabi-objcopy" -O binary "$LAVORO/taccuino.elf" "$SD/_nds/gen4-modern-wifi-tunnel-3ds.bin"
 for f in ds_wifi.h ds_wifi_options.h ds_wifi_module.h; do cmp "$QUI/modulo/terzi/$f" "$LAVORO/nucleo/include/$f"; done # Stessa interfaccia, o non si capirebbero.

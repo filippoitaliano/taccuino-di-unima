@@ -1,13 +1,14 @@
 // La borsa della partita vera: che cosa c'è dentro e a che cosa può servire adesso.
+import { tr } from '../i18n'
 import nomi from '../data/gen/items.json'
 import { FERMATE } from '../data/fermate'
 import { luogo, LUOGHI, STRADE } from '../data/luoghi'
-import { evolveIn, IMPARA, MOSSE, MT, specie, visibile } from './dati'
+import { evolveIn, IMPARA, livelloEvo, MOSSE, MT, specie, visibile } from './dati'
 import { cattura, colpi, migliore, type Combattente } from './lotta'
 
 /** Coppie numero dell'oggetto (come nel gioco) e quantità. */
 export type Borsa = [number, number][]
-export const OGGETTI = nomi as Record<string, string>
+export const OGGETTI = Object.fromEntries(Object.entries(nomi).map(([k, n]) => [k, tr(n)])) as Record<string, string>
 /** Strumenti importanti: quelli della loro tasca, dal numero 428 in su. */
 const BASE = new Set(Object.keys(nomi).map(Number).filter(i => (i >= 428 && i <= 484) || (i >= 501 && i <= 536) || [574, 575, 577, 578, 616, 617, 621].includes(i) || (i >= 626 && i <= 638)))
 const TASCHE = [[0, 0x4d8], [0x4d8, 0x624], [0x624, 0x7d8], [0x7d8, 0x898], [0x898, 0x998]]
@@ -63,7 +64,7 @@ export interface IdeaEvoluzione { chi: number; in: number; come: 'livello' | 'pi
 /** Chi sta per evolversi. L'evoluzione ha un nome solo se il taccuino può già mostrarla. */
 export function evoluzioni(b: Borsa, squadra: { id: number; liv: number }[], m: number): (IdeaEvoluzione & { nota: boolean })[] {
   return squadra.flatMap((x, chi) => evolveIn(x.id).flatMap((e): (IdeaEvoluzione & { nota: boolean })[] => {
-    const l = /^livello (\d+)/.exec(e.e ?? ''), nota = visibile(e.id, m); if (l) { const manca = +l[1] - x.liv; return manca <= 3 ? [{ chi, in: e.id, come: 'livello', manca: Math.max(1, manca), nota }] : [] }
+    const l = livelloEvo(e), nota = visibile(e.id, m); if (l) { const manca = l - x.liv; return manca <= 3 ? [{ chi, in: e.id, come: 'livello', manca: Math.max(1, manca), nota }] : [] }
     const p = b.find(([id]) => ((id >= 80 && id <= 85) || (id >= 107 && id <= 109)) && OGGETTI[id] === e.e); return p ? [{ chi, in: e.id, come: 'pietra', id: p[0], nota }] : []
   }))
 }
@@ -95,7 +96,7 @@ export const conMN = (n: number, m: number) => LUOGHI.filter(l => l.m <= m).flat
 /** Le voci «da raccogliere» che la borsa dimostra già prese: MT e MN non si consumano, la Bicicletta è una sola. */
 export function raccolti(b: Borsa): string[] {
   const ho = new Set(b.map(([id]) => OGGETTI[id])); if (!ho.size) return []
-  return LUOGHI.flatMap(l => l.p.flatMap((p, i) => { if (p[1] !== 'oggetto') return []; const cose = p[2].match(/\bM[TN]\d\d\b|\bBicicletta\b/g); return cose?.every(c => ho.has(c)) ? [l.id + ':' + i] : [] }))
+  return LUOGHI.flatMap(l => l.p.flatMap((p, i) => { if (p[1] !== 'oggetto') return []; const cose = p[2].match(/\b(?:M[TN]|[TH]M)\d\d\b|\bBic(?:icletta|ycle)\b/g); return cose?.every(c => ho.has(c)) ? [l.id + ':' + i] : [] }))
 }
 /** Le tasche come le mostra il taccuino. */
 export function tasche(b: Borsa) {

@@ -11,7 +11,7 @@
 | ![The live page, with the team and its real HP](docs/diretta.jpg) | ![A two-on-two battle, seen from the app](docs/lotta.jpg) |
 | **Live.** Location, team and HP come from the real game. | **Battles, cartoon style.** Every entrance and hit gets its own shot. |
 
-The app, the code comments and the detailed docs are in Italian. "Unima" is the Italian name of Unova.
+The app speaks English and Italian: pick one on the cover or in Options. The code is still being translated, so many names and comments are in Italian. "Unima" is the Italian name of Unova.
 
 ## How the 3DS talks to a website
 

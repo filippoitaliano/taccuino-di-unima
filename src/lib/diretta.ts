@@ -1,4 +1,5 @@
 // La partita sul 3DS, in diretta: legge ciò che mandano il ponte di casa (ponte/ponte.ts) o il servizio del sito (ponte/servizio.ts), e lo traduce per il taccuino.
+import { tr } from '../i18n'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { FERMATE } from '../data/fermate'
@@ -109,7 +110,7 @@ export function fondi(s: Salvataggio, p: Partita5, mappa = p.mappa): Salvataggio
     ...s, m, eroe: s.eroe ?? p.eroe, presi, visti: segna(s.visti, [...p.visti, ...p.presi]), squadra: !p.intera || !squadra.length || JSON.stringify(squadra) === JSON.stringify(s.squadra) ? s.squadra : squadra, vinte: vinte.length ? [...s.vinte, ...vinte] : s.vinte,
     fatti: presa.length ? { ...s.fatti, ...Object.fromEntries(presa.map(k => [k, 1 as const])) } : s.fatti,
     borsa: JSON.stringify(p.borsa) === JSON.stringify(s.borsa) ? s.borsa : p.borsa, // questa sì che si aggiorna in tutti i sensi: gli oggetti si consumano
-    ...(s.iniziato ? {} : { iniziato: true, nome: p.nome.slice(0, 14) || 'Viandante', partita: 'cartuccia-' + p.tid.toString(36) + Date.now().toString(36) }), ...(!s.iniziato && suoi.length === 1 ? { starter: suoi[0][0] } : {}),
+    ...(s.iniziato ? {} : { iniziato: true, nome: p.nome.slice(0, 14) || tr('Wayfarer'), partita: 'cartuccia-' + p.tid.toString(36) + Date.now().toString(36) }), ...(!s.iniziato && suoi.length === 1 ? { starter: suoi[0][0] } : {}),
   }
 }
 /** Solo i campi che cambiano davvero, per non riscrivere il taccuino a ogni secondo di gioco. */
@@ -131,7 +132,7 @@ export const SERVIZIO: string = (import.meta.env?.VITE_DIRETTA ?? '').replace(/\
 export const useAbbinato = create<{ chiave: string | null }>()(persist(() => ({ chiave: null as string | null }), { name: 'taccuino-di-unima-abbinato', version: 1 }))
 /** Un 3DS collegato al servizio, prima di riconoscerlo. */
 export interface Vicino { chiave: string; stato: string; gioco: string; nome: string | null; ore: number; minuti: number }
-const chiedi = async (via: string, segnale?: AbortSignal): Promise<Vicino[]> => { const r = await fetch(SERVIZIO + via, { signal: segnale }); if (!r.ok) throw Error(r.status === 429 ? 'Troppi tentativi: aspetta un minuto.' : 'Il servizio non risponde.'); return (await r.json()) as Vicino[] }
+const chiedi = async (via: string, segnale?: AbortSignal): Promise<Vicino[]> => { const r = await fetch(SERVIZIO + via, { signal: segnale }); if (!r.ok) throw Error(r.status === 429 ? tr('Too many attempts: wait a minute.') : tr('The service isn’t responding.')); return (await r.json()) as Vicino[] }
 /** I 3DS accesi sulla stessa rete di casa. */
 export const vicini = (segnale?: AbortSignal) => chiedi('/vicini', segnale)
 /** Da un'altra rete: nome e numero ID, come stanno sulla Scheda Allenatore. */
@@ -154,7 +155,7 @@ const alSito = () => { const k = useAbbinato.getState().chiave; if (SERVIZIO && 
 /** Cerca prima il ponte di casa, poi il servizio del sito. Se non c'è nessuno dei due, la cosa finisce lì. */
 export async function collega() {
   if (filo || typeof EventSource === 'undefined' || !/^https?:$/.test(location.protocol)) return
-  const via = new AbortController(); try { const r = await fetch('./diretta', { signal: via.signal, headers: { Accept: 'text/event-stream' } }); casa = r.ok && !!r.headers.get('content-type')?.startsWith('text/event-stream'); via.abort() } catch { /* niente ponte */ }
+  const via = new AbortController(); try { const r = await fetch('./diretta', { signal: via.signal, headers: { [tr('Accept')]: 'text/event-stream' } }); casa = r.ok && !!r.headers.get('content-type')?.startsWith('text/event-stream'); via.abort() } catch { /* niente ponte */ }
   if (casa) return apri('./diretta')
   alSito(); if (!SERVIZIO) return
   // Una pagina dimenticata aperta terrebbe sveglio il servizio gratuito per niente.

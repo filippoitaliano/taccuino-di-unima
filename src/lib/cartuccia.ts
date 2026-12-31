@@ -1,9 +1,10 @@
 // Tutto quello che il taccuino sa della cartuccia vera: compagni, Box, Pensione, album. Si riempie dalla diretta o da un file .sav e resta sul dispositivo.
+import { date, tr } from '../i18n'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import tavole from '../data/gen/incontri.json'
 import { LUOGHI } from '../data/luoghi'
-import { MOSSE, evolveIn, specie, IMPARA } from './dati'
+import { MOSSE, evolveIn, livelloEvo, specie, IMPARA } from './dati'
 import { bandierina, contatore, espPer, leggiBox, leggiInizio, leggiPensione, NATURE, type Creatura, type Deposito, type InBox, type Partita5, type Pensione } from './gen5'
 import { colpi, migliore, type Combattente } from './lotta'
 import type { Lento } from './diretta'
@@ -21,28 +22,28 @@ export function tieni(p: Partita5, l: Lento) { try { useCartuccia.setState({ c: 
 
 // ── carta d'identità ──
 const POSTI = tavole as Record<string, string>
-export const nomePosto = (n: number) => POSTI[n] ?? null
+export const nomePosto = (n: number) => (POSTI[n] ? tr(POSTI[n]) : null)
 /** Dove e quando vi siete conosciuti, detto a parole. */
 export function incontro(c: Creatura): string {
-  const { luogo, liv, data } = c.incontro, q = data ? new Date(data + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : null
-  if (luogo >= 60000 || luogo === 0) return q ? `Con te dal ${q}.` : 'Non si sa dove vi siete conosciuti.'
-  if (luogo >= 30001 && luogo <= 30002) return `Arrivato con uno scambio${q ? ', ' + q : ''}.`
-  const p = nomePosto(luogo), dove = p ? (/^Percorso/.test(p) ? 'sul ' + p : 'a ' + p) : null
-  return `${luogo >= 30000 ? `Viene da lontano: ${p ?? 'chissà dove'}` : dove ? `Vi siete conosciuti ${dove}` : 'Vi siete conosciuti in viaggio'}${liv > 1 ? `, al livello ${liv}` : ''}${q ? `, il ${q}` : ''}.`
+  const { luogo, liv, data } = c.incontro, q = data ? date(new Date(data + 'T12:00'), { day: 'numeric', month: 'long', year: 'numeric' }) : null
+  if (luogo >= 60000 || luogo === 0) return q ? tr('With you since {0}.', q) : tr('Nobody knows where you two met.')
+  if (luogo >= 30001 && luogo <= 30002) return tr('Arrived in a trade{0}.', q ? ', ' + q : '')
+  const p = nomePosto(luogo), dove = p ? (/^Route /.test(POSTI[luogo]) ? tr('on {0}', p) : tr('at {0}@@met', p)) : null
+  return `${luogo >= 30000 ? tr('Comes from far away: {0}', p ?? tr('who knows where')) : dove ? tr('You met {0}', dove) : tr('You met on the road')}${liv > 1 ? tr(', at level {0}', liv) : ''}${q ? `, il ${q}` : ''}.`
 }
 /** Esperienza dentro il livello di adesso: quanta ne ha fatta e quanta ne manca. */
 export function crescita(c: { id: number; liv: number; exp: number }) { if (c.liv >= 100) return { fatta: 1, manca: 0 }; const a = espPer(c.id, c.liv), b = espPer(c.id, c.liv + 1); return { fatta: Math.min(1, Math.max(0, (c.exp - a) / (b - a))), manca: Math.max(0, b - c.exp) } }
 /** Prossima mossa che impara da solo e prossima evoluzione per livello. */
 export function prossime(c: { id: number; liv: number; mosse: number[] }) {
-  const m = IMPARA[c.id]?.l.filter(x => x[0] > c.liv && !c.mosse.includes(x[1])).sort((a, b) => a[0] - b[0])[0], e = evolveIn(c.id).map(d => ({ d, l: /livello (\d+)/.exec(d.e ?? '') })).find(x => x.l)
-  return { mossa: m && MOSSE[m[1]] ? { liv: m[0], id: m[1] } : null, evolve: e ? { id: e.d.id, liv: +e.l![1] } : null }
+  const m = IMPARA[c.id]?.l.filter(x => x[0] > c.liv && !c.mosse.includes(x[1])).sort((a, b) => a[0] - b[0])[0], e = evolveIn(c.id).map(d => ({ d, l: livelloEvo(d) })).find(x => x.l)
+  return { mossa: m && MOSSE[m[1]] ? { liv: m[0], id: m[1] } : null, evolve: e ? { id: e.d.id, liv: e.l! } : null }
 }
-const CARATTERE = ['Ama mangiare', 'Fiero della sua forza', 'Dal corpo robusto', 'Molto curioso', 'Dalla grande forza di volontà', 'Ama correre']
+const CARATTERE = [tr('Loves to eat'), tr('Proud of its power'), tr('Sturdy body'), tr('Highly curious'), tr('Strong willed'), tr('Likes to run')]
 /** Il talento più evidente, dedotto dai valori nascosti. Le parole sono nostre. */
 export const talento = (c: { iv: number[] }) => CARATTERE[c.iv.indexOf(Math.max(...c.iv))]
-export function giudizio(iv: number[]) { const t = iv.reduce((a, x) => a + x, 0), top = iv.filter(x => x === 31).length; return { t, voto: t >= 151 ? 'Straordinario' : t >= 121 ? 'Eccellente' : t >= 91 ? 'Sopra la media' : 'Nella media', stelle: t >= 151 ? 4 : t >= 121 ? 3 : t >= 91 ? 2 : 1, top } }
+export function giudizio(iv: number[]) { const t = iv.reduce((a, x) => a + x, 0), top = iv.filter(x => x === 31).length; return { t, voto: t >= 151 ? tr('Extraordinary') : t >= 121 ? tr('Excellent') : t >= 91 ? tr('Above average') : tr('Average'), stelle: t >= 151 ? 4 : t >= 121 ? 3 : t >= 91 ? 2 : 1, top } }
 export const naturaDi = (n: number) => { const [nome, su, giu] = NATURE[n] ?? NATURE[0]; return { nome, su: su === giu ? null : su, giu: su === giu ? null : giu } }
-export function legameCon(a: number) { return a >= 255 ? 'Non potrebbe volerti più bene' : a >= 220 ? 'Ti adora' : a >= 150 ? 'Si fida di te' : a >= 100 ? 'Sta bene con te' : a >= 50 ? 'Si sta abituando a te' : 'Ancora diffidente' }
+export function legameCon(a: number) { return a >= 255 ? tr('Couldn’t love you more') : a >= 220 ? tr('Adores you') : a >= 150 ? tr('Trusts you') : a >= 100 ? tr('Is happy with you') : a >= 50 ? tr('Is getting used to you') : tr('Still wary') }
 
 // ── chi portare ──
 export interface Mio { c: Creatura | InBox; dove: string | null }
@@ -68,14 +69,14 @@ const PROVE: { k: string; si: (e: Uint8Array) => boolean }[] = [
   { k: 'relic-castle:3', si: e => bandierina(e, 348) }, { k: 'rumination-field:0', si: e => bandierina(e, 168) }, { k: 'liberty-garden:0', si: e => contatore(e, 145) === 4 },
 ]
 /** Note del taccuino che la cartuccia dà per fatte. */
-export function giaFatti(eventi: Uint8Array): string[] { return PROVE.filter(p => p.si(eventi)).map(p => p.k).flatMap(k => { const [l, i] = k.split(':'), q = LUOGHI.find(x => x.id === l)!; if (i === 'uovo') { const j = q.p.findIndex(n => /uovo/i.test(n[2])); return j < 0 ? [] : [l + ':' + j] } return q.p[+i] ? [k] : [] }) }
+export function giaFatti(eventi: Uint8Array): string[] { return PROVE.filter(p => p.si(eventi)).map(p => p.k).flatMap(k => { const [l, i] = k.split(':'), q = LUOGHI.find(x => x.id === l)!; if (i === 'uovo') { const j = q.p.findIndex(n => /\b(uovo|egg)\b/i.test(n[2])); return j < 0 ? [] : [l + ':' + j] } return q.p[+i] ? [k] : [] }) }
 export interface Unico { nome: string; id?: number; m: number; loc: string; si: boolean }
 /** Incontri e scambi che capitano una volta sola. */
 export function unaVolta(k: Cartuccia): Unico[] {
   const e = daTesto(k.eventi), b = (n: number) => bandierina(e, n)
   return [
-    { nome: 'Scambio per un Cottonee', id: 546, m: 6, loc: 'nacrene-city', si: b(148) }, { nome: 'Un fossile dal Castello Sepolto', m: 10, loc: 'relic-castle', si: b(145) }, { nome: 'Scambio per un Basculin', id: 550, m: 14, loc: 'driftveil-city', si: b(280) }, { nome: 'Scambio per un Emolga', id: 587, m: 18, loc: 'route-7', si: b(347) },
-    { nome: 'L’uovo di Larvesta', id: 636, m: 19, loc: 'route-18', si: b(315) }, { nome: 'Cobalion', id: 638, m: 19, loc: 'mistralton-cave', si: b(166) }, { nome: 'Virizion', id: 640, m: 19, loc: 'rumination-field', si: b(168) }, { nome: 'Terrakion', id: 639, m: 25, loc: 'victory-road', si: b(167) }, { nome: 'Zekrom', id: 644, m: 27, loc: 'ns-castle', si: b(307) },
-    { nome: 'Volcarona', id: 637, m: 27, loc: 'relic-castle', si: b(348) }, { nome: 'Landorus', id: 645, m: 27, loc: 'abundant-shrine', si: b(313) }, { nome: 'Il Magikarp del ponte', id: 129, m: 27, loc: 'marvelous-bridge', si: b(339) }, { nome: 'Scambio per un Rotom', id: 479, m: 27, loc: 'route-15', si: b(360) }, { nome: 'Kyurem', id: 646, m: 28, loc: 'giant-chasm', si: b(338) },
+    { nome: tr('Trade for a Cottonee'), id: 546, m: 6, loc: 'nacrene-city', si: b(148) }, { nome: tr('A fossil from Relic Castle'), m: 10, loc: 'relic-castle', si: b(145) }, { nome: tr('Trade for a Basculin'), id: 550, m: 14, loc: 'driftveil-city', si: b(280) }, { nome: tr('Trade for an Emolga'), id: 587, m: 18, loc: 'route-7', si: b(347) },
+    { nome: tr('The Larvesta egg'), id: 636, m: 19, loc: 'route-18', si: b(315) }, { nome: tr('Cobalion'), id: 638, m: 19, loc: 'mistralton-cave', si: b(166) }, { nome: tr('Virizion'), id: 640, m: 19, loc: 'rumination-field', si: b(168) }, { nome: tr('Terrakion'), id: 639, m: 25, loc: 'victory-road', si: b(167) }, { nome: tr('Zekrom'), id: 644, m: 27, loc: 'ns-castle', si: b(307) },
+    { nome: tr('Volcarona'), id: 637, m: 27, loc: 'relic-castle', si: b(348) }, { nome: tr('Landorus'), id: 645, m: 27, loc: 'abundant-shrine', si: b(313) }, { nome: tr('The Magikarp on the bridge'), id: 129, m: 27, loc: 'marvelous-bridge', si: b(339) }, { nome: tr('Trade for a Rotom'), id: 479, m: 27, loc: 'route-15', si: b(360) }, { nome: tr('Kyurem'), id: 646, m: 28, loc: 'giant-chasm', si: b(338) },
   ]
 }

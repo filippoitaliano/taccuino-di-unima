@@ -1,207 +1,208 @@
 // Luoghi di Unima. Le coordinate sono quelle del plastico (x verso est, y verso sud).
+import { tr } from '../i18n'
 export type Tipo = 'citta' | 'percorso' | 'grotta' | 'bosco' | 'edificio' | 'ponte' | 'acqua' | 'rovina'
 export type Nota = 'oggetto' | 'persona' | 'evento' | 'segreto' | 'consiglio' | 'leggenda'
 export interface Luogo { id: string; n: string; k: Tipo; x: number; y: number; m: number; d: string; p: [number, Nota, string][] }
 export const LUOGHI: Luogo[] = [
-  { id: 'nuvema-town', n: 'Soffiolieve', k: 'citta', x: 138, y: 97, m: 0, d: 'Quattro case, il mare e un laboratorio con la luce sempre accesa. Il tuo punto di partenza.', p: [
-    [0, 'persona', 'La Professoressa Aralia ti affida il Pokédex. Suo padre lo aggiornerà molto più avanti.'],
-    [0, 'consiglio', 'Tua madre cura la squadra gratis: finché resti sui primi percorsi è il tuo Centro Pokémon.'],
-    [27, 'persona', 'Bellocchio ti aspetta vicino a casa: ti consegna il Super Amo e una missione sui Sette Saggi.'] ] },
-  { id: 'route-1', n: 'Percorso 1', k: 'percorso', x: 130, y: 90, m: 0, d: 'Il primo filo d’erba alta della tua vita, affacciato sull’acqua.', p: [
-    [0, 'consiglio', 'Lillipup regge tutta l’avventura: evolve presto e impara mosse utili contro quasi tutto.'],
-    [19, 'segreto', 'Con Surf, dal bordo occidentale si raggiungono i Percorsi 17 e 18.'] ] },
-  { id: 'accumula-town', n: 'Quattroventi', k: 'citta', x: 121, y: 84, m: 0, d: 'Città di gradini e panorami. La piazza davanti al Centro Pokémon oggi è insolitamente affollata.', p: [
-    [0, 'consiglio', 'Nel Centro Pokémon c’è anche il negozio: a Unima sono sempre nello stesso edificio.'],
-    [1, 'persona', 'Nelle case si suona: un pianoforte e una batteria. Parla con entrambi e la musica della città si arricchisce.'] ] },
-  { id: 'route-2', n: 'Percorso 2', k: 'percorso', x: 119, y: 76, m: 1, d: 'Tratto breve con i primi allenatori veri.', p: [
-    [1, 'consiglio', 'Purrloin è veloce ma fragile. Se hai scelto Tepig puoi farne a meno, altrimenti è un buon supporto.'],
-    [1, 'evento', 'Belle ti sfida prima della città: cura la squadra appena entri nel percorso.'] ] },
-  { id: 'striaton-city', n: 'Levantopoli', k: 'citta', x: 112, y: 68, m: 1, d: 'Giardini ordinati, una scuola per allenatori, un ristorante che è anche una palestra.', p: [
-    [2, 'consiglio', 'Alla scuola ti spiegano problemi di stato e strumenti. Vale i due minuti che chiede.'],
-    [3, 'oggetto', 'Zania, all’ultimo piano di casa sua, ti dà la MN01 Taglio e più avanti il C-Gear.'],
-    [19, 'segreto', 'Nel laghetto dei giardini, con Surf, si trovano Pokémon d’acqua.'] ] },
-  { id: 'dreamyard', n: 'Cantiere dei Sogni', k: 'rovina', x: 122, y: 65, m: 2, d: 'Un laboratorio in rovina dove i ragazzi vengono a giocare e i Munna a sognare.', p: [
-    [2, 'oggetto', 'All’ingresso una ragazza ti regala Pansage, Pansear o Panpour: quello che copre il punto debole del tuo starter.'],
-    [2, 'consiglio', 'Nell’erba che si muove puoi trovare un Audino: dà moltissima esperienza.'],
-    [27, 'evento', 'Di venerdì, nei sotterranei, si incontra una Musharna di livello 50 con abilità speciale.'] ] },
-  { id: 'route-3', n: 'Percorso 3', k: 'percorso', x: 103, y: 71, m: 3, d: 'Prati, una scuola materna e la Pensione Pokémon.', p: [
-    [3, 'persona', 'La Pensione: lascia qui due Pokémon compatibili per ottenere uova.'],
-    [3, 'consiglio', 'Qui vive Blitzle: velocissimo e prezioso contro la sesta palestra.'],
-    [3, 'consiglio', 'La prima erba scura: Pokémon più forti, e a volte arrivano in due.'] ] },
-  { id: 'wellspring-cave', n: 'Falda Sotterranea', k: 'grotta', x: 100, y: 62, m: 4, d: 'Una grotta piccola, umida, con un lago nero al piano di sotto.', p: [
-    [4, 'oggetto', 'MT46 Furto è qui, nel primo piano.'],
-    [4, 'consiglio', 'La polvere che si alza nelle grotte nasconde gemme oppure un Drilbur: inseguila sempre.'],
-    [19, 'segreto', 'Surf e un po’ di luce aprono il piano inferiore.'] ] },
-  { id: 'nacrene-city', n: 'Zefiropoli', k: 'citta', x: 89, y: 71, m: 5, d: 'Magazzini ferroviari diventati studi d’artista. Il museo custodisce più di quello che espone.', p: [
-    [6, 'persona', 'In un magazzino scambiano un Cottonee per un tuo Petilil: è il modo più rapido per averlo in Bianco.'],
-    [7, 'oggetto', 'Il museo riporta in vita i fossili. Il tuo primo fossile ti aspetta nel deserto.'],
-    [22, 'leggenda', 'La vecchia pietra esposta come reperto non era una pietra qualunque.'] ] },
-  { id: 'pinwheel-forest', n: 'Bosco Girandola', k: 'bosco', x: 77, y: 73, m: 6, d: 'Fuori, sentieri e campi per allenarsi. Dentro, un bosco fitto dove la strada più lunga è la più ricca.', p: [
-    [6, 'consiglio', 'Fuori dal bosco vivono Timburr, Sawk e Throh: la risposta alla seconda palestra. In Bianco Throh è il più comune.'],
-    [7, 'oggetto', 'MT94 Spaccaroccia te la danno qui; MT86 Laccioerboso è lungo il percorso esterno.'],
-    [8, 'segreto', 'Una grande roccia coperta di muschio emana un’energia speciale: fa evolvere Eevee.'] ] },
-  { id: 'rumination-field', n: 'Radura Filosofia', k: 'bosco', x: 70, y: 67, m: 19, d: 'Una radura che si raggiunge solo da un punto preciso del bosco, dove il silenzio pesa.', p: [
-    [19, 'leggenda', 'Virizion (Lv. 42) compare qui, ma solo dopo che hai incontrato il primo dei suoi compagni, Cobalion.'] ] },
-  { id: 'skyarrow-bridge', n: 'Ponte Freccialuce', k: 'ponte', x: 68, y: 82, m: 8, d: 'Il ponte sospeso più lungo della regione. Sotto passano i camion, davanti cresce la città.', p: [
-    [8, 'consiglio', 'Percorrilo a piedi la prima volta. La telecamera fa il resto.'] ] },
-  { id: 'castelia-city', n: 'Austropoli', k: 'citta', x: 58, y: 89, m: 8, d: 'Cinque moli, tre grandi viali, folla a ogni ora. La città più grande di Unima.', p: [
-    [9, 'oggetto', 'Nel grattacielo degli uffici batti gli allenatori fino in cima: in premio la Condividi Esperienza.'],
-    [9, 'persona', 'Nel vicolo stretto c’è un caffè nascosto dove ogni tanto si fanno lotte.'],
-    [9, 'evento', 'La gelateria del molo: in certi giorni i Conostropoli finiscono subito.'],
-    [9, 'segreto', 'In un palazzo lavorano gli autori del gioco. Dopo i titoli di coda uno di loro ti sfida.'],
-    [9, 'evento', 'Zorua: un signore nell’edificio degli autori lo consegna solo a chi ha un Celebi da evento.'] ] },
-  { id: 'liberty-garden', n: 'Isola Libertà', k: 'acqua', x: 62, y: 107, m: 9, d: 'Un isolotto con un faro, raggiungibile in traghetto solo con un biglietto speciale.', p: [
-    [9, 'evento', 'Victini (Lv. 15) è nel sotterraneo del faro. Il Liberticket era un dono via internet del 2011, oggi non più distribuito.'] ] },
-  { id: 'route-4', n: 'Percorso 4', k: 'percorso', x: 60, y: 76, m: 10, d: 'Un’autostrada in costruzione nella tempesta di sabbia. In Bianco ai lati crescono case.', p: [
-    [10, 'oggetto', 'Un operaio ti regala MT28 Fossa: perfetta per la quarta palestra.'],
-    [10, 'consiglio', 'La sabbia ferisce a ogni turno chi non è Roccia, Terra o Acciaio. Porta una riserva.'],
-    [10, 'evento', 'Komor ti aspetta a metà strada.'] ] },
-  { id: 'desert-resort', n: 'Deserto della Quiete', k: 'rovina', x: 47, y: 73, m: 10, d: 'Dune, statue addormentate e i resti di qualcosa di molto grande.', p: [
-    [10, 'consiglio', 'Prendi un Sandile: da solo risolve la quarta palestra e resta forte fino alla fine.'],
-    [10, 'segreto', 'Le strane statue tra le rovine non sono statue.'],
-    [27, 'segreto', 'Con un’Iramella le statue si svegliano: sono Darmanitan di livello 35 con l’abilità Stato Zen.'] ] },
-  { id: 'relic-castle', n: 'Castello Sepolto', k: 'rovina', x: 41, y: 67, m: 10, d: 'La sabbia ti inghiotte e ti porta al piano di sotto. Un tempo era una reggia.', p: [
-    [10, 'oggetto', 'Una visitatrice al primo piano ti fa scegliere un fossile: Fossiltappo (Tirtouga) o Fossilpiuma (Archen).'],
-    [10, 'consiglio', 'Yamask vive qui: prendilo presto, diventa uno dei muri più solidi della regione.'],
-    [21, 'oggetto', 'Nei piani profondi c’è MT26 Terremoto. Da sola giustifica la discesa.'],
-    [27, 'leggenda', 'Nella camera più profonda, oltre un labirinto di sabbia, Volcarona (Lv. 70).'] ] },
-  { id: 'nimbasa-city', n: 'Sciroccopoli', k: 'citta', x: 62, y: 57, m: 11, d: 'Luna park, stadi, musical e una stazione da cui partono treni per combattere.', p: [
-    [11, 'oggetto', 'Aiuta l’anziano signore davanti al varco: ti regala la Bicicletta.'],
-    [12, 'oggetto', 'MN04 Forza: te la dà un uomo nella casa a nord-ovest del Centro Pokémon.'],
-    [12, 'evento', 'La ruota panoramica cambia compagno di giro a seconda della stagione.'],
-    [12, 'persona', 'Teatro Musical: i gadget non servono a vincere, ma i tuoi Pokémon sul palco sono bellissimi.'],
-    [12, 'consiglio', 'Negli stadi puoi lottare ogni giorno contro atleti: è l’allenamento più comodo di metà gioco.'] ] },
-  { id: 'battle-subway', n: 'Metrò Lotta', k: 'edificio', x: 65, y: 61, m: 12, d: 'Sette lotte di fila su un vagone, poi un’altra corsa, poi un’altra ancora.', p: [
-    [12, 'consiglio', 'Le linee semplici si affrontano con tre Pokémon portati a livello 50. I Punti Lotta comprano strumenti rari.'],
-    [27, 'persona', 'I due capitreno, uno in bianco e uno in nero, aspettano alla ventunesima lotta.'] ] },
-  { id: 'anville-town', n: 'Roteolia', k: 'citta', x: 10, y: 74, m: 12, d: 'Un paesino di appassionati di treni, in fondo a una linea che nessun altro prende.', p: [
-    [12, 'evento', 'Il fine settimana sul ponte si fanno scambi: strumenti in cambio di altri strumenti.'],
-    [12, 'segreto', 'Ci si arriva solo dalla stazione di Sciroccopoli, con la linea marrone.'] ] },
-  { id: 'route-16', n: 'Percorso 16', k: 'percorso', x: 76, y: 56, m: 12, d: 'Corto, tranquillo, con un bosco che inghiotte i curiosi.', p: [
-    [12, 'consiglio', 'Solosis, esclusivo di Bianco, vive qui: lento, ma con un attacco speciale che pochi reggono.'] ] },
-  { id: 'lostlorn-forest', n: 'Bosco Smarrimento', k: 'bosco', x: 81, y: 47, m: 12, d: 'Chi entra senza meta si ritrova all’uscita senza sapere come.', p: [
-    [12, 'segreto', 'Nel camper vive una donna che forse non è quello che sembra.'],
-    [12, 'evento', 'Zoroark (Lv. 25) si rivela solo se porti con te uno dei tre cani leggendari da evento.'] ] },
-  { id: 'route-5', n: 'Percorso 5', k: 'percorso', x: 51, y: 56, m: 13, d: 'Artisti di strada, camper e un uomo dai capelli di fuoco che guarda i bambini giocare.', p: [
-    [13, 'persona', 'Qui incontri Nardo. Ricordati la sua faccia.'],
-    [13, 'consiglio', 'Minccino vive qui: con una Pietrabrillo diventa uno degli attaccanti più divertenti del gioco.'] ] },
-  { id: 'driftveil-drawbridge', n: 'Ponte Libecciopoli', k: 'ponte', x: 42, y: 57, m: 13, d: 'Un ponte mobile rosso sul grande canale.', p: [
-    [13, 'segreto', 'Le ombre che corrono sul ponte sono Ducklett: passaci sopra per incontrarli, o per trovare piume che alzano le statistiche.'] ] },
-  { id: 'driftveil-city', n: 'Libecciopoli', k: 'citta', x: 31, y: 58, m: 13, d: 'Porto, miniera e mercato. L’unico posto dove trovi certe radici amarissime.', p: [
-    [14, 'oggetto', 'Il mercato vende erbe curative economiche. I Pokémon le detestano: calano l’amicizia.'],
-    [15, 'oggetto', 'Belle ti sfida e ti consegna la MN02 Volo.'],
-    [14, 'persona', 'In una casa scambiano un Basculin lineablu per il tuo Minccino.'] ] },
-  { id: 'cold-storage', n: 'Deposito Frigo', k: 'edificio', x: 27, y: 67, m: 14, d: 'Container, pavimenti ghiacciati e qualcuno che si nasconde proprio dove fa più freddo.', p: [
-    [14, 'consiglio', 'Vanillite vive nell’erba esterna: un tipo Ghiaccio ti sarà utilissimo per l’ottava palestra.'],
-    [14, 'oggetto', 'MT55 Idrovampata è tra i container.'] ] },
-  { id: 'route-6', n: 'Percorso 6', k: 'percorso', x: 25, y: 49, m: 15, d: 'Un ruscello, un centro di ricerca sulle stagioni e Deerling che cambiano colore.', p: [
-    [15, 'persona', 'Al laboratorio delle stagioni mostra i Deerling di ogni stagione: ne studiano le forme.'],
-    [15, 'consiglio', 'Quella Poké Ball a terra potrebbe avere le spore. Foongus si finge uno strumento.'] ] },
-  { id: 'mistralton-cave', n: 'Cava Ponentopoli', k: 'grotta', x: 17, y: 44, m: 19, d: 'Buia, silenziosa, con in cima una stanza che sembra aspettare qualcuno.', p: [
-    [19, 'oggetto', 'MT80 Frana è qui dentro.'],
-    [19, 'consiglio', 'Axew, il drago dalle zanne: si trova solo qui.'],
-    [19, 'leggenda', 'Nella Sala della Guida, in alto, Cobalion (Lv. 42). Incontrarlo libera anche i suoi compagni.'] ] },
-  { id: 'chargestone-cave', n: 'Cava Pietrelettrica', k: 'grotta', x: 28, y: 40, m: 15, d: 'Pietre blu sospese in aria e fili di luce lungo le pareti.', p: [
-    [15, 'oggetto', 'La Professoressa Aralia ti regala un Fortunuovo: assegnalo subito, aumenta l’esperienza guadagnata.'],
-    [15, 'consiglio', 'Joltik e Ferroseed sono qui. Ferroseed, evoluto, regge quasi ogni drago.'],
-    [15, 'segreto', 'Il campo magnetico della cava fa evolvere Nosepass e Magneton.'] ] },
-  { id: 'mistralton-city', n: 'Ponentopoli', k: 'citta', x: 23, y: 31, m: 16, d: 'Una pista, hangar pieni di cassette di frutta e il vento sempre a favore.', p: [
-    [17, 'oggetto', 'MT40 Aeroassalto e MT58 Cadutalibera si trovano in città.'],
-    [16, 'persona', 'I coltivatori dietro la pista parlano di una torre dove si va a ricordare.'] ] },
-  { id: 'route-7', n: 'Percorso 7', k: 'percorso', x: 32, y: 27, m: 16, d: 'Si cammina su passerelle sospese, sopra un mare d’erba altissima.', p: [
-    [16, 'persona', 'In una casa scambiano un Emolga per il tuo Boldore.'],
-    [27, 'leggenda', 'Durante un temporale l’anziana della casa ti invita dentro: da quel momento Thundurus (Lv. 40) vaga per la regione.'] ] },
-  { id: 'celestial-tower', n: 'Torre Cielo', k: 'edificio', x: 41, y: 31, m: 16, d: 'Il luogo in cui Unima ricorda i Pokémon che non ci sono più.', p: [
-    [16, 'consiglio', 'Litwick vive solo qui. È lento a crescere ma diventa un attaccante speciale spaventoso.'],
-    [16, 'oggetto', 'MT65 Ombrartigli è lungo la salita.'],
-    [17, 'segreto', 'Puoi risuonare la campana quando vuoi. Il timbro cambia con le ore del giorno.'] ] },
-  { id: 'twist-mountain', n: 'Monte Vite', k: 'grotta', x: 37, y: 19, m: 18, d: 'Una montagna scavata a spirale. D’inverno la neve apre passaggi che in estate non esistono.', p: [
-    [18, 'oggetto', 'Nardo ti consegna la MN03 Surf all’ingresso.'],
-    [18, 'evento', 'In inverno la neve accumulata permette di raggiungere altri livelli della cava.'],
-    [18, 'oggetto', 'MT91 Cannonflash è qui.'],
-    [27, 'oggetto', 'Un minatore ti regala ogni giorno un fossile delle vecchie regioni.'] ] },
-  { id: 'icirrus-city', n: 'Mistralopoli', k: 'citta', x: 50, y: 18, m: 18, d: 'Città di acquitrini e nebbia. In inverno scompare sotto la neve.', p: [
-    [19, 'persona', 'Il fan club Pokémon misura l’amicizia e regala strumenti.'],
-    [19, 'oggetto', 'Il negozio vende le mosse speciali più potenti e meno precise: Bora, Fuocobomba, Tuono.'] ] },
-  { id: 'dragonspiral-tower', n: 'Torre Dragospira', k: 'rovina', x: 53, y: 8, m: 20, d: 'L’edificio più antico della regione. Nessuno sa chi l’abbia costruita, né perché sia intera.', p: [
-    [20, 'consiglio', 'In inverno la neve crea sentieri alternativi nel cortile, dove si nasconde Druddigon.'],
-    [20, 'segreto', 'All’interno vive Golett, un automa di argilla che sembra parte dell’arredamento.'],
-    [26, 'leggenda', 'Se non riesci a catturare Zekrom al momento giusto, più avanti lo ritrovi in cima a questa torre.'] ] },
-  { id: 'route-8', n: 'Percorso 8', k: 'percorso', x: 62, y: 19, m: 20, d: 'Pioggia, pozze e un’erba che non asciuga mai. In inverno l’acqua si ghiaccia.', p: [
-    [20, 'consiglio', 'Karrablast e Shelmet evolvono solo se scambiati l’uno con l’altro.'],
-    [22, 'evento', 'Belle ti sfida prima del ponte.'],
-    [20, 'segreto', 'Una roccia sempre ghiacciata, vicino al Monte Vite, fa evolvere Eevee nella sua forma più fredda.'] ] },
-  { id: 'moor-of-icirrus', n: 'Palude Mistralopoli', k: 'acqua', x: 63, y: 10, m: 20, d: 'Fango fino alle ginocchia e Stunfisk sotto ogni passo.', p: [
-    [20, 'segreto', 'In inverno l’acquitrino gela e alcuni strumenti diventano raggiungibili a piedi.'] ] },
-  { id: 'tubeline-bridge', n: 'Ponte Propulsione', k: 'ponte', x: 71, y: 21, m: 22, d: 'Un tubo d’acciaio in cui sfrecciano i vagoni della metropolitana.', p: [
-    [22, 'evento', 'Il venerdì sera si raduna una banda di motociclisti: il capo è un avversario tosto.'] ] },
-  { id: 'route-9', n: 'Percorso 9', k: 'percorso', x: 79, y: 23, m: 22, d: 'Il centro commerciale della regione, con un parcheggio pieno di centauri.', p: [
-    [22, 'oggetto', 'Ai Magazzini trovi quasi tutto, compresi vitamine e strumenti da lotta.'],
-    [22, 'consiglio', 'Pawniard è nei paraggi: attento, evolve solo a livello 52.'] ] },
-  { id: 'challengers-cave', n: 'Caverna Ascesi', k: 'grotta', x: 82, y: 15, m: 22, d: 'Una grotta completamente buia in cui la gente viene ad allenarsi di proposito.', p: [
-    [22, 'consiglio', 'Porta Flash e un Surf: senza, vedrai metà della grotta.'] ] },
-  { id: 'opelucid-city', n: 'Boreduopoli', k: 'citta', x: 89, y: 24, m: 22, d: 'In Bianco è una città di pietra e legno, fedele alle tradizioni. In Nero è tutta luci e pavimenti animati.', p: [
-    [23, 'persona', 'Aristide e Iris raccontano la storia dei due eroi. Ascoltala tutta.'],
-    [23, 'segreto', 'In Pokémon Nero la capopalestra di questa città è un’altra persona: il tuo sfidante è esclusivo di Bianco.'] ] },
-  { id: 'route-10', n: 'Percorso 10', k: 'percorso', x: 90, y: 15, m: 24, d: 'L’ultimo tratto all’aperto, con il fiume da una parte e la montagna davanti.', p: [
-    [24, 'evento', 'Gli amici ti salutano a modo loro: cura la squadra prima di avanzare.'],
-    [24, 'consiglio', 'Rufflet, esclusivo di Bianco, vive qui. Evolve tardi (Lv. 54) ma ripaga.'] ] },
-  { id: 'victory-road', n: 'Via Vittoria', k: 'grotta', x: 98, y: 11, m: 24, d: 'Terrazze di roccia collegate da scivoli. Se cadi, hai solo scoperto un’altra strada.', p: [
-    [24, 'oggetto', 'MT02 Dragartigli e MT93 Sprizzalampo sono lungo la salita.'],
-    [24, 'leggenda', 'Nella Sala del Cimento, Terrakion (Lv. 42): compare dopo aver incontrato Cobalion.'],
-    [24, 'consiglio', 'Deino vive qui. Servono livello 50 e poi 64, ma alla fine hai un drago a tre teste.'] ] },
-  { id: 'pokemon-league', n: 'Lega Pokémon', k: 'edificio', x: 100, y: 4, m: 25, d: 'Quattro scale, quattro stanze, una statua al centro.', p: [
-    [25, 'consiglio', 'Puoi affrontare i Superquattro in qualsiasi ordine: comincia da chi ti preoccupa di più, finché hai tutte le cure.'],
-    [29, 'consiglio', 'Alla rivincita i livelli superano quota 70.'] ] },
-  { id: 'ns-castle', n: 'Palazzo di N', k: 'edificio', x: 105, y: 7, m: 26, d: 'Una reggia che non era sulle mappe. Alcune stanze raccontano più di chi le abita.', p: [
-    [26, 'consiglio', 'Prima della sala del trono due persone curano la tua squadra. Parla con loro.'],
-    [26, 'segreto', 'C’è una cameretta piena di giochi. Fermati a guardarla davvero.'],
-    [26, 'leggenda', 'Zekrom (Lv. 50) lotta al tuo fianco: catturarlo è quasi garantito e può entrare subito in squadra.'] ] },
-  { id: 'route-17', n: 'Percorso 17', k: 'acqua', x: 118, y: 98, m: 19, d: 'Correnti fortissime che decidono la rotta al posto tuo.', p: [
-    [19, 'consiglio', 'Prova più punti di partenza: ogni corrente porta a uno scoglio diverso.'] ] },
-  { id: 'route-18', n: 'Percorso 18', k: 'percorso', x: 104, y: 98, m: 19, d: 'Una spiaggia sperduta con una casetta e un dono fuori dal comune.', p: [
-    [19, 'oggetto', 'Un uomo nella casa ti affida un uovo: ne nasce Larvesta. Evolve solo al livello 59: allevarla è un atto di fede.'],
-    [19, 'oggetto', 'MN05 Cascata è sulla parte occidentale.'] ] },
-  { id: 'p2-laboratory', n: 'Laboratorio P&P', k: 'edificio', x: 94, y: 104, m: 19, d: 'Un laboratorio abbandonato su un’isola che nessuno nomina volentieri.', p: [
-    [19, 'oggetto', 'MT24 Fulmine è qui fuori.'],
-    [19, 'evento', 'Con Genesect in squadra lo scienziato consegna i moduli che cambiano il tipo della sua mossa.'] ] },
-  { id: 'entralink', n: 'Intramondo', k: 'bosco', x: 76, y: 37, m: 4, d: 'Al centro della regione c’è un luogo che si raggiunge solo dal C-Gear, a metà strada con i mondi degli altri.', p: [
-    [4, 'consiglio', 'Dal C-Gear puoi visitarlo in ogni momento. Un tempo ci arrivavano i Pokémon incontrati nel sogno.'] ] },
-  { id: 'marvelous-bridge', n: 'Ponte Meraviglie', k: 'ponte', x: 101, y: 54, m: 27, d: 'Il ponte più alto e più silenzioso, sull’acqua che divide in due la regione.', p: [
-    [27, 'segreto', 'Certe volte, a metà ponte, c’è una bambina. Poi non c’è più.'],
-    [27, 'persona', 'Un tale vende un Magikarp «straordinario» per 500 Pokédollari. È un Magikarp.'] ] },
-  { id: 'route-15', n: 'Percorso 15', k: 'percorso', x: 115, y: 52, m: 27, d: 'Dirupi, ponticelli e un camper che è un laboratorio di trasporti.', p: [
-    [27, 'oggetto', 'Il Centro Pokétrasporto porta qui i tuoi Pokémon dai giochi per DS precedenti. Serve un secondo DS.'],
-    [27, 'persona', 'Scambiano un Rotom per il tuo Ditto.'] ] },
-  { id: 'white-forest', n: 'Foresta Bianca', k: 'bosco', x: 128, y: 51, m: 27, d: 'Esclusiva di Bianco: cresce o svuota a seconda delle persone che ci vivono. In Nero, al suo posto, c’è una metropoli.', p: [
-    [27, 'segreto', 'Ogni abitante attira nell’erba Pokémon che altrove a Unima non esistono.'],
-    [27, 'consiglio', 'Parla spesso con gli abitanti: se li trascuri, se ne vanno.'] ] },
-  { id: 'route-14', n: 'Percorso 14', k: 'percorso', x: 137, y: 43, m: 27, d: 'Nebbia, cascate e gradoni di roccia.', p: [
-    [27, 'consiglio', 'Con Cascata raggiungi il sentiero per il Tempio Abbondanza.'] ] },
-  { id: 'abundant-shrine', n: 'Tempio Abbondanza', k: 'rovina', x: 127, y: 41, m: 27, d: 'Un piccolo tempio tra le risaie, dedicato a chi fa crescere i raccolti.', p: [
-    [27, 'leggenda', 'Porta insieme Tornadus e Thundurus: Landorus (Lv. 70) arriva per separarli. Tornadus va ottenuto da Pokémon Nero.'] ] },
-  { id: 'undella-town', n: 'Spiraria', k: 'citta', x: 143, y: 29, m: 27, d: 'Villeggiatura sul mare: piena d’estate, deserta nelle altre stagioni.', p: [
-    [27, 'persona', 'In una villa soggiorna Camilla, Campionessa di un’altra regione. Il suo Garchomp è a livello 77.'],
-    [27, 'oggetto', 'MN06 Sub: te la dà una ragazza davanti alla villa.'],
-    [27, 'persona', 'Scambiano un Munchlax per il tuo Cinccino.'] ] },
-  { id: 'undella-bay', n: 'Baia Spiraria', k: 'acqua', x: 152, y: 33, m: 27, d: 'Acque basse e azzurre, con quattro macchie scure sul fondo.', p: [
-    [27, 'evento', 'La fauna cambia molto con la stagione: controlla la tabella prima di pescare.'] ] },
-  { id: 'abyssal-ruins', n: 'Rovine degli Abissi', k: 'rovina', x: 154, y: 42, m: 27, d: 'Quattro piani sommersi, ognuno più piccolo del precedente. Le pareti sono scritte.', p: [
-    [27, 'oggetto', 'Tesori antichi che un collezionista paga a peso d’oro, e quasi tutte le Lastre.'],
-    [27, 'consiglio', 'La corrente ti caccia dopo un certo numero di passi: pianifica il giro prima di entrare.'] ] },
-  { id: 'route-13', n: 'Percorso 13', k: 'percorso', x: 133, y: 22, m: 27, d: 'Spiaggia e scogliere battute dal vento.', p: [
-    [27, 'oggetto', 'MT29 Psichico è qui.'],
-    [27, 'persona', 'Un uomo cerca strumenti sulla spiaggia: passa ogni giorno, regala quello che trova.'] ] },
-  { id: 'lacunosa-town', n: 'Fortebrezza', k: 'citta', x: 122, y: 24, m: 27, d: 'Un paese circondato da mura, dove di notte nessuno esce di casa.', p: [
-    [27, 'leggenda', 'Entra nelle case e chiedi perché. Gli anziani se lo ricordano.'] ] },
-  { id: 'giant-chasm', n: 'Fossa Gigante', k: 'grotta', x: 118, y: 12, m: 28, d: 'Un cratere con un bosco dentro. Qui un tempo cadde qualcosa.', p: [
-    [28, 'leggenda', 'Kyurem (Lv. 75) è in fondo alla grotta interna. Salva prima di avvicinarti.'],
-    [28, 'oggetto', 'MT13 Geloraggio e MT03 Psicoshock sono nella zona.'],
-    [28, 'consiglio', 'Qui vivono Clefairy, Piloswine e altri Pokémon di vecchie generazioni.'] ] },
-  { id: 'route-12', n: 'Percorso 12', k: 'percorso', x: 113, y: 28, m: 27, d: 'Colline, fiori, coleotteri.', p: [ [27, 'consiglio', 'Qui trovi Pokémon Coleottero di altre regioni, come Heracross o Pinsir: controlla quali compaiono in Bianco.'] ] },
-  { id: 'village-bridge', n: 'Ponte Villaggio', k: 'ponte', x: 106, y: 30, m: 27, d: 'Un ponte su cui la gente ha costruito case duecento anni fa e non se n’è più andata.', p: [
-    [27, 'segreto', 'Qui si suona: trova i musicisti sparsi per il ponte e la melodia si completa.'] ] },
-  { id: 'route-11', n: 'Percorso 11', k: 'percorso', x: 98, y: 28, m: 27, d: 'Una cascata, un camper, acqua limpida.', p: [ [27, 'consiglio', 'Zona ricca di Pokémon di altre regioni: ideale per il Pokédex Nazionale.'] ] },
+  { id: 'nuvema-town', n: tr('Nuvema Town'), k: 'citta', x: 138, y: 97, m: 0, d: tr('Four houses, the sea and a lab whose light is always on. Your starting point.'), p: [
+    [0, 'persona', tr('Professor Juniper entrusts you with the Pokédex. Her father will upgrade it much later.')],
+    [0, 'consiglio', tr('Your mother heals your team for free: while you’re on the first routes, she’s your Pokémon Center.')],
+    [27, 'persona', tr('Looker is waiting near your house: he gives you the Super Rod and a mission about the Seven Sages.')] ] },
+  { id: 'route-1', n: tr('Route 1'), k: 'percorso', x: 130, y: 90, m: 0, d: tr('The first tall grass of your life, looking out over the water.'), p: [
+    [0, 'consiglio', tr('Lillipup can carry the whole adventure: it evolves early and learns useful moves against almost anything.')],
+    [19, 'segreto', tr('With Surf, you can reach Routes 17 and 18 from the western edge.')] ] },
+  { id: 'accumula-town', n: tr('Accumula Town'), k: 'citta', x: 121, y: 84, m: 0, d: tr('A town of steps and views. The square in front of the Pokémon Center is unusually crowded today.'), p: [
+    [0, 'consiglio', tr('The Pokémon Center has the shop inside too: in Unova they’re always in the same building.')],
+    [1, 'persona', tr('People play music in the houses: a piano and a drum kit. Talk to both and the town’s music grows richer.')] ] },
+  { id: 'route-2', n: tr('Route 2'), k: 'percorso', x: 119, y: 76, m: 1, d: tr('A short stretch with the first real Trainers.'), p: [
+    [1, 'consiglio', tr('Purrloin is fast but fragile. If you chose Tepig you can do without it, otherwise it’s good support.')],
+    [1, 'evento', tr('Bianca challenges you before the city: heal your team as soon as you enter the route.')] ] },
+  { id: 'striaton-city', n: tr('Striaton City'), k: 'citta', x: 112, y: 68, m: 1, d: tr('Tidy gardens, a Trainers’ School, a restaurant that is also a Gym.'), p: [
+    [2, 'consiglio', tr('At the school they explain status conditions and items. It’s worth the two minutes it takes.')],
+    [3, 'oggetto', tr('Fennel, on the top floor of her house, gives you HM01 Cut and later the C-Gear.')],
+    [19, 'segreto', tr('In the garden pond, with Surf, you’ll find Water-type Pokémon.')] ] },
+  { id: 'dreamyard', n: tr('Dreamyard'), k: 'rovina', x: 122, y: 65, m: 2, d: tr('A ruined laboratory where kids come to play and Munna come to dream.'), p: [
+    [2, 'oggetto', tr('At the entrance a girl gives you Pansage, Pansear or Panpour: the one that covers your starter’s weak spot.')],
+    [2, 'consiglio', tr('In rustling grass you may find an Audino: it gives a huge amount of experience.')],
+    [27, 'evento', tr('On Fridays, in the basement, you’ll meet a level 50 Musharna with a special Ability.')] ] },
+  { id: 'route-3', n: tr('Route 3'), k: 'percorso', x: 103, y: 71, m: 3, d: tr('Meadows, a preschool and the Pokémon Day Care.'), p: [
+    [3, 'persona', tr('The Day Care: leave two compatible Pokémon here to get eggs.')],
+    [3, 'consiglio', tr('Blitzle lives here: incredibly fast, and precious against the sixth Gym.')],
+    [3, 'consiglio', tr('The first dark grass: stronger Pokémon, and sometimes they come in pairs.')] ] },
+  { id: 'wellspring-cave', n: tr('Wellspring Cave'), k: 'grotta', x: 100, y: 62, m: 4, d: tr('A small, damp cave with a black lake on the floor below.'), p: [
+    [4, 'oggetto', tr('TM46 Thief is here, on the first floor.')],
+    [4, 'consiglio', tr('The dust that rises in caves hides gems or a Drilbur: always chase it.')],
+    [19, 'segreto', tr('Surf and a little light open up the lower floor.')] ] },
+  { id: 'nacrene-city', n: tr('Nacrene City'), k: 'citta', x: 89, y: 71, m: 5, d: tr('Railway warehouses turned into artists’ studios. The museum keeps more than it shows.'), p: [
+    [6, 'persona', tr('In one warehouse they’ll trade a Cottonee for your Petilil: it’s the quickest way to get one in White.')],
+    [7, 'oggetto', tr('The museum revives fossils. Your first fossil is waiting in the desert.')],
+    [22, 'leggenda', tr('The old stone displayed as a relic wasn’t just any stone.')] ] },
+  { id: 'pinwheel-forest', n: tr('Pinwheel Forest'), k: 'bosco', x: 77, y: 73, m: 6, d: tr('Outside, paths and fields to train in. Inside, a thick wood where the longest road is the richest.'), p: [
+    [6, 'consiglio', tr('Timburr, Sawk and Throh live outside the wood: the answer to the second Gym. In White, Throh is the most common.')],
+    [7, 'oggetto', tr('TM94 Rock Smash is given to you here; TM86 Grass Knot is along the outer path.')],
+    [8, 'segreto', tr('A large moss-covered rock gives off a special energy: it makes Eevee evolve.')] ] },
+  { id: 'rumination-field', n: tr('Rumination Field'), k: 'bosco', x: 70, y: 67, m: 19, d: tr('A clearing you can reach from only one exact point of the wood, where the silence has weight.'), p: [
+    [19, 'leggenda', tr('Virizion (Lv. 42) appears here, but only after you’ve met the first of its companions, Cobalion.')] ] },
+  { id: 'skyarrow-bridge', n: tr('Skyarrow Bridge'), k: 'ponte', x: 68, y: 82, m: 8, d: tr('The longest suspension bridge in the region. Trucks pass below, the city grows ahead.'), p: [
+    [8, 'consiglio', tr('Walk it the first time. The camera does the rest.')] ] },
+  { id: 'castelia-city', n: tr('Castelia City'), k: 'citta', x: 58, y: 89, m: 8, d: tr('Five piers, three great avenues, crowds at every hour. The biggest city in Unova.'), p: [
+    [9, 'oggetto', tr('In the office skyscraper, beat the Trainers all the way to the top: the prize is the Exp. Share.')],
+    [9, 'persona', tr('In the narrow alley there’s a hidden café where battles sometimes break out.')],
+    [9, 'evento', tr('The ice cream stand on the pier: on some days Casteliacones sell out at once.')],
+    [9, 'segreto', tr('The game’s authors work in one of the buildings. After the credits one of them challenges you.')],
+    [9, 'evento', tr('Zorua: a man in the authors’ building hands it over only to those who have an event Celebi.')] ] },
+  { id: 'liberty-garden', n: tr('Liberty Garden'), k: 'acqua', x: 62, y: 107, m: 9, d: tr('An islet with a lighthouse, reached by ferry and only with a special ticket.'), p: [
+    [9, 'evento', tr('Victini (Lv. 15) is in the lighthouse basement. The Liberty Pass was an internet gift in 2011, no longer available today.')] ] },
+  { id: 'route-4', n: tr('Route 4'), k: 'percorso', x: 60, y: 76, m: 10, d: tr('A highway being built in a sandstorm. In White, houses are growing at its sides.'), p: [
+    [10, 'oggetto', tr('A worker gives you TM28 Dig: perfect for the fourth Gym.')],
+    [10, 'consiglio', tr('The sand hurts anyone who isn’t Rock, Ground or Steel, every turn. Bring a reserve.')],
+    [10, 'evento', tr('Cheren is waiting for you halfway.')] ] },
+  { id: 'desert-resort', n: tr('Desert Resort'), k: 'rovina', x: 47, y: 73, m: 10, d: tr('Dunes, sleeping statues and the remains of something very big.'), p: [
+    [10, 'consiglio', tr('Catch a Sandile: it solves the fourth Gym by itself and stays strong to the end.')],
+    [10, 'segreto', tr('The strange statues among the ruins are not statues.')],
+    [27, 'segreto', tr('With a RageCandyBar the statues wake up: they’re level 35 Darmanitan with the Zen Mode Ability.')] ] },
+  { id: 'relic-castle', n: tr('Relic Castle'), k: 'rovina', x: 41, y: 67, m: 10, d: tr('The sand swallows you and carries you to the floor below. It used to be a palace.'), p: [
+    [10, 'oggetto', tr('A visitor on the first floor lets you choose a fossil: Cover Fossil (Tirtouga) or Plume Fossil (Archen).')],
+    [10, 'consiglio', tr('Yamask lives here: catch it early, it becomes one of the sturdiest walls in the region.')],
+    [21, 'oggetto', tr('Deep down there’s TM26 Earthquake. It’s worth the descent all by itself.')],
+    [27, 'leggenda', tr('In the deepest chamber, beyond a maze of sand, Volcarona (Lv. 70).')] ] },
+  { id: 'nimbasa-city', n: tr('Nimbasa City'), k: 'citta', x: 62, y: 57, m: 11, d: tr('An amusement park, stadiums, musicals and a station whose trains are for battling.'), p: [
+    [11, 'oggetto', tr('Help the old man in front of the gate: he gives you the Bicycle.')],
+    [12, 'oggetto', tr('HM04 Strength: a man in the house northwest of the Pokémon Center gives it to you.')],
+    [12, 'evento', tr('The Ferris wheel gives you a different riding companion depending on the season.')],
+    [12, 'persona', tr('Musical Theater: props won’t help you win, but your Pokémon look gorgeous on stage.')],
+    [12, 'consiglio', tr('You can battle athletes in the stadiums every day: it’s the handiest training in the middle of the game.')] ] },
+  { id: 'battle-subway', n: tr('Battle Subway'), k: 'edificio', x: 65, y: 61, m: 12, d: tr('Seven battles in a row in a train car, then another ride, then yet another.'), p: [
+    [12, 'consiglio', tr('Basic lines are played with three Pokémon brought to level 50. Battle Points buy rare items.')],
+    [27, 'persona', tr('The two Subway Bosses, one in white and one in black, wait at the twenty-first battle.')] ] },
+  { id: 'anville-town', n: tr('Anville Town'), k: 'citta', x: 10, y: 74, m: 12, d: tr('A small town of train lovers, at the end of a line nobody else takes.'), p: [
+    [12, 'evento', tr('On weekends people trade on the bridge: items for other items.')],
+    [12, 'segreto', tr('You can only get there from Nimbasa City’s station, on the Brown Line.')] ] },
+  { id: 'route-16', n: tr('Route 16'), k: 'percorso', x: 76, y: 56, m: 12, d: tr('Short, quiet, with a wood that swallows the curious.'), p: [
+    [12, 'consiglio', tr('Solosis, exclusive to White, lives here: slow, but with a special attack that few can take.')] ] },
+  { id: 'lostlorn-forest', n: tr('Lostlorn Forest'), k: 'bosco', x: 81, y: 47, m: 12, d: tr('Those who enter without a goal find themselves at the exit without knowing how.'), p: [
+    [12, 'segreto', tr('In the camper lives a woman who may not be what she seems.')],
+    [12, 'evento', tr('Zoroark (Lv. 25) reveals itself only if you bring one of the three event legendary beasts.')] ] },
+  { id: 'route-5', n: tr('Route 5'), k: 'percorso', x: 51, y: 56, m: 13, d: tr('Street performers, campers and a man with fiery hair watching the children play.'), p: [
+    [13, 'persona', tr('You meet Alder here. Remember his face.')],
+    [13, 'consiglio', tr('Minccino lives here: with a Shiny Stone it becomes one of the most fun attackers in the game.')] ] },
+  { id: 'driftveil-drawbridge', n: tr('Driftveil Drawbridge'), k: 'ponte', x: 42, y: 57, m: 13, d: tr('A red drawbridge over the great channel.'), p: [
+    [13, 'segreto', tr('The shadows racing across the bridge are Ducklett: step on them to meet one, or to find feathers that raise stats.')] ] },
+  { id: 'driftveil-city', n: tr('Driftveil City'), k: 'citta', x: 31, y: 58, m: 13, d: tr('A port, a mine and a market. The only place where you’ll find certain very bitter roots.'), p: [
+    [14, 'oggetto', tr('The market sells cheap herbal medicine. Pokémon hate it: it lowers their friendship.')],
+    [15, 'oggetto', tr('Bianca challenges you and gives you HM02 Fly.')],
+    [14, 'persona', tr('In one house they’ll trade a Blue-Striped Basculin for your Minccino.')] ] },
+  { id: 'cold-storage', n: tr('Cold Storage'), k: 'edificio', x: 27, y: 67, m: 14, d: tr('Containers, icy floors and someone hiding right where it’s coldest.'), p: [
+    [14, 'consiglio', tr('Vanillite lives in the grass outside: an Ice type will be very useful for the eighth Gym.')],
+    [14, 'oggetto', tr('TM55 Scald is among the containers.')] ] },
+  { id: 'route-6', n: tr('Route 6'), k: 'percorso', x: 25, y: 49, m: 15, d: tr('A stream, a season research center and Deerling that change color.'), p: [
+    [15, 'persona', tr('At the season lab, show them a Deerling from every season: they study its forms.')],
+    [15, 'consiglio', tr('That Poké Ball on the ground might have spores. Foongus pretends to be an item.')] ] },
+  { id: 'mistralton-cave', n: tr('Mistralton Cave'), k: 'grotta', x: 17, y: 44, m: 19, d: tr('Dark, silent, with a room at the top that seems to be waiting for someone.'), p: [
+    [19, 'oggetto', tr('TM80 Rock Slide is in here.')],
+    [19, 'consiglio', tr('Axew, the tusked dragon: found only here.')],
+    [19, 'leggenda', tr('In the Guidance Chamber, up high, Cobalion (Lv. 42). Meeting it frees its companions too.')] ] },
+  { id: 'chargestone-cave', n: tr('Chargestone Cave'), k: 'grotta', x: 28, y: 40, m: 15, d: tr('Blue stones hanging in the air and threads of light along the walls.'), p: [
+    [15, 'oggetto', tr('Professor Juniper gives you a Lucky Egg: have someone hold it right away, it increases the experience earned.')],
+    [15, 'consiglio', tr('Joltik and Ferroseed are here. Once evolved, Ferroseed can stand up to almost any dragon.')],
+    [15, 'segreto', tr('The cave’s magnetic field makes Nosepass and Magneton evolve.')] ] },
+  { id: 'mistralton-city', n: tr('Mistralton City'), k: 'citta', x: 23, y: 31, m: 16, d: tr('A runway, hangars full of fruit crates and a wind that’s always behind you.'), p: [
+    [17, 'oggetto', tr('TM40 Aerial Ace and TM58 Sky Drop are found in the city.')],
+    [16, 'persona', tr('The growers behind the runway talk about a tower where people go to remember.')] ] },
+  { id: 'route-7', n: tr('Route 7'), k: 'percorso', x: 32, y: 27, m: 16, d: tr('You walk on raised boardwalks, above a sea of very tall grass.'), p: [
+    [16, 'persona', tr('In one house they’ll trade an Emolga for your Boldore.')],
+    [27, 'leggenda', tr('During a storm the old woman in the house invites you in: from then on Thundurus (Lv. 40) roams the region.')] ] },
+  { id: 'celestial-tower', n: tr('Celestial Tower'), k: 'edificio', x: 41, y: 31, m: 16, d: tr('The place where Unova remembers the Pokémon who are gone.'), p: [
+    [16, 'consiglio', tr('Litwick lives only here. It’s slow to grow but becomes a terrifying special attacker.')],
+    [16, 'oggetto', tr('TM65 Shadow Claw is on the way up.')],
+    [17, 'segreto', tr('You can ring the bell again whenever you want. Its tone changes with the hours of the day.')] ] },
+  { id: 'twist-mountain', n: tr('Twist Mountain'), k: 'grotta', x: 37, y: 19, m: 18, d: tr('A mountain dug in a spiral. In winter the snow opens passages that don’t exist in summer.'), p: [
+    [18, 'oggetto', tr('Alder gives you HM03 Surf at the entrance.')],
+    [18, 'evento', tr('In winter the piled-up snow lets you reach other levels of the quarry.')],
+    [18, 'oggetto', tr('TM91 Flash Cannon is here.')],
+    [27, 'oggetto', tr('A miner gives you a fossil from the older regions every day.')] ] },
+  { id: 'icirrus-city', n: tr('Icirrus City'), k: 'citta', x: 50, y: 18, m: 18, d: tr('A city of marshes and mist. In winter it disappears under the snow.'), p: [
+    [19, 'persona', tr('The Pokémon Fan Club measures friendship and gives away items.')],
+    [19, 'oggetto', tr('The shop sells the most powerful, least accurate special moves: Blizzard, Fire Blast, Thunder.')] ] },
+  { id: 'dragonspiral-tower', n: tr('Dragonspiral Tower'), k: 'rovina', x: 53, y: 8, m: 20, d: tr('The oldest building in the region. Nobody knows who built it, or why it’s still whole.'), p: [
+    [20, 'consiglio', tr('In winter the snow creates alternative paths in the courtyard, where Druddigon hides.')],
+    [20, 'segreto', tr('Inside lives Golett, a clay automaton that looks like part of the furniture.')],
+    [26, 'leggenda', tr('If you can’t catch Zekrom when the time comes, you’ll find it again later at the top of this tower.')] ] },
+  { id: 'route-8', n: tr('Route 8'), k: 'percorso', x: 62, y: 19, m: 20, d: tr('Rain, puddles and grass that never dries. In winter the water freezes.'), p: [
+    [20, 'consiglio', tr('Karrablast and Shelmet evolve only when traded for each other.')],
+    [22, 'evento', tr('Bianca challenges you before the bridge.')],
+    [20, 'segreto', tr('A rock that’s always frozen, near Twist Mountain, makes Eevee evolve into its coldest form.')] ] },
+  { id: 'moor-of-icirrus', n: tr('Moor of Icirrus'), k: 'acqua', x: 63, y: 10, m: 20, d: tr('Mud up to your knees and a Stunfisk under every step.'), p: [
+    [20, 'segreto', tr('In winter the marsh freezes and you can reach some items on foot.')] ] },
+  { id: 'tubeline-bridge', n: tr('Tubeline Bridge'), k: 'ponte', x: 71, y: 21, m: 22, d: tr('A steel tube with subway trains racing through it.'), p: [
+    [22, 'evento', tr('On Friday nights a gang of bikers gathers here: their boss is a tough opponent.')] ] },
+  { id: 'route-9', n: tr('Route 9'), k: 'percorso', x: 79, y: 23, m: 22, d: tr('The region’s shopping mall, with a parking lot full of bikers.'), p: [
+    [22, 'oggetto', tr('The mall has almost everything, vitamins and battle items included.')],
+    [22, 'consiglio', tr('Pawniard is around here: careful, it only evolves at level 52.')] ] },
+  { id: 'challengers-cave', n: tr('Challenger’s Cave'), k: 'grotta', x: 82, y: 15, m: 22, d: tr('A completely dark cave where people come to train on purpose.'), p: [
+    [22, 'consiglio', tr('Bring Flash and Surf: without them you’ll see half of the cave.')] ] },
+  { id: 'opelucid-city', n: tr('Opelucid City'), k: 'citta', x: 89, y: 24, m: 22, d: tr('In White it’s a city of stone and wood, true to tradition. In Black it’s all lights and animated floors.'), p: [
+    [23, 'persona', tr('Drayden and Iris tell the story of the two heroes. Listen to all of it.')],
+    [23, 'segreto', tr('In Pokémon Black this city’s Gym Leader is someone else: your challenger is exclusive to White.')] ] },
+  { id: 'route-10', n: tr('Route 10'), k: 'percorso', x: 90, y: 15, m: 24, d: tr('The last open stretch, with the river on one side and the mountain ahead.'), p: [
+    [24, 'evento', tr('Your friends say goodbye in their own way: heal your team before moving on.')],
+    [24, 'consiglio', tr('Rufflet, exclusive to White, lives here. It evolves late (Lv. 54) but it’s worth it.')] ] },
+  { id: 'victory-road', n: tr('Victory Road'), k: 'grotta', x: 98, y: 11, m: 24, d: tr('Rock terraces linked by slides. If you fall, you’ve only discovered another way.'), p: [
+    [24, 'oggetto', tr('TM02 Dragon Claw and TM93 Wild Charge are on the way up.')],
+    [24, 'leggenda', tr('In the Trial Chamber, Terrakion (Lv. 42): it appears after you’ve met Cobalion.')],
+    [24, 'consiglio', tr('Deino lives here. It takes level 50 and then 64, but in the end you have a three-headed dragon.')] ] },
+  { id: 'pokemon-league', n: tr('Pokémon League'), k: 'edificio', x: 100, y: 4, m: 25, d: tr('Four staircases, four rooms, a statue in the middle.'), p: [
+    [25, 'consiglio', tr('You can face the Elite Four in any order: start with the one who worries you most, while you still have all your medicine.')],
+    [29, 'consiglio', tr('In the rematch their levels go beyond 70.')] ] },
+  { id: 'ns-castle', n: tr('N’s Castle'), k: 'edificio', x: 105, y: 7, m: 26, d: tr('A palace that wasn’t on the maps. Some rooms say more than the people who live in them.'), p: [
+    [26, 'consiglio', tr('Before the throne room two people heal your team. Talk to them.')],
+    [26, 'segreto', tr('There’s a little bedroom full of toys. Stop and really look at it.')],
+    [26, 'leggenda', tr('Zekrom (Lv. 50) battles at your side: catching it is almost guaranteed and it can join your party at once.')] ] },
+  { id: 'route-17', n: tr('Route 17'), k: 'acqua', x: 118, y: 98, m: 19, d: tr('Very strong currents that choose your course for you.'), p: [
+    [19, 'consiglio', tr('Try more than one starting point: every current leads to a different rock.')] ] },
+  { id: 'route-18', n: tr('Route 18'), k: 'percorso', x: 104, y: 98, m: 19, d: tr('A remote beach with a little house and an unusual gift.'), p: [
+    [19, 'oggetto', tr('A man in the house entrusts you with an egg: it hatches into Larvesta. It only evolves at level 59: raising it is an act of faith.')],
+    [19, 'oggetto', tr('HM05 Waterfall is on the western side.')] ] },
+  { id: 'p2-laboratory', n: tr('P2 Laboratory'), k: 'edificio', x: 94, y: 104, m: 19, d: tr('An abandoned laboratory on an island nobody likes to mention.'), p: [
+    [19, 'oggetto', tr('TM24 Thunderbolt is just outside.')],
+    [19, 'evento', tr('With Genesect in your party the scientist hands over the drives that change its move’s type.')] ] },
+  { id: 'entralink', n: tr('Entralink'), k: 'bosco', x: 76, y: 37, m: 4, d: tr('In the middle of the region there’s a place you can only reach from the C-Gear, halfway to other people’s worlds.'), p: [
+    [4, 'consiglio', tr('You can visit it from the C-Gear at any time. Pokémon met in dreams used to arrive here.')] ] },
+  { id: 'marvelous-bridge', n: tr('Marvelous Bridge'), k: 'ponte', x: 101, y: 54, m: 27, d: tr('The tallest and quietest bridge, over the water that splits the region in two.'), p: [
+    [27, 'segreto', tr('Sometimes, halfway across, there’s a girl. Then she’s gone.')],
+    [27, 'persona', tr('Some guy sells an “extraordinary” Magikarp for 500 Pokémon Dollars. It’s a Magikarp.')] ] },
+  { id: 'route-15', n: tr('Route 15'), k: 'percorso', x: 115, y: 52, m: 27, d: tr('Cliffs, little bridges and a trailer that’s a transport lab.'), p: [
+    [27, 'oggetto', tr('The Poké Transfer Lab brings your Pokémon here from earlier DS games. You need a second DS.')],
+    [27, 'persona', tr('They’ll trade a Rotom for your Ditto.')] ] },
+  { id: 'white-forest', n: tr('White Forest'), k: 'bosco', x: 128, y: 51, m: 27, d: tr('Exclusive to White: it grows or empties depending on the people who live there. In Black, a metropolis stands in its place.'), p: [
+    [27, 'segreto', tr('Every resident draws Pokémon into the grass that don’t exist elsewhere in Unova.')],
+    [27, 'consiglio', tr('Talk to the residents often: if you neglect them, they leave.')] ] },
+  { id: 'route-14', n: tr('Route 14'), k: 'percorso', x: 137, y: 43, m: 27, d: tr('Fog, waterfalls and terraces of rock.'), p: [
+    [27, 'consiglio', tr('With Waterfall you reach the path to Abundant Shrine.')] ] },
+  { id: 'abundant-shrine', n: tr('Abundant Shrine'), k: 'rovina', x: 127, y: 41, m: 27, d: tr('A small shrine among the rice fields, dedicated to the one who makes crops grow.'), p: [
+    [27, 'leggenda', tr('Bring Tornadus and Thundurus together: Landorus (Lv. 70) comes to separate them. Tornadus has to come from Pokémon Black.')] ] },
+  { id: 'undella-town', n: tr('Undella Town'), k: 'citta', x: 143, y: 29, m: 27, d: tr('A seaside resort: full in summer, deserted in the other seasons.'), p: [
+    [27, 'persona', tr('Cynthia, Champion of another region, stays in one of the villas. Her Garchomp is level 77.')],
+    [27, 'oggetto', tr('HM06 Dive: a girl in front of the villa gives it to you.')],
+    [27, 'persona', tr('They’ll trade a Munchlax for your Cinccino.')] ] },
+  { id: 'undella-bay', n: tr('Undella Bay'), k: 'acqua', x: 152, y: 33, m: 27, d: tr('Shallow blue water, with four dark patches on the bottom.'), p: [
+    [27, 'evento', tr('The wildlife changes a lot with the season: check the table before you fish.')] ] },
+  { id: 'abyssal-ruins', n: tr('Abyssal Ruins'), k: 'rovina', x: 154, y: 42, m: 27, d: tr('Four sunken floors, each smaller than the last. The walls are covered in writing.'), p: [
+    [27, 'oggetto', tr('Ancient treasures a collector pays a fortune for, and almost all the Plates.')],
+    [27, 'consiglio', tr('The current throws you out after a certain number of steps: plan your route before you go in.')] ] },
+  { id: 'route-13', n: tr('Route 13'), k: 'percorso', x: 133, y: 22, m: 27, d: tr('A beach and windswept cliffs.'), p: [
+    [27, 'oggetto', tr('TM29 Psychic is here.')],
+    [27, 'persona', tr('A man looks for items on the beach: drop by every day, he gives away what he finds.')] ] },
+  { id: 'lacunosa-town', n: tr('Lacunosa Town'), k: 'citta', x: 122, y: 24, m: 27, d: tr('A walled town where nobody leaves the house at night.'), p: [
+    [27, 'leggenda', tr('Go into the houses and ask why. The elders remember.')] ] },
+  { id: 'giant-chasm', n: tr('Giant Chasm'), k: 'grotta', x: 118, y: 12, m: 28, d: tr('A crater with a wood inside. Something fell here once.'), p: [
+    [28, 'leggenda', tr('Kyurem (Lv. 75) is at the end of the inner cave. Save before you get close.')],
+    [28, 'oggetto', tr('TM13 Ice Beam and TM03 Psyshock are in the area.')],
+    [28, 'consiglio', tr('Clefairy, Piloswine and other Pokémon of older generations live here.')] ] },
+  { id: 'route-12', n: tr('Route 12'), k: 'percorso', x: 113, y: 28, m: 27, d: tr('Hills, flowers, beetles.'), p: [ [27, 'consiglio', tr('Here you’ll find Bug-type Pokémon from other regions, such as Heracross or Pinsir: check which ones appear in White.')] ] },
+  { id: 'village-bridge', n: tr('Village Bridge'), k: 'ponte', x: 106, y: 30, m: 27, d: tr('A bridge people built houses on two hundred years ago, and never left.'), p: [
+    [27, 'segreto', tr('There’s music here: find the musicians scattered along the bridge and the melody becomes complete.')] ] },
+  { id: 'route-11', n: tr('Route 11'), k: 'percorso', x: 98, y: 28, m: 27, d: tr('A waterfall, a camper, clear water.'), p: [ [27, 'consiglio', tr('An area rich in Pokémon from other regions: ideal for the National Pokédex.')] ] },
 ]
 export const luogo = (id: string) => LUOGHI.find(l => l.id === id)!
 // Strade del plastico: si disegnano solo quando entrambi i capi sono raggiungibili.

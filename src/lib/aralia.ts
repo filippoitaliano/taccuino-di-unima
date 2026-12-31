@@ -1,4 +1,5 @@
 // Quando parla la Professoressa Aralia, e che cosa dice. Regole: niente che anticipi la storia, niente due volte, mai una dietro l'altra.
+import { tr } from '../i18n'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { CURIOSITA, DA_LONTANO, FAMIGLIE, MOMENTI, NEI_LUOGHI, NELLE_TAPPE, SPECIE, STRUMENTI, type Detto } from '../data/aralia'
@@ -30,7 +31,7 @@ export function metaDi(b: Pick<Battuta, 'k' | 'd' | 'loc' | 'pk'>, m: number): M
   const v = b.d.v ? voce(b.d.v) : undefined; if (b.pk && visibile(b.pk, m)) return { t: 'pokemon', id: b.pk }
   return v && v.m <= m ? { t: 'voce', id: v.id } : b.loc && luogo(b.loc).m <= m ? { t: 'luogo', id: b.loc } : null
 }
-export const conNome = (t: string, nome: string) => t.replaceAll('{nome}', nome || 'Viandante')
+export const conNome = (t: string, nome: string) => t.replaceAll('{nome}', nome || tr('Wayfarer'))
 
 /** La prossima cosa da dire su un posto, tra quelle che si possono già sapere. */
 export function delLuogo(loc: string, m: number, dette: string[]): { k: string; d: Detto } | null {

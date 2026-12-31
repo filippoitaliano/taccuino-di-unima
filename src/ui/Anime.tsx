@@ -1,5 +1,6 @@
 // La grafica delle lotte: primi piani, parole che saltellano, una sfera che si chiude sulla vittoria. Tutto disegnato qui, coi colori dei tipi.
 // Gli sprite sono fatti di pixel: non superano mai tre volte la loro misura, altrimenti si sgranano.
+import { tr } from '../i18n'
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { specie } from '../lib/dati'
 import { TINTE } from './tinte'
@@ -35,7 +36,7 @@ const Scie = () => <svg className="scie" viewBox="0 0 400 100" preserveAspectRat
 export function Quadri({ q }: { q: Messo[] }) {
   return <div className="quadri" aria-hidden>{q.map(x => {
     if (x.k === 'taglio') return <div key={x.n} className={'taglio ' + (x.mio ? 'mio' : 'suo')} style={{ '--c': TINTE[specie(x.id).t[0]], '--c2': TINTE[specie(x.id).t[1] ?? specie(x.id).t[0]] } as CSSProperties}><div className="fascia"><Scie /><Sfera /></div><span className="gigante"><Ritratto id={x.id} modo="vivo" /></span><Parola t={x.nome} c={TINTE[specie(x.id).t[0]]} /></div>
-    if (x.k === 'impatto') return <div key={x.n} className={'impatto' + (x.ko ? ' ko' : '')} style={{ '--c': TINTE[x.tipo], '--x': x.x + '%', '--y': x.y + '%' } as CSSProperties}>{x.parola && x.parola !== 'Colpito!' && <Raggi x={x.x} y={x.y} />}{x.parola && <Parola t={x.parola} c={TINTE[x.tipo]} />}</div>
+    if (x.k === 'impatto') return <div key={x.n} className={'impatto' + (x.ko ? ' ko' : '')} style={{ '--c': TINTE[x.tipo], '--x': x.x + '%', '--y': x.y + '%' } as CSSProperties}>{x.parola && x.parola !== tr('Hit!') && <Raggi x={x.x} y={x.y} />}{x.parola && <Parola t={x.parola} c={TINTE[x.tipo]} />}</div>
     return <div key={x.n} className="trionfo" style={{ '--c': TINTE[specie(x.id).t[0]] } as CSSProperties}><div className="calotta su"><Raggi x={50} y={100} n={26} dentro={0} /><Parola t={x.titolo} c={TINTE[specie(x.id).t[0]]} /></div><div className="calotta giu"><p>{x.nome}</p></div><div className="cerniera" /><span className="gigante"><Ritratto id={x.id} modo="vivo" /></span></div>
   })}</div>
 }

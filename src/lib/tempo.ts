@@ -1,6 +1,7 @@
 // L'orologio di Unima: le stagioni cambiano ogni mese vero, e con loro le ore di luce.
+import { tr } from '../i18n'
 export type Momento = 'mattino' | 'giorno' | 'sera' | 'notte'
-export const STAGIONI = ['Primavera', 'Estate', 'Autunno', 'Inverno'] as const
+export const STAGIONI = [tr('Spring'), tr('Summer'), tr('Autumn'), tr('Winter')] as const
 export const stagioneDi = (d: Date) => d.getMonth() % 4
 // ore d'inizio di mattino, giorno, sera, notte per stagione
 const ORE = [[5, 10, 17, 20], [4, 9, 19, 21], [6, 10, 18, 20], [7, 11, 17, 19]]
@@ -8,11 +9,11 @@ export function momentoDi(d: Date, s = stagioneDi(d)): Momento {
   const h = d.getHours(), [a, b, c, e] = ORE[s]
   return h >= a && h < b ? 'mattino' : h >= b && h < c ? 'giorno' : h >= c && h < e ? 'sera' : 'notte'
 }
-export const NOMI_MOMENTO: Record<Momento, string> = { mattino: 'Mattino', giorno: 'Giorno', sera: 'Sera', notte: 'Notte' }
+export const NOMI_MOMENTO: Record<Momento, string> = { mattino: tr('Morning'), giorno: tr('Day'), sera: tr('Evening'), notte: tr('Night') }
 
 // Il cielo del taccuino. Non è quello della cartuccia: è un'atmosfera, uguale per tutti a parità di luogo, giorno e ora.
 export type Meteo = 'sereno' | 'nuvole' | 'pioggia' | 'temporale' | 'neve' | 'nebbia' | 'sabbia'
-export const NOMI_METEO: Record<Meteo, string> = { sereno: 'Sereno', nuvole: 'Nuvole', pioggia: 'Pioggia', temporale: 'Temporale', neve: 'Neve', nebbia: 'Nebbia', sabbia: 'Tempesta di sabbia' }
+export const NOMI_METEO: Record<Meteo, string> = { sereno: tr('Clear'), nuvole: tr('Clouds'), pioggia: tr('Rain'), temporale: tr('Thunderstorm'), neve: tr('Snow'), nebbia: tr('Mist'), sabbia: tr('Sandstorm@@sky') }
 /** Quanto il cielo si ingrigisce e quanta luce resta. */
 export const GRIGIO: Record<Meteo, number> = { sereno: 0, nuvole: 0.42, pioggia: 0.68, temporale: 0.88, neve: 0.45, nebbia: 0.55, sabbia: 0.3 }
 // probabilità su 100 per stagione, nell'ordine sereno, nuvole, pioggia, temporale, neve, nebbia
@@ -29,8 +30,8 @@ export function meteoDi(luogo: string, stagione: number, d: Date, vero = false):
 }
 /** Che cosa cambia in lotta con questo tempo (quinta generazione). */
 export const IN_LOTTA: Partial<Record<Meteo, string>> = {
-  pioggia: 'In lotta la pioggia alza del 50% le mosse Acqua e dimezza quelle Fuoco. Tuono non sbaglia mai.',
-  temporale: 'In lotta la pioggia alza del 50% le mosse Acqua e dimezza quelle Fuoco. Tuono non sbaglia mai.',
-  neve: 'In lotta la grandine ferisce ogni turno chi non è di tipo Ghiaccio. Bora non sbaglia mai.',
-  sabbia: 'In lotta la tempesta di sabbia ferisce ogni turno chi non è Roccia, Terra o Acciaio, e alza del 50% la Difesa Speciale dei tipi Roccia.',
+  pioggia: tr('In battle, rain raises Water moves by 50% and halves Fire ones. Thunder never misses.'),
+  temporale: tr('In battle, rain raises Water moves by 50% and halves Fire ones. Thunder never misses.'),
+  neve: tr('In battle, hail hurts anyone who isn’t an Ice type every turn. Blizzard never misses.'),
+  sabbia: tr('In battle, a sandstorm hurts anyone who isn’t Rock, Ground or Steel every turn, and raises Rock types’ Special Defense by 50%.'),
 }

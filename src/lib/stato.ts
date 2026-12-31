@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { FERMATE, ULTIMA } from '../data/fermate'
@@ -58,11 +59,11 @@ const noti = (x: unknown, ids: Set<string>) => [...new Set(lista(x).filter((v): 
 const FOGLI_ID = new Set(FOGLI.map(x => x.id)), LEGGENDE_ID = new Set(LEGGENDE.map(x => x.id)), SFIDE_ID = new Set<string>(SFIDE.map(x => x.id)), VOCI_ID = new Set(VOCI.map(x => x.id))
 /** Ripulisce un salvataggio che viene da un file o da un codice: tiene solo campi noti e valori possibili. */
 export function pulisci(x: unknown): Salvataggio {
-  const d = oggetto(x); if (typeof d.m !== 'number' || !Number.isFinite(d.m)) throw Error('salvataggio non valido')
+  const d = oggetto(x); if (typeof d.m !== 'number' || !Number.isFinite(d.m)) throw Error(tr('invalid save'))
   const specie = (v: unknown) => Object.fromEntries(Object.keys(oggetto(v)).filter(k => SPECIE.has(+k)).map(k => [k, 1])) as Record<number, 1>, si = (k: 'libero' | 'immagini' | 'audio' | 'calmo' | 'effetti') => (typeof d[k] === 'boolean' ? (d[k] as boolean) : VUOTO[k])
   const presi = specie(d.presi)
   return {
-    partita: typeof d.partita === 'string' ? d.partita.slice(0, 40) : '', iniziato: d.iniziato !== false, nome: (typeof d.nome === 'string' ? d.nome.trim().slice(0, 14) : '') || 'Viandante', eroe: d.eroe === 'm' || d.eroe === 'f' ? d.eroe : null,
+    partita: typeof d.partita === 'string' ? d.partita.slice(0, 40) : '', iniziato: d.iniziato !== false, nome: (typeof d.nome === 'string' ? d.nome.trim().slice(0, 14) : '') || tr('Wayfarer'), eroe: d.eroe === 'm' || d.eroe === 'f' ? d.eroe : null,
     starter: d.starter === 'fuoco' || d.starter === 'acqua' ? d.starter : 'erba', m: INCHIODA(d.m, 0, ULTIMA, 0), libero: si('libero'), presi, visti: { ...specie(d.visti), ...presi },
     squadra: lista(d.squadra).map(oggetto).filter(q => SPECIE.has(q.id as number)).slice(0, 6).map(q => ({ id: q.id as number, liv: INCHIODA(q.liv, 1, 100, 5), mosse: [...new Set(lista(q.mosse).filter((n): n is number => typeof n === 'number' && !!MOSSE[n]))].slice(0, 4), ...(typeof q.tiene === 'number' && Object.hasOwn(OGGETTI, String(q.tiene)) ? { tiene: q.tiene } : {}) })),
     borsa: [...new Map(lista(d.borsa).filter((q): q is [number, number] => Array.isArray(q) && Object.hasOwn(OGGETTI, String(q[0])) && typeof q[1] === 'number' && q[1] >= 1).map(q => [Number(q[0]), INCHIODA(q[1], 1, 999, 1)] as [number, number]))].slice(0, 700),

@@ -1,29 +1,30 @@
 // Le piccole cose che succedono negli edifici mentre si gioca. {a} e {b} sono due compagni della squadra. Testi nostri.
+import { tr } from '../i18n'
 import type { Posto } from '../lib/edifici'
 
 export const SCENETTE: Record<Posto, string[]> = {
-  centro: ['{a} saluta tutti quelli in fila, uno per uno.', '{a} ha trovato il divano più morbido e non intende muoversi.', '{a} e {b} guardano il cuore sullo schermo battere a tempo.', '{a} prova a leggere un depliant. Al contrario.', 'L’infermiera fa una carezza a {a}. {b} si mette in fila per averla.', '{a} si specchia nel pavimento lucidissimo.'],
-  palestra: ['Dagli spalti qualcuno grida il nome di {a}!', '{a} si scalda saltellando sul posto.', '{a} e {b} si scambiano uno sguardo: ci siamo.', 'Parte la ola. {a} prova a seguirla.', '{a} studia il campo come se dovesse impararlo a memoria.'],
-  museo: ['{a} fissa lo scheletro. Lo scheletro, forse, fissa {a}.', '{b} giura di aver visto muoversi una costola.', '{a} appiccica il naso alla teca. Resta l’impronta.', 'Silenzio, si legge. {a} sfoglia un libro senza figure con grande serietà.', '{a} si mette in posa accanto alle ossa: potrebbe finire in catalogo.'],
-  metro: ['{a} ha capito perché c’è la riga gialla. {b} non ancora.', 'Un soffio d’aria dalla galleria: sta arrivando qualcosa.', '{a} saluta i finestrini. Da dentro qualcuno risponde.', '{b} conta le fermate sul cartello, poi ricomincia.', '{a} ascolta le rotaie cantare.'],
-  musical: ['{a} ha il ritmo nel sangue. {b} ha più che altro entusiasmo.', 'Il riflettore cerca {a} e {a} cerca il riflettore.', 'Applausi! {a} fa l’inchino, poi un altro, poi un altro.', '{a} improvvisa un passo nuovo: da oggi si chiama così.', 'In prima fila qualcuno batte il tempo con i piedi.'],
-  laboratorio: ['{a} si specchia in una provetta e si trova molto interessante.', 'La macchina fa «bip». {a} risponde.', '{b} cammina sui fogli sparsi. Adesso sono dati con le impronte.', '{a} segue l’elica di luce con gli occhi finché gira la testa.'],
-  scuola: ['{a} alza la zampa. Non sa la risposta, ma la alza lo stesso.', '{a} e {b} si passano un bigliettino. C’è disegnata una bacca.', 'Qualcuno in fondo all’aula applaude {a} solo perché è lì.', '{b} ha assaggiato un gesso: bocciato.', '{a} legge la lavagna con aria molto, molto competente.', 'Suona la campanella! {a} è già alla porta.'],
-  negozio: ['{a} ha già scelto. Ha scelto tutto.', '{b} fa la guardia al cesto delle Ball.', '{a} annusa una scatola, poi un’altra, poi di nuovo la prima.', 'Alla cassa sorridono a {a}: cliente dell’anno.'],
-  ufficio: ['{a} preme un tasto a caso. Nessuno se ne è accorto.', '{b} guarda la città dall’alto e si sente in cima al mondo.', 'Qualcuno corre con dei fogli in mano. {a} corre insieme, per solidarietà.', '{a} si addormenta sulla sedia con le ruote. La sedia va.'],
-  casa: ['{a} annusa il tappeto, ci gira sopra tre volte e si accomoda.', 'La teiera fischia. {a} fischia più forte.', '{b} guarda la televisione da così vicino che la annusa.', '{a} ha trovato una briciola. È la giornata migliore di sempre.', 'Fuori fa il tempo che fa: {a} e {b} si godono la finestra.'],
+  centro: [tr('{a} says hello to everyone in line, one by one.'), tr('{a} has found the softest sofa and has no intention of moving.'), tr('{a} and {b} watch the heart on the screen beat in time.'), tr('{a} tries to read a leaflet. Upside down.'), tr('The nurse gives {a} a pat. {b} gets in line for one.'), tr('{a} looks at its reflection in the gleaming floor.')],
+  palestra: [tr('Someone in the stands shouts {a}’s name!'), tr('{a} warms up by hopping on the spot.'), tr('{a} and {b} exchange a look: here we go.'), tr('The wave begins. {a} tries to keep up.'), tr('{a} studies the field as if it had to learn it by heart.')],
+  museo: [tr('{a} stares at the skeleton. The skeleton, perhaps, stares at {a}.'), tr('{b} swears it saw a rib move.'), tr('{a} presses its nose against the glass. It leaves a print.'), tr('Quiet, reading in progress. {a} leafs through a book without pictures, very seriously.'), tr('{a} strikes a pose next to the bones: it could end up in the catalog.')],
+  metro: [tr('{a} understands what the yellow line is for. {b} doesn’t yet.'), tr('A puff of air from the tunnel: something is coming.'), tr('{a} waves at the windows. Someone inside waves back.'), tr('{b} counts the stops on the sign, then starts again.'), tr('{a} listens to the rails sing.')],
+  musical: [tr('{a} has rhythm in its blood. {b} mostly has enthusiasm.'), tr('The spotlight looks for {a} and {a} looks for the spotlight.'), tr('Applause! {a} takes a bow, then another, then another.'), tr('{a} improvises a new step: from today it bears its name.'), tr('In the front row someone is tapping their feet to the beat.')],
+  laboratorio: [tr('{a} looks at itself in a test tube and finds itself very interesting.'), tr('The machine goes “beep”. {a} answers.'), tr('{b} walks over the scattered papers. Now they’re data with paw prints.'), tr('{a} follows the helix of light with its eyes until its head spins.')],
+  scuola: [tr('{a} raises a paw. It doesn’t know the answer, but raises it anyway.'), tr('{a} and {b} pass each other a note. There’s a berry drawn on it.'), tr('Someone at the back of the class applauds {a} just for being there.'), tr('{b} tasted some chalk: fail.'), tr('{a} reads the blackboard with a very, very competent look.'), tr('The bell rings! {a} is already at the door.')],
+  negozio: [tr('{a} has made its choice. It chose everything.'), tr('{b} stands guard over the basket of Balls.'), tr('{a} sniffs a box, then another, then the first one again.'), tr('They smile at {a} at the counter: customer of the year.')],
+  ufficio: [tr('{a} presses a random key. Nobody noticed.'), tr('{b} looks at the city from above and feels on top of the world.'), tr('Someone runs by holding papers. {a} runs along, out of solidarity.'), tr('{a} falls asleep on the chair with wheels. The chair rolls away.')],
+  casa: [tr('{a} sniffs the rug, circles it three times and settles down.'), tr('The kettle whistles. {a} whistles louder.'), tr('{b} watches television from so close that it’s sniffing it.'), tr('{a} found a crumb. Best day ever.'), tr('The weather does what it does: {a} and {b} enjoy the window.')],
 }
 /** Le lezioni sulla lavagna: i problemi di stato, come funzionano in questa edizione. `s`: gli appunti col gesso. */
 export const LEZIONI: { n: string; s: [string, string]; t: string }[] = [
-  { n: 'Veleno', s: ['−1/8 PS a turno', 'cura: Antidoto'], t: 'Chi è avvelenato perde un ottavo dei PS a ogni turno. Fuori dalla lotta, per fortuna, il veleno non fa più danni.' },
-  { n: 'Scottatura', s: ['Attacco dimezzato', 'cura: Antiscottatura'], t: 'Una scottatura toglie un ottavo dei PS a turno e dimezza i danni delle mosse fisiche. Contro chi picchia forte vale quanto uno scudo.' },
-  { n: 'Paralisi', s: ['Velocità ridotta', 'cura: Antiparalisi'], t: 'La paralisi riduce la Velocità a un quarto e una volta su quattro blocca il turno. È anche un ottimo aiuto quando vuoi catturare qualcuno.' },
-  { n: 'Sonno', s: ['1–3 turni a dormire', 'cura: Sveglia'], t: 'Chi dorme salta da uno a tre turni. Un Pokémon addormentato è molto più facile da catturare: prima il sonno, poi la Ball.' },
-  { n: 'Gelo', s: ['si scioglie per caso', 'cura: Antigelo'], t: 'Chi è congelato non si muove, ma a ogni turno ha una possibilità su cinque di liberarsi. Una mossa di tipo Fuoco lo scongela subito.' },
+  { n: tr('Poison'), s: [tr('−1/8 HP per turn'), tr('cure: Antidote')], t: tr('A poisoned Pokémon loses an eighth of its HP every turn. Outside battle, luckily, poison no longer does damage.') },
+  { n: tr('Burn'), s: [tr('Attack halved'), tr('cure: Burn Heal')], t: tr('A burn takes an eighth of HP per turn and halves the damage of physical moves. Against heavy hitters it’s as good as a shield.') },
+  { n: tr('Paralysis'), s: [tr('Speed reduced'), tr('cure: Paralyze Heal')], t: tr('Paralysis cuts Speed to a quarter and blocks the turn one time in four. It’s also a great help when you want to catch someone.') },
+  { n: tr('Sleep'), s: [tr('1–3 turns asleep'), tr('cure: Awakening')], t: tr('A sleeping Pokémon skips one to three turns. It’s much easier to catch, too: sleep first, then the Ball.') },
+  { n: tr('Freeze'), s: [tr('thaws at random'), tr('cure: Ice Heal')], t: tr('A frozen Pokémon doesn’t move, but every turn it has one chance in five of breaking free. A Fire-type move thaws it at once.') },
 ]
 /** Quello che si può guardare da vicino al museo. */
 export const TECHE: { n: string; t: string }[] = [
-  { n: 'Lo scheletro', t: 'Un grande Pokémon alato, montato osso per osso. Le ali erano enormi rispetto al corpo: chi lo ha studiato pensa a un viaggiatore, di quelli che attraversano gli oceani.' },
-  { n: 'I fossili', t: 'Una spirale di pietra e un dente. Un fossile non è l’osso: è la forma che l’osso ha lasciato, riempita dalla roccia in milioni di anni.' },
-  { n: 'Il meteorite', t: 'Viene dallo spazio e sembra una pietra qualunque. Di notte, però, i custodi dicono che si illumina un poco. Qui ho esagerato, ma di poco.' },
+  { n: tr('The skeleton'), t: tr('A large winged Pokémon, mounted bone by bone. Its wings were huge compared to its body: those who studied it think it was a traveler, the ocean-crossing kind.') },
+  { n: tr('The fossils'), t: tr('A stone spiral and a tooth. A fossil isn’t the bone: it’s the shape the bone left behind, filled with rock over millions of years.') },
+  { n: tr('The meteorite'), t: tr('It comes from space and looks like an ordinary stone. But at night, the keepers say, it glows a little. I overdid it here, but only a little.') },
 ]

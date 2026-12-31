@@ -3,19 +3,20 @@ import { TIPI, MOSSE, specie } from '../lib/dati'
 import { cattura, colpi, danno, efficacia, migliore } from '../lib/lotta'
 import { esporta, importa, useStato } from '../lib/stato'
 import { momentoDi, stagioneDi } from '../lib/tempo'
+import { lang, tr } from '../i18n'
 const t = (n: string) => TIPI.indexOf(n)
 
 describe('lotta di quinta generazione', () => {
   it('tabella dei tipi', () => {
-    expect(TIPI).not.toContain('Folletto')
-    expect(efficacia(t('Terra'), [t('Elettro')])).toBe(2)
-    expect(efficacia(t('Terra'), [t('Elettro'), t('Volante')])).toBe(0)
-    expect(efficacia(t('Spettro'), [t('Acciaio')])).toBe(0.5) // fino alla quinta resisteva
-    expect(efficacia(t('Buio'), [t('Acciaio')])).toBe(0.5)
-    expect(efficacia(t('Erba'), [t('Acqua'), t('Terra')])).toBe(4)
+    expect(TIPI).not.toContain(lang === 'it' ? 'Folletto' : 'Fairy')
+    expect(efficacia(t(tr('Ground')), [t(tr('Electric'))])).toBe(2)
+    expect(efficacia(t(tr('Ground')), [t(tr('Electric')), t(tr('Flying'))])).toBe(0)
+    expect(efficacia(t(tr('Ghost')), [t(tr('Steel'))])).toBe(0.5) // fino alla quinta resisteva
+    expect(efficacia(t(tr('Dark')), [t(tr('Steel'))])).toBe(0.5)
+    expect(efficacia(t(tr('Grass')), [t(tr('Water')), t(tr('Ground'))])).toBe(4)
   })
   it('valori di allora, non di oggi', () => {
-    expect(specie(35).t).toEqual([t('Normale')]) // Clefairy
+    expect(specie(35).t).toEqual([t(tr('Normal'))]) // Clefairy
     expect(MOSSE[53][3]).toBe(95) // Lanciafiamme
     expect(MOSSE[57][3]).toBe(95) // Surf
   })

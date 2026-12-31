@@ -6,6 +6,7 @@ import { squadraDi } from '../data/sfide'
 import { chiPortare, crescita, daFile, doppioni, giaFatti, giudizio, incontro, prossime, ricorda, tutti, unaVolta } from '../lib/cartuccia'
 import { annota, confronta, NUOVO, racconta, tappe, type Istante } from '../lib/diario'
 import { apriSav, leggiPartita, type Creatura } from '../lib/gen5'
+import { lang } from '../i18n'
 
 const dati = (n: string) => apriSav(new Uint8Array(gunzipSync(readFileSync(new URL(`./campioni/${n}.sav.gz`, import.meta.url))))), D = dati('bianco'), P = leggiPartita(D), K = ricorda(P, daFile(D), 1)
 describe('memoria della cartuccia', () => {
@@ -13,13 +14,13 @@ describe('memoria della cartuccia', () => {
   it('non perde i Box quando arrivano solo le cose veloci', () => { expect(ricorda(P, { box: null, pensione: null, inizio: null }, 2).box).toBeNull(); expect(K.box!.dentro).toHaveLength(9) })
   it('consiglia chi portare senza ripetere le specie', () => { const v = chiPortare(K, squadraDi('camelia').map(([id, liv, mosse]) => ({ id, liv, mosse })), 6); expect(v.length).toBeGreaterThan(2); expect(new Set(v.map(x => x.x.c.id)).size).toBe(v.length); expect(v[0].vinte).toBeGreaterThanOrEqual(v.at(-1)!.vinte) })
   it('racconta la carta d’identità', () => {
-    const c = P.squadra[0]; expect(incontro(c)).toMatch(/livello 5, il 31 ottobre 2026/); const x = crescita(c); expect(x.fatta).toBeGreaterThan(0); expect(x.fatta).toBeLessThan(1); expect(x.manca).toBeGreaterThan(0)
+    const c = P.squadra[0]; expect(incontro(c)).toMatch(lang === 'it' ? /livello 5, il 31 ottobre 2026/ : /at level 5, .*October 31, 2026/); const x = crescita(c); expect(x.fatta).toBeGreaterThan(0); expect(x.fatta).toBeLessThan(1); expect(x.manca).toBeGreaterThan(0)
     expect(prossime({ id: 499, liv: 31, mosse: c.mosse }).evolve).toEqual({ id: 500, liv: 36 }); expect(giudizio([31, 31, 31, 31, 31, 31])).toMatchObject({ stelle: 4, top: 6 })
   })
   it('gli eventi letti dalla cartuccia puntano alle note giuste', () => {
     const tutto = new Uint8Array(0x3ec).fill(0xff); tutto[131 * 2] = 2; tutto[131 * 2 + 1] = 0; tutto[145 * 2] = 4; tutto[145 * 2 + 1] = 0
     const n = giaFatti(tutto).map(k => { const [l, i] = k.split(':'); return LUOGHI.find(x => x.id === l)!.p[+i][2] }); expect(n).toHaveLength(7)
-    for (const p of [/Cottonee/, /fossile/, /Pansage/, /uovo/, /Volcarona/, /Virizion/, /Victini/]) expect(n.some(t => p.test(t)), String(p)).toBe(true)
+    for (const p of [/Cottonee/, /foss?il/, /Pansage/, /uovo|egg/, /Volcarona/, /Virizion/, /Victini/]) expect(n.some(t => p.test(t)), String(p)).toBe(true)
     expect(giaFatti(new Uint8Array(0x3ec))).toEqual([]); const ids = new Set(LUOGHI.map(l => l.id)); for (const u of unaVolta(K)) { expect(ids).toContain(u.loc); expect(u.m).toBeGreaterThanOrEqual(LUOGHI.find(l => l.id === u.loc)!.m) }
   })
 })
@@ -28,7 +29,7 @@ describe('diario', () => {
   it('annota solo ciò che cambia', () => {
     const a = base(); expect(confronta(a, base(), 1)).toEqual([]); expect(confronta(null, a, 1)[0].k).toBe('inizio')
     const b = muta(muta(base(), 0, { id: 500, liv: 36 }), 1, { liv: a.squadra[1].liv + 1 }); b.loc = 'accumula-town'; b.medaglie = 3; b.presi = [499, 507, 500, 504]
-    expect(confronta(a, b, 1).map(f => f.k)).toEqual(['luogo', 'evolve', 'livello', 'dex', 'medaglia']); expect(confronta(a, b, 1).map(racconta)).toEqual(['Arrivo: Quattroventi.', 'Pignite si è evoluto: ora è Emboar.', `${a.squadra[1].nome} è salito al livello ${a.squadra[1].liv + 1}.`, 'Patrat è entrato nel Pokédex.', 'Medaglia Base, conquistata.'])
+    expect(confronta(a, b, 1).map(f => f.k)).toEqual(['luogo', 'evolve', 'livello', 'dex', 'medaglia']); expect(confronta(a, b, 1).map(racconta)).toEqual(lang === 'en' ? ['Arrived: Accumula Town.', 'Pignite evolved: now it’s Emboar.', `${a.squadra[1].nome} grew to level ${a.squadra[1].liv + 1}.`, 'Patrat has joined the Pokédex.', 'Basic Badge, won.'] : ['Arrivo: Quattroventi.', 'Pignite si è evoluto: ora è Emboar.', `${a.squadra[1].nome} è salito al livello ${a.squadra[1].liv + 1}.`, 'Patrat è entrato nel Pokédex.', 'Medaglia Base, conquistata.'])
   })
   it('riconosce catture, cromatici e svenimenti', () => {
     const a = base(), b = base(); a.squadra = a.squadra.slice(0, 2); b.squadra = [...a.squadra, { ...a.squadra[0], pid: 77, id: 543, liv: 9, nome: 'Venipede', cromatico: true }]; b.presi = [...a.presi, 543]; expect(confronta(a, b, 1).map(f => [f.k, f.id])).toEqual([['cromatico', 543]])

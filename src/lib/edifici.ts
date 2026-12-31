@@ -1,11 +1,12 @@
 // In che edificio si trova chi gioca. Il 3DS manda il numero della mappa: la prima di ogni città è l'aperto, le altre sono interni.
 // Di alcuni interni si sa che cosa sono (tabelle pubbliche della comunità); gli altri si imparano giocando: dove la squadra torna in forze, è il Centro Pokémon.
+import { tr } from '../i18n'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export const POSTI = ['centro', 'palestra', 'museo', 'metro', 'musical', 'laboratorio', 'scuola', 'negozio', 'ufficio', 'casa'] as const
 export type Posto = (typeof POSTI)[number]
-export const NOMI_POSTO: Record<Posto, string> = { centro: 'Centro Pokémon', palestra: 'Palestra', museo: 'Museo', metro: 'Stazione della metropolitana', musical: 'Teatro Musical', laboratorio: 'Laboratorio', scuola: 'Scuola per allenatori', negozio: 'Negozio', ufficio: 'Palazzo di uffici', casa: 'Casa' }
+export const NOMI_POSTO: Record<Posto, string> = { centro: tr('Pokémon Center'), palestra: tr('Gym'), museo: tr('Museum'), metro: tr('Subway station'), musical: tr('Musical Theater'), laboratorio: tr('Laboratory'), scuola: tr('Trainers’ School'), negozio: tr('Shop'), ufficio: tr('Office building'), casa: tr('House') }
 
 /** Ultima mappa di ogni città; la prima, quella all'aperto, fa da chiave. */
 const CITTA: [number, number, string][] = [[6, 15, 'striaton-city'], [16, 27, 'nacrene-city'], [28, 61, 'castelia-city'], [62, 95, 'nimbasa-city'], [96, 106, 'driftveil-city'], [107, 112, 'mistralton-city'], [113, 119, 'icirrus-city'], [120, 135, 'opelucid-city'], [389, 396, 'nuvema-town'], [397, 405, 'accumula-town'], [406, 411, 'lacunosa-town'], [412, 417, 'undella-town'], [418, 421, 'anville-town']]

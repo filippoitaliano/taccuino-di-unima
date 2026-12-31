@@ -6,7 +6,7 @@ import path from 'node:path'
 const dir = process.argv[2]
 if (!dir) { console.error('Uso: node scripts/build-data.mjs <cartella-csv>'); process.exit(1) }
 const out = path.join(import.meta.dirname, '../src/data/gen')
-const BW = 11, WHITE = '18', IT = '8', GEN = 5
+const BW = 11, WHITE = '18', IT = '8', EN = '9', GEN = 5
 
 function csv(name) {
   const t = fs.readFileSync(path.join(dir, name + '.csv'), 'utf8')
@@ -25,7 +25,22 @@ function csv(name) {
 }
 const by = (rows, k) => { const m = new Map(); for (const r of rows) { if (!m.has(r[k])) m.set(r[k], []); m.get(r[k]).push(r) } return m }
 const one = (rows, k) => new Map(rows.map(r => [r[k], r]))
-const names = (file, k) => new Map(csv(file).filter(r => r.local_language_id === IT).map(r => [r[k], r.name]))
+
+// ── names: English in the tables, Italian in names.it.json ────────────
+// One English word can have two Italian ones ("Guts" is an ability and Tyrogue's… category): the second taker gets a `@@note`, see src/i18n.
+const byHand = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../src/i18n/it.json'), 'utf8')), italian = {}
+const bare = s => s.replace(/^Pokémon | Pokémon$/g, '')
+const tidy = s => s?.replace(/'/g, '’')
+function key(en, it, kind) {
+  en = tidy(en); it = tidy(it) ?? en; if (!en) return undefined
+  for (const k of [...(kind === 'genus' ? [] : [en]), `${en}@@${kind}`, `${en}@@${kind}2`]) { const v = byHand[k] ?? italian[k]; if (v === undefined || v === it) { italian[k] = it; return k } }
+  throw Error('three Italian names for ' + en)
+}
+const names = (file, k, kind, col = 'name') => {
+  const it = new Map(), out = new Map(), rows = csv(file); for (const r of rows) if (r.local_language_id === IT) it.set(r[k], r[col])
+  const en = new Map(rows.filter(r => r.local_language_id === EN).map(r => [r[k], r[col]]))
+  return { has: id => it.has(id), ids: () => [...it.keys()], get: id => { if (!it.has(id)) return undefined; if (!out.has(id)) out.set(id, key(bare(en.get(id) ?? it.get(id)), bare(it.get(id)), kind)); return out.get(id) } }
+}
 
 // ── tipi ──────────────────────────────────────────────────────────────
 const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark']
@@ -36,7 +51,7 @@ for (const e of csv('type_efficacy_past')) if (+e.generation_id >= GEN) chart[+e
 // ── mosse (valori in vigore nel 2010) ─────────────────────────────────
 const vgOrder = new Map(csv('version_groups').map(v => [v.id, +v.order]))
 const bwOrder = vgOrder.get(String(BW))
-const moveNames = names('move_names', 'move_id')
+const moveNames = names('move_names', 'move_id', 'move')
 const changes = by(csv('move_changelog'), 'move_id')
 const moves = new Map()
 for (const m of csv('moves')) {
@@ -48,20 +63,20 @@ for (const m of csv('moves')) {
 }
 
 // ── strumenti ─────────────────────────────────────────────────────────
-const itemNames = names('item_names', 'item_id')
+const itemNames = names('item_names', 'item_id', 'item')
 const items = one(csv('items'), 'identifier')
 
 // ── specie ────────────────────────────────────────────────────────────
 const species = csv('pokemon_species').filter(s => +s.id <= 649)
-const spNames = names('pokemon_species_names', 'pokemon_species_id')
+const spNames = names('pokemon_species_names', 'pokemon_species_id', 'species')
 const pokemon = one(csv('pokemon'), 'id')
 const stats = by(csv('pokemon_stats'), 'pokemon_id'), statsPast = by(csv('pokemon_stats_past'), 'pokemon_id')
 const ptypes = by(csv('pokemon_types'), 'pokemon_id'), ptypesPast = by(csv('pokemon_types_past'), 'pokemon_id')
 const abil = by(csv('pokemon_abilities'), 'pokemon_id'), abilPast = by(csv('pokemon_abilities_past'), 'pokemon_id')
-const abNames = names('ability_names', 'ability_id'), abGen = new Map(csv('abilities').map(a => [a.id, +a.generation_id]))
+const abNames = names('ability_names', 'ability_id', 'ability'), abGen = new Map(csv('abilities').map(a => [a.id, +a.generation_id]))
 const unova = new Map(csv('pokemon_dex_numbers').filter(d => d.pokedex_id === '8').map(d => [d.species_id, +d.pokedex_number]))
 const evos = by(csv('pokemon_evolution'), 'evolved_species_id')
-const locIt = { 'chargestone-cave': 'Cava Pietrelettrica', 'pinwheel-forest': 'Bosco Girandola', 'twist-mountain': 'Monte Vite' }
+const locName = { 'chargestone-cave': 'Chargestone Cave', 'pinwheel-forest': 'Pinwheel Forest', 'twist-mountain': 'Twist Mountain' }
 const locs = one(csv('locations'), 'id')
 const itemById = one(csv('items'), 'id')
 
@@ -70,24 +85,24 @@ function past(rows, key) { // riga valida per la gen V: la più vecchia con gene
   for (const r of rows ?? []) { if (+r.generation_id < GEN) continue; const k = r[key]; if (!best.has(k) || +best.get(k).generation_id > +r.generation_id) best.set(k, r) }
   return best
 }
-function evoText(e) {
-  const p = []
-  const it = id => itemNames.get(id) ?? itemById.get(id)?.identifier
-  if (e.evolution_trigger_id === '2') p.push('scambio')
-  if (e.evolution_trigger_id === '4') return 'livello 20 con un posto libero in squadra'
-  if (e.trigger_item_id) p.push(it(e.trigger_item_id))
-  if (e.minimum_level) p.push('livello ' + e.minimum_level)
-  if (e.minimum_happiness) p.push('amicizia alta')
-  if (e.minimum_beauty) p.push('bellezza alta')
-  if (e.held_item_id) p.push('tenendo ' + it(e.held_item_id))
-  if (e.known_move_id) p.push('conoscendo ' + moveNames.get(e.known_move_id))
-  if (e.trade_species_id) p.push('con ' + spNames.get(e.trade_species_id))
-  if (e.party_species_id) p.push('con ' + spNames.get(e.party_species_id) + ' in squadra')
-  if (e.location_id) p.push('presso ' + (locIt[locs.get(e.location_id)?.identifier] ?? 'un luogo speciale'))
-  if (e.gender_id) p.push(e.gender_id === '1' ? 'solo femmina' : 'solo maschio')
-  if (e.time_of_day) p.push(e.time_of_day === 'day' ? 'di giorno' : 'di notte')
-  if (e.relative_physical_stats !== '') p.push({ 1: 'Attacco > Difesa', 0: 'Attacco = Difesa', '-1': 'Attacco < Difesa' }[e.relative_physical_stats])
-  return p.join(', ') || 'salendo di livello'
+/** How it evolves, as a list of [text, ...arguments]: the app translates and joins them. */
+function evoSteps(e) {
+  const p = [], it = id => itemNames.get(id) ?? itemById.get(id)?.identifier
+  if (e.evolution_trigger_id === '2') p.push(['trade'])
+  if (e.evolution_trigger_id === '4') return [['level {0} with a free spot in the party', 20]]
+  if (e.trigger_item_id) p.push([it(e.trigger_item_id)])
+  if (e.minimum_level) p.push(['level {0}', +e.minimum_level])
+  if (e.minimum_happiness) p.push(['high friendship'])
+  if (e.minimum_beauty) p.push(['high beauty'])
+  if (e.held_item_id) p.push(['holding {0}', it(e.held_item_id)])
+  if (e.known_move_id) p.push(['knowing {0}', moveNames.get(e.known_move_id)])
+  if (e.trade_species_id) p.push(['with {0}', spNames.get(e.trade_species_id)])
+  if (e.party_species_id) p.push(['with {0} in the party', spNames.get(e.party_species_id)])
+  if (e.location_id) p.push(['at {0}', locName[locs.get(e.location_id)?.identifier] ?? 'a special place'])
+  if (e.gender_id) p.push([e.gender_id === '1' ? 'females only' : 'males only'])
+  if (e.time_of_day) p.push([e.time_of_day === 'day' ? 'during the day' : 'at night'])
+  if (e.relative_physical_stats !== '') p.push([{ 1: 'Attack > Defense', 0: 'Attack = Defense', '-1': 'Attack < Defense' }[e.relative_physical_stats]])
+  return p.length ? p : [['leveling up']]
 }
 const evoByVersion = rows => {
   if (!rows) return null
@@ -95,7 +110,7 @@ const evoByVersion = rows => {
     .filter(e => !e.region_id && !e.near_special_rock && !e.used_move_id && !e.known_move_type_id && !e.required_pokemon_form_id)
   return (ok.length ? ok : rows)[0]
 }
-const uova = by(csv('pokemon_egg_groups'), 'species_id'), genere = new Map(csv('pokemon_species_names').filter(x => x.local_language_id === '8').map(x => [x.pokemon_species_id, x.genus]))
+const uova = by(csv('pokemon_egg_groups'), 'species_id'), genus = names('pokemon_species_names', 'pokemon_species_id', 'genus', 'genus')
 const dex = species.map(s => {
   const id = s.id, base = [0, 0, 0, 0, 0, 0]
   for (const r of stats.get(id)) if (+r.stat_id <= 6) base[+r.stat_id - 1] = +r.base_stat
@@ -110,8 +125,8 @@ const dex = species.map(s => {
   return {
     id: +id, n: spNames.get(id), t: ty.map(r => +r.type_id - 1), s: base,
     a: [...new Set([okAb('1'), okAb('2')].filter(Boolean))], h: okAb('3'),
-    u: unova.get(id) ?? null, c: +s.capture_rate, f: +s.evolves_from_species_id || null, e: e ? evoText(e) : null,
-    g: +s.gender_rate, cr: +s.growth_rate_id, y: stats.get(id).filter(r => +r.stat_id <= 6 && +r.effort).map(r => [+r.stat_id - 1, +r.effort]), gu: (uova.get(id) ?? []).map(r => +r.egg_group_id), gn: genere.get(id)?.replace(/^Pokémon /, ''), ht: +pokemon.get(id).height, w: +pokemon.get(id).weight, l: s.is_legendary === '1' || s.is_mythical === '1' ? 1 : 0,
+    u: unova.get(id) ?? null, c: +s.capture_rate, f: +s.evolves_from_species_id || null, e: e ? evoSteps(e) : null,
+    g: +s.gender_rate, cr: +s.growth_rate_id, y: stats.get(id).filter(r => +r.stat_id <= 6 && +r.effort).map(r => [+r.stat_id - 1, +r.effort]), gu: (uova.get(id) ?? []).map(r => +r.egg_group_id), gn: genus.get(id), ht: +pokemon.get(id).height, w: +pokemon.get(id).weight, l: s.is_legendary === '1' || s.is_mythical === '1' ? 1 : 0,
   }
 })
 
@@ -164,15 +179,15 @@ for (const [k, team] of Object.entries(JSON.parse(fs.readFileSync(path.join(impo
 // ── oggetti: numero usato dal gioco di quinta generazione → nome italiano ──
 // (nella tabella il numero 356 compare due volte: è la MT29, non la chiave dell'ascensore di Kanto)
 const numeri = csv('item_game_indices').filter(x => +x.generation_id === GEN && +x.game_index > 0 && itemById.get(x.item_id)?.identifier !== 'lift-key')
-const nomiOgg = names('item_names', 'item_id'), oggetti = Object.fromEntries(numeri.filter(x => nomiOgg.has(x.item_id)).map(x => [+x.game_index, nomiOgg.get(x.item_id)]).sort((a, b) => a[0] - b[0]))
+const oggetti = Object.fromEntries(numeri.filter(x => itemNames.has(x.item_id)).map(x => [+x.game_index, itemNames.get(x.item_id)]).sort((a, b) => a[0] - b[0]))
 
 /** numero del gioco → nome dell'immagine nell'archivio di PokeAPI; per MT e MN l'immagine dipende dal tipo della mossa */
 const itemslug = Object.fromEntries(numeri.filter(x => oggetti[+x.game_index]).map(x => [+x.game_index, itemById.get(x.item_id).identifier]).filter(x => !/^(tm|hm)\d/.test(x[1])).sort((a, b) => a[0] - b[0]))
 
 // ── tavole per leggere i Pokémon della cartuccia: esperienza, nature, abilità ──
-const ST = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 }, nomiNat = names('nature_names', 'nature_id'), nomiAb = names('ability_names', 'ability_id'), exp = {}
+const ST = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5 }, nomiNat = names('nature_names', 'nature_id', 'nature'), exp = {}
 for (const r of csv('experience')) (exp[r.growth_rate_id] ??= [])[+r.level - 1] = +r.experience
-const tavole = { exp, nature: csv('natures').sort((a, b) => a.game_index - b.game_index).map(n => [nomiNat.get(n.id), ST[n.increased_stat_id], ST[n.decreased_stat_id]]), abilita: Object.fromEntries([...nomiAb].filter(([id]) => +id <= 164)) }
+const tavole = { exp, nature: csv('natures').sort((a, b) => a.game_index - b.game_index).map(n => [nomiNat.get(n.id), ST[n.increased_stat_id], ST[n.decreased_stat_id]]), abilita: Object.fromEntries(abNames.ids().filter(id => +id <= 164).map(id => [id, abNames.get(id)])) }
 
 const movesOut = Object.fromEntries([...used].map(m => [m, moves.get(m)]))
 const tm = Object.fromEntries([...machine].map(([m, n]) => [n, +m]).sort((a, b) => a[0] - b[0]))
@@ -181,5 +196,7 @@ for (const [f, v] of Object.entries({ dex, moves: movesOut, learn, encounters, c
   const s = Array.isArray(v) && typeof v[0] === 'object' ? '[\n' + v.map(x => JSON.stringify(x)).join(',\n') + '\n]' : JSON.stringify(v)
   fs.writeFileSync(path.join(out, f + '.json'), s); console.log(f, (s.length / 1024).toFixed(0) + ' KB')
 }
+const shown = new Set(); (function walk(x) { if (typeof x === 'string') shown.add(x); else if (x && typeof x === 'object') Object.values(x).forEach(walk) })([dex, movesOut, oggetti, tavole])
+fs.writeFileSync(path.join(out, 'names.it.json'), JSON.stringify(Object.fromEntries(Object.entries(italian).filter(([k, v]) => shown.has(k) && k !== v && byHand[k] === undefined).sort((a, b) => (a[0] < b[0] ? -1 : 1))), null, 0))
 const bad = encounters.flatMap(e => [0, 1, 2, 3].map(i => [e.loc, e.area, e.m, i, e.l.reduce((t, x) => t + (Array.isArray(x[3]) ? x[3][i] : x[3]), 0)])).filter(x => x[4] !== 100 && x[4] !== 0)
 console.log('aree con somma ≠ 100:', bad.length, bad.slice(0, 12).map(String))

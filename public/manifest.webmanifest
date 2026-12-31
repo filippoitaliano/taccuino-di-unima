@@ -1,2 +1,2 @@
-{ "name": "Taccuino di Unima", "short_name": "Taccuino", "lang": "it", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#c4e6f3", "theme_color": "#11151b",
+{ "name": "Unova Notebook", "short_name": "Notebook", "lang": "en", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#c4e6f3", "theme_color": "#11151b",
   "icons": [ { "src": "./icona-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "./icona-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "./icona.svg", "sizes": "any", "type": "image/svg+xml" } ] }

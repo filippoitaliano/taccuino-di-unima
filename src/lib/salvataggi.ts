@@ -1,4 +1,5 @@
 // I salvataggi: istantanee del taccuino, tenute accanto alla partita in corso e mai sopra di essa.
+import { tr } from '../i18n'
 import { create } from 'zustand'
 import { FERMATE, ULTIMA } from '../data/fermate'
 import { SFIDE } from '../data/sfide'
@@ -53,7 +54,7 @@ const VIAGGIO = ['partita', 'nome', 'eroe', 'starter', 'm', 'visti', 'presi', 's
 function viaggio(d: Salvataggio) { return Object.fromEntries(VIAGGIO.map(k => [k, d[k] ?? null])) as Pick<Salvataggio, (typeof VIAGGIO)[number]> }
 /** Carica un'istantanea. Restituisce come tornare esattamente a com'era. */
 export function carica(s: Scatto): () => void {
-  const prima = datiOra(), copia = prima.iniziato && !leggi().some(x => uguali(x.dati, prima)) ? scatta('prima', 'Prima di caricare') : null, d = structuredClone(s.dati)
+  const prima = datiOra(), copia = prima.iniziato && !leggi().some(x => uguali(x.dati, prima)) ? scatta('prima', tr('Before loading')) : null, d = structuredClone(s.dati)
   useStato.setState(prima.iniziato ? { ...viaggio(d), record: Math.max(prima.record, d.record) } : { ...d, iniziato: true, calmo: prima.calmo || d.calmo }) // su un taccuino nuovo arrivano anche le preferenze
   return () => { useStato.setState(prima.iniziato ? { ...viaggio(prima), record: prima.record } : prima); if (copia) togli(copia.id) }
 }
@@ -72,11 +73,11 @@ export const impacchetta = (l: Scatto[], immagini?: Record<string, string>) => J
 /** Legge un file del taccuino o un codice copiato. Lancia un errore con una frase da mostrare. */
 export function spacchetta(t: string): { scatti: Scatto[]; immagini: Record<string, string> } {
   const x = t.trim().replace(/^\uFEFF/, '')
-  if (!x.startsWith('{')) { try { const dati = daCodice(x); return { scatti: [{ id: nuovoId(), genere: 'mano', quando: Date.now(), nome: '', cielo: cieloDi(dati, new Date()), dati }], immagini: {} } } catch { throw Error('Questo codice non è valido. Copialo di nuovo per intero.') } }
-  let o: { app?: unknown; formato?: unknown; salvataggi?: unknown; immagini?: unknown }; try { o = JSON.parse(x) } catch { throw Error('Il file è rovinato o incompleto. Prova a scaricarlo di nuovo.') }
-  if (o.app !== 'taccuino-di-unima' || !Array.isArray(o.salvataggi)) throw Error('Questo file non viene dal Taccuino di Unima.')
-  if (typeof o.formato === 'number' && o.formato > 1) throw Error('Questo file viene da una versione più nuova del taccuino. Aggiorna l’app e riprova.')
-  const scatti = o.salvataggi.slice(0, 500).map(pulisciScatto).filter(s => s !== null); if (!scatti.length) throw Error('In questo file non c’è nessun salvataggio leggibile.')
+  if (!x.startsWith('{')) { try { const dati = daCodice(x); return { scatti: [{ id: nuovoId(), genere: 'mano', quando: Date.now(), nome: '', cielo: cieloDi(dati, new Date()), dati }], immagini: {} } } catch { throw Error(tr('This code isn’t valid. Copy all of it again.')) } }
+  let o: { app?: unknown; formato?: unknown; salvataggi?: unknown; immagini?: unknown }; try { o = JSON.parse(x) } catch { throw Error(tr('The file is damaged or incomplete. Try downloading it again.')) }
+  if (o.app !== 'taccuino-di-unima' || !Array.isArray(o.salvataggi)) throw Error(tr('This file doesn’t come from the Unova Notebook.'))
+  if (typeof o.formato === 'number' && o.formato > 1) throw Error(tr('This file comes from a newer version of the notebook. Update the app and try again.'))
+  const scatti = o.salvataggi.slice(0, 500).map(pulisciScatto).filter(s => s !== null); if (!scatti.length) throw Error(tr('There’s no readable save in this file.'))
   return { scatti, immagini: Object.fromEntries(Object.entries((o.immagini ?? {}) as Record<string, unknown>).filter((e): e is [string, string] => /^[ps]-?[a-z0-9-]{1,30}$/.test(e[0]) && typeof e[1] === 'string' && /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml|bmp);base64,/.test(e[1]))) }
 }
 /** Aggiunge salvataggi arrivati da fuori, senza toccare quelli che ci sono già. */

@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Mondo } from '../world/mondo'
 import { LUOGHI } from '../data/luoghi'
@@ -57,10 +58,10 @@ export function Scena({ destra, sotto }: { destra: number; sotto: number }) {
   useEffect(() => { if (pronto && sel) mondo!.visita(sel) }, [pronto, sel])
   return (
     <div className={'scena' + (cinema ? ' cinema' : '')}>
-      <canvas ref={tela} aria-label="Plastico tridimensionale di Unima. Trascina per spostarti, usa la rotella o due dita per lo zoom. L’elenco completo è nella sezione Luoghi." />
+      <canvas ref={tela} aria-label={tr('Three-dimensional map of Unova. Drag to move, use the wheel or two fingers to zoom. The full list is in the Places section.')} />
       <div className="etichette" ref={box}>{LUOGHI.map(l => <button key={l.id} data-id={l.id} tabIndex={-1} className={'targa ' + l.k + (sel === l.id ? ' scelta' : '')} onClick={() => { suona.tic(); useVista.getState().vai({ luogo: l.id, sez: 'luoghi', pkmn: null }) }}>{l.m <= m ? l.n : ''}</button>)}</div>
       <div className="lente" aria-hidden />
-      {senza && <p className="avviso">Questo dispositivo non riesce a mostrare il plastico 3D. Tutto il resto funziona: trovi i luoghi in elenco.</p>}
+      {senza && <p className="avviso">{tr('This device can’t show the 3D map. Everything else works: you’ll find the places in the list.')}</p>}
     </div>
   )
 }

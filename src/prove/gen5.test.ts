@@ -26,8 +26,8 @@ describe('partite di Pokémon Bianco', () => {
     expect(q).toMatchObject({ uovo: true, ospiti: [{ exp: 2500, c: { id: 509 } }] }); expect(q.ospiti[0].liv).toBeGreaterThan(20); expect(p.album).toEqual(v.album); expect(leggiInizio(d)).toBe('2026-10-31T15:20'); expect([bandierina(p.eventi, 2400), bandierina(leggiPartita(apriSav(sav('finito'))).eventi, 2400)]).toEqual([false, true])
   })
   it('se la prima copia è rovinata usa la riserva, se lo sono tutte e due si ferma', () => {
-    const d = sav('bianco'); d.copyWithin(DIM, 0, DIM); d[PEZZI.squadra.ini + 40] ^= 255; expect(leggiPartita(apriSav(d)).squadra).toHaveLength(6); d[DIM + PEZZI.persona.ini + 6] ^= 1; expect(() => apriSav(d)).toThrow(/rovinato/)
-    expect(() => apriSav(new Uint8Array(100))).toThrow(/troppo piccolo/); expect(() => apriSav(new Uint8Array(524288).fill(255))).toThrow(/vuoto/); expect(() => apriSav(new Uint8Array(524288).fill(7))).toThrow(/non è un salvataggio/)
+    const d = sav('bianco'); d.copyWithin(DIM, 0, DIM); d[PEZZI.squadra.ini + 40] ^= 255; expect(leggiPartita(apriSav(d)).squadra).toHaveLength(6); d[DIM + PEZZI.persona.ini + 6] ^= 1; expect(() => apriSav(d)).toThrow(/rovinato|damaged/)
+    expect(() => apriSav(new Uint8Array(100))).toThrow(/troppo piccolo|too small/); expect(() => apriSav(new Uint8Array(524288).fill(255))).toThrow(/vuoto|empty/); expect(() => apriSav(new Uint8Array(524288).fill(7))).toThrow(/non è un salvataggio|isn’t a/)
   })
   it('un Pokémon letto a metà di una scrittura viene scartato, non mostrato sbagliato', () => { const d = apriSav(sav('bianco')); d[PEZZI.squadra.ini + 8 + 220 + 60] ^= 4; expect(creatura(d, PEZZI.squadra.ini + 8 + 220)).toBeNull(); const p = leggiPartita(d); expect([p.squadra.length, p.intera]).toEqual([5, false]) })
 })

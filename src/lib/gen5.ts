@@ -1,5 +1,6 @@
 // Lettore di Pokémon Bianco e Nero: salvataggi (.sav) e memoria di gioco, che hanno la stessa disposizione.
 // Riferimenti: la documentazione di PKHeX per il formato, verificata con salvataggi generati da PKHeX (src/prove/gen5.test.ts).
+import { tr } from '../i18n'
 import { DEX, MOSSE, specie } from './dati'
 import tavole from '../data/gen/tavole.json'
 import { leggiBorsa, type Borsa } from './borsa'
@@ -17,7 +18,9 @@ export function crc16(d: Uint8Array, a: number, b: number) { let c = 0xffff; for
 export function testo(d: Uint8Array, o: number, max: number) { let s = ''; for (let i = 0; i < max; i++) { const c = u16(d, o + i * 2); if (c === 0xffff || c === 0) break; s += c === 0x246d ? '♂' : c === 0x246e ? '♀' : String.fromCharCode(c) } return s }
 
 const ESP = tavole.exp as unknown as Record<string, number[]>
-export const NATURE = tavole.nature as [string, number, number][], ABILITA = tavole.abilita as Record<string, string>
+/** I problemi di stato, a parole. */
+export const NOMI_STATO: Record<string, string> = { sonno: tr('asleep'), veleno: tr('poisoned'), scottatura: tr('burned'), gelo: tr('frozen'), paralisi: tr('paralyzed'), iperveleno: tr('badly poisoned') }
+export const NATURE = (tavole.nature as [string, number, number][]).map(([n, su, giu]): [string, number, number] => [tr(n), su, giu]), ABILITA = Object.fromEntries(Object.entries(tavole.abilita).map(([k, n]) => [k, tr(n)])) as Record<string, string>
 export const espPer = (id: number, liv: number) => ESP[specie(id).cr][Math.min(100, Math.max(1, liv)) - 1]
 export function livelloDi(id: number, exp: number) { const t = ESP[specie(id).cr]; let l = 1; while (l < 100 && exp >= t[l]) l++; return l }
 /** Statistiche esatte: base, IV, EV, livello e natura, come le calcola il gioco. */
@@ -46,7 +49,7 @@ const bit = (d: Uint8Array, o: number, n: number) => !!((d[o + (n >> 3)] >> (n &
 const FINITO = 2400, BANDIERE = 0x27c
 /** Legge la partita da un'immagine del salvataggio. Lancia un errore se non è Bianco o Nero. */
 export function leggiPartita(d: Uint8Array): Partita5 {
-  const p = PEZZI.persona.ini, gioco = d[p + 0x1f]; if (gioco !== 20 && gioco !== 21) throw Error(gioco === 22 || gioco === 23 ? 'Questo salvataggio è di Nero 2 o Bianco 2. Il taccuino conosce solo Bianco e Nero.' : 'Non riconosco una partita di Pokémon Bianco.')
+  const p = PEZZI.persona.ini, gioco = d[p + 0x1f]; if (gioco !== 20 && gioco !== 21) throw Error(gioco === 22 || gioco === 23 ? tr('This save is from Black 2 or White 2. The notebook only knows Black and White.') : tr('I don’t recognize a Pokémon White game.'))
   const quanti = Math.min(6, d[PEZZI.squadra.ini + 4]), squadra: Creatura[] = []; for (let i = 0; i < quanti; i++) { const c = creatura(d, PEZZI.squadra.ini + 8 + i * 220); if (c) squadra.push(c) }
   const dex = PEZZI.pokedex.ini, ids = [...NOTE].sort((a, b) => a - b), presi = ids.filter(i => bit(d, dex + 8, i - 1)), visti = ids.filter(i => bit(d, dex + 8, i - 1) || [0, 1, 2, 3].some(r => bit(d, dex + 0x5c + r * 0x54, i - 1)))
   const q = PEZZI.posizione.ini, m = PEZZI.medaglie.ini
@@ -62,7 +65,7 @@ export interface Deposito { nomi: string[]; sfondi: number[]; aperti: number; at
 export function leggiBox(d: Uint8Array): Deposito {
   const o = LENTI.scatole.ini, dentro: InBox[] = []
   for (let box = 0; box < 24; box++) for (let posto = 0; posto < 30; posto++) { const c = creatura(d, o + 0x400 + box * 0x1000 + posto * 136, false); if (c) dentro.push({ ...c, box, posto }) }
-  return { nomi: Array.from({ length: 24 }, (_, i) => testo(d, o + 4 + i * 0x28, 10) || 'Box ' + (i + 1)), sfondi: [...d.subarray(o + 0x3c4, o + 0x3c4 + 24)], aperti: Math.min(24, d[o + 0x3dd] || 24), attuale: Math.min(23, d[o]), dentro }
+  return { nomi: Array.from({ length: 24 }, (_, i) => testo(d, o + 4 + i * 0x28, 10) || tr('Box ') + (i + 1)), sfondi: [...d.subarray(o + 0x3c4, o + 0x3c4 + 24)], aperti: Math.min(24, d[o + 0x3dd] || 24), attuale: Math.min(23, d[o]), dentro }
 }
 export interface Pensione { ospiti: { c: Creatura; /** esperienza guadagnata */ exp: number; liv: number }[]; uovo: boolean }
 export function leggiPensione(d: Uint8Array): Pensione {
@@ -75,8 +78,8 @@ export function leggiInizio(d: Uint8Array): string | null { const o = LENTI.avve
 export function apriSav(file: Uint8Array): Uint8Array {
   const buona = (o: number) => { if (file.length < o + DIM) return false; const d = file.subarray(o, o + DIM); return crc16(d, 0x23f00, 0x23f8c) === u16(d, 0x23f9a) && Object.values(PEZZI).every(b => crc16(d, b.ini, b.ini + b.lun) === u16(d, b.ini + b.lun + 2)) }
   for (const o of [0, DIM]) if (buona(o)) return file.slice(o, o + DIM)
-  if (file.length >= 0x26000 && crc16(file, 0x25f00, 0x25f94) === u16(file, 0x25fa2)) throw Error('Questo salvataggio è di Nero 2 o Bianco 2. Il taccuino conosce solo Bianco e Nero.')
-  if (file.length < DIM) throw Error('Questo file è troppo piccolo per essere un salvataggio di Pokémon Bianco.')
-  if (file.every(b => b === 0xff) || file.every(b => b === 0)) throw Error('Questo salvataggio è vuoto: salva una volta dentro il gioco e riprova.')
-  throw Error('Questo file non è un salvataggio di Pokémon Bianco, oppure è rovinato.')
+  if (file.length >= 0x26000 && crc16(file, 0x25f00, 0x25f94) === u16(file, 0x25fa2)) throw Error(tr('This save is from Black 2 or White 2. The notebook only knows Black and White.'))
+  if (file.length < DIM) throw Error(tr('This file is too small to be a Pokémon White save.'))
+  if (file.every(b => b === 0xff) || file.every(b => b === 0)) throw Error(tr('This save is empty: save once inside the game and try again.'))
+  throw Error(tr('This file isn’t a Pokémon White save, or it’s damaged.'))
 }

@@ -8,6 +8,7 @@ import { DEX, daQuando, visibile } from '../lib/dati'
 import { OGGETTI } from '../lib/borsa'
 import { pulisci } from '../lib/stato'
 import { estrai } from '../lib/vocedex'
+import { lang, tr } from '../i18n'
 
 describe('enciclopedia', () => {
   it('ogni voce ha la sua stella, tutte distinte e dentro alla figura', () => {
@@ -24,13 +25,13 @@ describe('enciclopedia', () => {
     const o = new Set(Object.values(OGGETTI)); expect(Object.keys(STRUMENTI_TESTI).filter(x => !o.has(x))).toEqual([])
   })
   it('la ricerca non anticipa nulla', () => {
-    for (const m of [0, 3, 9, 16, 24]) for (const q of ['dra', 'pal', 'ghe', 'zek', 'lega', 'percorso', 'fuoco', 'ab', 'or']) for (const x of cerca(q, m, 50)) {
+    for (const m of [0, 3, 9, 16, 24]) for (const q of ['dra', 'pal', 'ghe', 'zek', 'lega', 'percorso', 'fuoco', 'league', 'route', 'fire', 'castle', 'ab', 'or']) for (const x of cerca(q, m, 50)) {
       if (x.t === 'voce') expect(VOCI.find(v => v.id === x.id)!.m).toBeLessThanOrEqual(m); if (x.t === 'pokemon') expect(visibile(+x.id, m), x.n + '@' + m).toBe(true); if (x.t === 'luogo') expect(LUOGHI.find(l => l.id === x.id)!.m).toBeLessThanOrEqual(m) }
-    expect(cerca('snivy', 0)[0]).toMatchObject({ t: 'pokemon', n: 'Snivy' }); expect(cerca('PERCHE la', 20).some(x => x.id === 'cartuccia-nera')).toBe(true); expect(cerca('a', 30)).toEqual([])
+    expect(cerca('snivy', 0)[0]).toMatchObject({ t: 'pokemon', n: 'Snivy' }); expect(cerca(lang === 'it' ? 'PERCHE la' : 'WHY the', 20).some(x => x.id === 'cartuccia-nera')).toBe(true); expect(cerca('a', 30)).toEqual([])
   })
   it('i rimandi nel testo ricompongono la frase e toccano solo ciò che è aperto', () => {
     for (const v of VOCI) for (const p of v.p) { const r = rimandi(p, v.m); expect(r.map(x => (typeof x === 'string' ? x : x.n)).join('')).toBe(p); for (const x of r) if (typeof x !== 'string' && x.t === 'pk') expect(daQuando(x.id) <= v.m || v.m >= 27).toBe(true) }
-    expect(rimandi('Sul Percorso 1 e sul Percorso 10 c’è Snivy.', 5).filter(x => typeof x !== 'string').map(x => (x as { n: string }).n)).toEqual(['Percorso 1', 'Snivy'])
+    expect(rimandi(lang === 'it' ? 'Sul Percorso 1 e sul Percorso 10 c’è Snivy.' : 'On Route 1 and on Route 10 there’s Snivy.', 5).filter(x => typeof x !== 'string').map(x => (x as { n: string }).n)).toEqual([tr('Route 1'), 'Snivy'])
   })
   it('precedente e successiva girano solo tra le stelle aperte', () => {
     for (const v of VOCI) { const giro = new Set<string>(); let x: string | null = v.id; for (let i = 0; i < 30 && x; i++) { giro.add(x); x = accanto(x, 1, v.m); if (x) expect(VOCI.find(q => q.id === x)!.m).toBeLessThanOrEqual(v.m) } const n = accanto(v.id, 1, v.m); if (n) expect(accanto(n, -1, v.m)).toBe(v.id) }
@@ -43,6 +44,6 @@ describe('enciclopedia', () => {
   it('le voci lette restano nel salvataggio, quelle inventate no', () => { expect(pulisci({ m: 3, voci: ['natura', 'natura', 'boh', 7] }).voci).toEqual(['natura']); expect(pulisci({ m: 3 }).voci).toEqual([]) })
   it('la voce del Pokédex: italiano di Bianco e Nero, senza a capo né doppioni', () => {
     const e = (t: string, l: string, v: string) => ({ flavor_text: t, language: { name: l }, version: { name: v } })
-    expect(estrai({ flavor_text_entries: [e('Red', 'en', 'white'), e('Si acco\u00ad\nvaccia\fqui.', 'it', 'white'), e('Si accovaccia qui.', 'it', 'black'), e('Altro', 'it', 'x')] })).toEqual(['Si accovaccia qui.']); expect(estrai(null)).toEqual([]); expect(estrai({})).toEqual([])
+    expect(estrai({ flavor_text_entries: [e('Red', 'en', 'white'), e('Si acco\u00ad\nvaccia\fqui.', 'it', 'white'), e('Si accovaccia qui.', 'it', 'black'), e('Altro', 'it', 'x')] })).toEqual(lang === 'it' ? ['Si accovaccia qui.'] : ['Red']); expect(estrai(null)).toEqual([]); expect(estrai({})).toEqual([])
   })
 })

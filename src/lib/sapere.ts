@@ -1,4 +1,5 @@
 // Il sapere del taccuino: costellazioni, ricerca, rimandi e luoghi dove allenarsi.
+import { tr } from '../i18n'
 import { CATEGORIE, VOCI, type Categoria, type Voce } from '../data/enciclopedia'
 import { ABILITA_TESTI } from '../data/abilita'
 import { LUOGHI } from '../data/luoghi'
@@ -24,7 +25,7 @@ export function disponi(c: Categoria): Costellazione {
   for (const t of FIGURE[c].tratti) { const k = t.map(di); for (let i = 1; i < k.length; i++) if (!lati.some(l => (l[0] === k[i] && l[1] === k[i - 1]) || (l[0] === k[i - 1] && l[1] === k[i]))) lati.push([k[i - 1], k[i]]) }
   const lungo = ([a, b]: [number, number]) => Math.hypot(nodi[a][0] - nodi[b][0], nodi[a][1] - nodi[b][1])
   while (nodi.length < voci.length) { let j = 0; lati.forEach((l, i) => { if (lungo(l) > lungo(lati[j]) + 0.01) j = i }); const [a, b] = lati[j], n = nodi.push([(nodi[a][0] + nodi[b][0]) / 2, (nodi[a][1] + nodi[b][1]) / 2]) - 1; lati.splice(j, 1, [a, n], [n, b]) }
-  if (nodi.length > voci.length) throw Error(`troppi vertici per ${c}: ${nodi.length} contro ${voci.length}`)
+  if (nodi.length > voci.length) throw Error(tr('too many vertices for {0}: {1} against {2}', c, nodi.length, voci.length))
   const ordine: number[] = []; for (const l of lati) for (const n of l) if (!ordine.includes(n)) ordine.push(n); for (let i = 0; i < nodi.length; i++) if (!ordine.includes(i)) ordine.push(i)
   return { c, stelle: ordine.map((n, i) => ({ x: nodi[n][0], y: nodi[n][1], v: voci[i] })), linee: lati.map(([a, b]) => [ordine.indexOf(a), ordine.indexOf(b)]) }
 }
@@ -57,11 +58,11 @@ export function cerca(q: string, m: number, max = 6): Trovato[] {
   const v = <T,>(l: T[], n: (x: T) => string, f: (x: T) => Trovato, dentro?: (x: T) => string) => l.map(x => { const a = liscio(n(x)); return { x, p: a.startsWith(k) ? 0 : a.includes(k) ? 1 : dentro && k.length > 3 && liscio(dentro(x)).includes(k) ? 2 : 9 } }).filter(x => x.p < 9).sort((a, b) => a.p - b.p).slice(0, max).map(x => f(x.x))
   return [
     ...v(VOCI.filter(x => x.m <= m), x => x.t, x => ({ t: 'voce', id: x.id, n: x.t, s: x.s }), x => x.s + ' ' + x.p.join(' ')),
-    ...v(DEX.filter(d => visibile(d.id, m)), d => d.n, d => ({ t: 'pokemon', id: String(d.id), n: d.n, s: 'Pokémon ' + d.gn })),
-    ...v(LUOGHI.filter(l => l.m <= m), l => l.n, l => ({ t: 'luogo', id: l.id, n: l.n, s: 'Sul plastico' })),
-    ...v(Object.keys(MOSSE), i => MOSSE[i][0], i => ({ t: 'mossa', id: i, n: MOSSE[i][0], s: 'Mossa' })),
+    ...v(DEX.filter(d => visibile(d.id, m)), d => d.n, d => ({ t: 'pokemon', id: String(d.id), n: d.n, s: tr('Pokémon ') + d.gn })),
+    ...v(LUOGHI.filter(l => l.m <= m), l => l.n, l => ({ t: 'luogo', id: l.id, n: l.n, s: tr('On the map') })),
+    ...v(Object.keys(MOSSE), i => MOSSE[i][0], i => ({ t: 'mossa', id: i, n: MOSSE[i][0], s: tr('Move') })),
     ...v(Object.keys(ABILITA_TESTI), a => a, a => ({ t: 'abilita', id: a, n: a, s: ABILITA_TESTI[a] })),
-    ...v(Object.keys(OGGETTI).filter(i => !/^M[TN]\d/.test(OGGETTI[i])), i => OGGETTI[i], i => ({ t: 'strumento', id: i, n: OGGETTI[i], s: 'Strumento' })),
+    ...v(Object.keys(OGGETTI).filter(i => !/^M[TN]\d/.test(OGGETTI[i])), i => OGGETTI[i], i => ({ t: 'strumento', id: i, n: OGGETTI[i], s: tr('Item') })),
   ]
 }
 
@@ -79,6 +80,6 @@ export function doveAllenarsi(stat: number, m: number, stagione: number, max = 6
   }
   const visti = new Set<string>(); return out.sort((a, b) => b.media * b.pura - a.media * a.pura).filter(x => !visti.has(x.loc) && visti.add(x.loc)).slice(0, max)
 }
-export const GRUPPI = ['', 'Mostro', 'Acqua 1', 'Coleottero', 'Volante', 'Campo', 'Magico', 'Pianta', 'Umanoide', 'Acqua 3', 'Minerale', 'Amorfo', 'Acqua 2', 'Ditto', 'Drago', 'Nessun uovo']
+export const GRUPPI = ['', tr('Monster'), tr('Water 1'), tr('Bug'), tr('Flying'), tr('Field'), tr('Fairy@@egg'), tr('Grass@@egg'), tr('Human-Like'), tr('Water 3'), tr('Mineral'), tr('Amorphous'), tr('Water 2'), tr('Ditto'), tr('Dragon'), tr('No Eggs')]
 /** Quanta esperienza serve per arrivare al 100. */
-export const CRESCITA: Record<number, string> = { 1: 'lenta', 2: 'media', 3: 'veloce', 4: 'medio-lenta', 5: 'capricciosa, svelta alla fine', 6: 'capricciosa, lenta alla fine' }
+export const CRESCITA: Record<number, string> = { 1: tr('slow@@growth'), 2: tr('medium@@growth'), 3: tr('fast@@growth'), 4: tr('medium slow@@growth'), 5: tr('moody, quick at the end'), 6: tr('moody, slow at the end') }

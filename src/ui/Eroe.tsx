@@ -1,6 +1,7 @@
 // I due ritratti dell'allenatore, disegnati come il modellino che cammina sulla mappa.
+import { tr } from '../i18n'
 import type { Eroe } from '../world/allenatore'
-export const NOMI_EROE: Record<Eroe, string> = { m: 'Allenatore', f: 'Allenatrice' }
+export const NOMI_EROE: Record<Eroe, string> = { m: tr('Boy'), f: tr('Girl') }
 export function Figurina({ e }: { e: Eroe }) {
   const M = e === 'm', capelli = M ? '#6a4428' : '#7b4a2b', nero = '#2a2a32', pelle = '#f7cda8', cima = M ? '#d8322f' : '#fff', tesa = M ? '#b92825' : '#ee6d92'
   return <svg className="figurina" viewBox="0 0 80 100" aria-hidden>
@@ -11,4 +12,4 @@ export function Figurina({ e }: { e: Eroe }) {
     <path d="M17 29a23 22 0 0146 0z" fill={cima} />{M ? <path d="M30 9a23 22 0 0120 0v20H30z" fill="#fff" /> : <circle cx="40" cy="18" r="5.5" fill="#ee6d92" />}<path d="M16 28q24-7 48 0 1 5-4 5-20-5-40 0-5 0-4-5z" fill={tesa} />
   </svg>
 }
-export const ScegliEroe = ({ v, f }: { v: Eroe | null; f: (e: Eroe) => void }) => <div className="scegli-eroe" role="group" aria-label="Chi cammina sulla mappa">{(['f', 'm'] as const).map(e => <button type="button" key={e} className={v === e ? 'si' : ''} aria-pressed={v === e} onClick={() => f(e)}><Figurina e={e} /><b>{NOMI_EROE[e]}</b></button>)}</div>
+export const ScegliEroe = ({ v, f }: { v: Eroe | null; f: (e: Eroe) => void }) => <div className="scegli-eroe" role="group" aria-label={tr('Who walks on the map')}>{(['f', 'm'] as const).map(e => <button type="button" key={e} className={v === e ? 'si' : ''} aria-pressed={v === e} onClick={() => f(e)}><Figurina e={e} /><b>{NOMI_EROE[e]}</b></button>)}</div>

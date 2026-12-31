@@ -9,11 +9,12 @@ import { LUOGHI, luogo } from '../data/luoghi'
 import { novita } from '../lib/diretta'
 import { pulisci, VUOTO } from '../lib/stato'
 import { stagioneDi, meteoDi } from '../lib/tempo'
+import { tr } from '../i18n'
 
 const p = leggiPartita(apriSav(new Uint8Array(gunzipSync(readFileSync(new URL('./campioni/bianco.sav.gz', import.meta.url)))))), b = p.borsa, sq = p.squadra.filter(x => !x.uovo)
 describe('la borsa', () => {
   it('scarta quello che non può essere vero', () => { const d = new Uint8Array(0x9c0), m = (o: number, id: number, n: number) => { d[o] = id & 255; d[o + 1] = id >> 8; d[o + 2] = n & 255; d[o + 3] = n >> 8 }; m(0, 4, 3); m(4, 60000, 1); m(8, 17, 5000); m(12, 4, 9); m(0x4d8, 450, 1); m(0x998, 17, 1); expect(leggiBorsa(d)).toEqual([[4, 3], [450, 1]]) })
-  it('ogni MT e MN ha il suo oggetto', () => { const n = Object.keys(OGGETTI).map(x => macchina(+x)).filter(x => x !== null).sort((a, z) => a - z); expect(n).toEqual([...Array.from({ length: 95 }, (_, i) => i + 1), 101, 102, 103, 104, 105, 106]); expect(n.every(x => MOSSE[MT[x]])).toBe(true); expect([OGGETTI[328], OGGETTI[420], OGGETTI[618]]).toEqual(['MT01', 'MN01', 'MT93']) })
+  it('ogni MT e MN ha il suo oggetto', () => { const n = Object.keys(OGGETTI).map(x => macchina(+x)).filter(x => x !== null).sort((a, z) => a - z); expect(n).toEqual([...Array.from({ length: 95 }, (_, i) => i + 1), 101, 102, 103, 104, 105, 106]); expect(n.every(x => MOSSE[MT[x]])).toBe(true); expect([OGGETTI[328], OGGETTI[420], OGGETTI[618]]).toEqual([tr('TM{0}', '01'), tr('HM0{0}', 1), tr('TM{0}', 93)]) })
   it('passa nel taccuino e resta valida nei salvataggi', () => { const n = novita(VUOTO, p); expect(n.borsa).toEqual(b); expect(novita({ ...VUOTO, ...n }, p).borsa).toBeUndefined(); expect(novita({ ...VUOTO, ...n }, { ...p, borsa: [[4, 11]] }).borsa).toEqual([[4, 11]]); expect(pulisci({ ...VUOTO, borsa: [[4, 5], [4, 2], [99999, 1], [17, 0], 'x', [17, 2000]] as never })?.borsa).toEqual([[4, 2], [17, 999]]) })
 })
 describe('i consigli', () => {

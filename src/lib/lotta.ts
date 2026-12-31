@@ -1,25 +1,26 @@
 // Matematica di lotta della quinta generazione, semplificata: IV medi, niente EV, niente strumenti.
+import { tr } from '../i18n'
 import tabella from '../data/gen/chart.json'
-import { DEX, IMPARA, MOSSE, daQuando, specie, evolveIn, type Specie } from './dati'
+import { conScambio, DEX, IMPARA, MOSSE, daQuando, specie, evolveIn, type Specie } from './dati'
 const T = tabella as number[][]
 export const efficacia = (att: number, dif: number[]) => dif.reduce((e, d) => e * T[att][d], 1)
 export function statistiche(s: Specie, liv: number, iv = 15) { return s.s.map((b, i) => i === 0 ? Math.floor(((2 * b + iv) * liv) / 100) + liv + 10 : Math.floor(((2 * b + iv) * liv) / 100) + 5) }
 export interface Combattente { id: number; liv: number; mosse: number[]; iv?: number | number[]; /** statistiche vere, se si conoscono */ st?: number[] }
 const sue = (c: Combattente) => c.st ?? statistiche(specie(c.id), c.liv, typeof c.iv === 'number' ? c.iv : undefined)
-const FLUTTUA = new Set(DEX.filter(d => d.a.length === 1 && d.a[0] === 'Levitazione').map(d => d.id))
+const FLUTTUA = new Set(DEX.filter(d => d.a.length === 1 && d.a[0] === tr('Levitate')).map(d => d.id))
 /** Danno medio in percentuale dei PS del bersaglio. */
 export function danno(a: Combattente, b: Combattente, mossa: number): number {
   const m = MOSSE[mossa]; if (!m || m[2] === 1) return 0
   const A = specie(a.id), B = specie(b.id), sa = sue(a), sb = sue(b)
   if (m[1] === 4 && FLUTTUA.has(b.id)) return 0
   let pot = m[3]
-  if (m[0] === 'Sfuriate' || m[0] === 'Missilspillo') pot *= 3
-  if (m[0] === 'Laccioerboso' || m[0] === 'Colpo Basso') pot = [20, 40, 60, 80, 100, 120][[100, 250, 500, 1000, 2000].filter(x => B.w >= x).length]
-  if (m[0] === 'Ira di Drago') return efficacia(15, B.t) ? (40 / sb[0]) * 100 : 0
+  if (m[0] === tr('Fury Swipes') || m[0] === tr('Pin Missile')) pot *= 3
+  if (m[0] === tr('Grass Knot') || m[0] === tr('Low Kick')) pot = [20, 40, 60, 80, 100, 120][[100, 250, 500, 1000, 2000].filter(x => B.w >= x).length]
+  if (m[0] === tr('Dragon Rage')) return efficacia(15, B.t) ? (40 / sb[0]) * 100 : 0
   if (!pot) return 0
-  const att = m[2] === 2 ? (m[0] === 'Ripicca' ? sb[1] : sa[1]) : sa[3], dif = m[2] === 2 ? sb[2] : sb[4]
+  const att = m[2] === 2 ? (m[0] === tr('Foul Play') ? sb[1] : sa[1]) : sa[3], dif = m[2] === 2 ? sb[2] : sb[4]
   const base = Math.floor(Math.floor((Math.floor((2 * a.liv) / 5 + 2) * pot * att) / dif) / 50) + 2
-  const crit = m[0] === 'Alitogelido' || m[0] === 'Tempestretta' ? 2 : 1
+  const crit = m[0] === tr('Frost Breath') || m[0] === tr('Storm Throw') ? 2 : 1
   return (base * (A.t.includes(m[1]) ? 1.5 : 1) * efficacia(m[1], B.t) * 0.925 * crit * ((m[4] || 100) / 100) / sb[0]) * 100
 }
 export function migliore(a: Combattente, b: Combattente) {
@@ -29,7 +30,7 @@ export function migliore(a: Combattente, b: Combattente) {
   return best
 }
 export const colpi = (d: number) => (d <= 0 ? Infinity : Math.ceil(100 / d))
-const SCOMODE = new Set(['Iper Raggio', 'Gigaimpatto', 'Esplosione', 'Autodistruzione', 'Solarraggio', 'Mangiasogni', 'Ventagliente', 'Memento', 'Sfuocarda', 'Capocciata'])
+const SCOMODE = new Set([tr('Hyper Beam'), tr('Giga Impact'), tr('Explosion'), tr('Self-Destruct'), tr('Solar Beam'), tr('Dream Eater'), tr('Razor Wind'), tr('Memento'), tr('Skull Bash')])
 /** Le quattro mosse d'attacco più utili a un certo livello, privilegiando varietà di tipi. */
 export function mosseConsigliate(id: number, liv: number): number[] {
   const s = specie(id), L = IMPARA[id]; if (!L) return []
@@ -42,7 +43,7 @@ export function mosseConsigliate(id: number, liv: number): number[] {
 }
 /** Chi conviene avere contro una squadra, tra ciò che è già alla portata. */
 export function consiglia(m: number, liv: number, nemici: Combattente[], gia: number[] = [], quanti = 6) {
-  const cand = DEX.filter(d => !d.l && daQuando(d.id) <= m && !gia.includes(d.id) && !evolveIn(d.id).some(e => daQuando(e.id) <= m && !/scambio/.test(e.e ?? '')) && !/scambio/.test(d.e ?? '') && ![495, 496, 497, 498, 499, 500, 501, 502, 503].includes(d.id))
+  const cand = DEX.filter(d => !d.l && daQuando(d.id) <= m && !gia.includes(d.id) && !evolveIn(d.id).some(e => daQuando(e.id) <= m && !conScambio(e)) && !conScambio(d) && ![495, 496, 497, 498, 499, 500, 501, 502, 503].includes(d.id))
   return cand.map(d => {
     const io = { id: d.id, liv, mosse: mosseConsigliate(d.id, liv) }
     let v = 0, vinte = 0

@@ -1,4 +1,5 @@
 // La Professoressa Aralia: si affaccia da un angolo, racconta una cosa e se ne va. Il disegno è nostro.
+import { tr } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Umore } from '../data/aralia'
 import { chiama, conNome, metaDi, parla, useAralia, zitta, type Battuta, type Meta } from '../lib/aralia'
@@ -34,7 +35,7 @@ export function Busto({ u, parla: voce }: { u: Umore; parla?: boolean }) {
     {u === 'sorpresa' && <path d="M168 58l12-12M174 74l16-4M156 46l4-16" stroke="#ffd34d" strokeWidth="5.5" strokeLinecap="round" />}
   </svg>
 }
-export const NOMI_META: Record<Meta['t'], string> = { voce: 'Dimmi di più', luogo: 'Che cosa c’è qui', pokemon: 'Apri il Pokédex' }
+export const NOMI_META: Record<Meta['t'], string> = { voce: tr('Tell me more'), luogo: tr('What’s here'), pokemon: tr('Open the Pokédex') }
 export const vaiA = (x: Meta) => useVista.getState().vai(x.t === 'voce' ? { vivo: null, sez: 'enciclopedia', voce: x.id } : x.t === 'luogo' ? { vivo: null, sez: 'luoghi', luogo: x.id } : { vivo: null, sez: 'pokedex', pkmn: x.id as number })
 
 function Fumetto({ b }: { b: Battuta }) {
@@ -45,9 +46,9 @@ function Fumetto({ b }: { b: Battuta }) {
      return () => clearInterval(t) }, [finito])
   // il tempo per leggere parte quando ha finito di parlare, e si ferma finché ci si sta sopra
   useEffect(() => { if (!finito || ferma || via) return; const t0 = Date.now(), t = setTimeout(() => esci(false), resta.current); return () => { clearTimeout(t); resta.current = Math.max(1800, resta.current - (Date.now() - t0)) } }, [finito, ferma, via]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const f = (k: KeyboardEvent) => { if (k.key === 'Escape') { k.stopImmediatePropagation(); esci(true) } }; addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true) }) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const f = (k: KeyboardEvent) => { if (k.key === tr('Escape')) { k.stopImmediatePropagation(); esci(true) } }; addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true) }) // eslint-disable-line react-hooks/exhaustive-deps
   return <div className={'aralia' + (via ? ' via' : '')} onPointerEnter={e => { if (e.pointerType === 'mouse') setFerma(true) }} onPointerLeave={() => setFerma(false)} onFocus={() => setFerma(true)} onBlur={() => setFerma(false)}>
-    <div className="fumetto"><b className="chi-parla">Prof.ssa Aralia</b><button className="basta-ar" aria-label="Grazie, basta così" onClick={() => { suona.tic(); esci(true) }}>✕</button>
+    <div className="fumetto"><b className="chi-parla">{tr('Prof. Juniper')}</b><button className="basta-ar" aria-label={tr('Thanks, that’s enough')} onClick={() => { suona.tic(); esci(true) }}>✕</button>
       <p aria-hidden onClick={() => setN(testo.length)}>{testo.slice(0, n)}<span>{testo.slice(n)}</span></p>
       {meta && <button className="meta-ar" onClick={() => { suona.apri(); esci(false, () => vaiA(meta)) }}>{NOMI_META[meta.t]}</button>}
       {/* la linguetta nasce dal bordo: stesso tratto, nessuna giuntura */}<svg className="coda-ar" viewBox="0 0 36 46" aria-hidden><path d="M-3 1H1.5C1.5 13 13 20 32 21C20 26 6 32 1.5 45H-3Z" fill="#fff" /><path d="M1.5 0C1.5 13 13 20 32 21C20 26 6 32 1.5 46" fill="none" stroke="var(--insegna)" strokeWidth="3" strokeLinejoin="round" /></svg></div>
@@ -61,6 +62,6 @@ export function Aralia({ dove, telefono }: { dove: string; telefono: boolean }) 
   useEffect(() => { if (!pronta) return; const t = setInterval(() => { if (libero() && !document.hidden) parla() }, 700); return () => clearInterval(t) }, [pronta])
   // una lotta o una scena la interrompono: ricomincerà con un'altra cosa, più tardi
   useEffect(() => { if (ora && (coperta || lotta)) zitta(false) }, [ora, coperta, lotta])
-  return <><div className="sr" role="status">{ora && !coperta ? 'Professoressa Aralia: ' + conNome(ora.d.t, nome) : ''}</div>
-    {!coperta && !lotta && (ora ? <Fumetto b={ora} key={ora.k + ora.quando} /> : !occupata && <button className="chiama-ar" aria-label="Chiedi qualcosa alla Professoressa Aralia" title="Chiedi alla Professoressa Aralia" onClick={() => chiama(dove)}><Busto u="felice" /></button>)}</>
+  return <><div className="sr" role="status">{ora && !coperta ? tr('Professor Juniper: ') + conNome(ora.d.t, nome) : ''}</div>
+    {!coperta && !lotta && (ora ? <Fumetto b={ora} key={ora.k + ora.quando} /> : !occupata && <button className="chiama-ar" aria-label={tr('Ask Professor Juniper something')} title={tr('Ask Professor Juniper')} onClick={() => chiama(dove)}><Busto u="felice" /></button>)}</>
 }

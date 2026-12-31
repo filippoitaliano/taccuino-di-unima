@@ -1,111 +1,112 @@
 // Leggende di Unima raccontate con parole nostre. Ogni passo può spostare la camera su un luogo del plastico.
+import { tr } from '../i18n'
 export interface Leggenda { id: string; m: number; titolo: string; sotto: string; nascosta?: boolean; passi: { l: string; t: string }[] }
 export const LEGGENDE: Leggenda[] = [
-  { id: 'venti', m: 0, titolo: 'Una regione fatta di vento', sotto: 'Perché le città si chiamano così', passi: [
-    { l: 'nuvema-town', t: 'Soffiolieve. Un soffio lieve: il vento quando non ha ancora deciso dove andare. Chi ha tradotto la mappa in italiano ha dato a ogni città la forza di un vento.' },
-    { l: 'accumula-town', t: 'Più avanti il vento si alza. I nomi delle città nascondono Levante, Zefiro, Austro, Scirocco, Libeccio, Ponente, Maestrale, Borea.' },
-    { l: 'accumula-town', t: 'Tienili a mente mentre viaggi. Sulla rosa dei venti stai facendo un giro completo, e l’ultima città porta il nome del vento del nord: il più freddo, quello che arriva quando si fa sul serio.' } ] },
-  { id: 'ascolta', m: 1, titolo: 'Il ragazzo che ascolta', sotto: 'Primo incontro in piazza', passi: [
-    { l: 'accumula-town', t: 'In piazza un uomo in tunica chiede alla folla di liberare i Pokémon. Parla bene. È proprio questo il problema.' },
-    { l: 'accumula-town', t: 'Poi un ragazzo si avvicina e dice di sentire la voce del tuo compagno. Non lo dice per stupirti: sembra stupito che tu non la senta.' },
-    { l: 'accumula-town', t: 'Unima è la prima regione che fa la domanda ad alta voce: e se catturare fosse sbagliato? Il gioco non ti risponderà subito. Tieni d’occhio chi pone la domanda, e chi la usa.' } ] },
-  { id: 'fumo', m: 4, titolo: 'Il fumo dei sogni', sotto: 'Munna, Musharna e una scienziata ostinata', passi: [
-    { l: 'dreamyard', t: 'Il Cantiere dei Sogni era un laboratorio. Qualcuno cercava energia, poi un incidente, poi più nulla. Restano muri a metà e Pokémon che si nutrono di sogni.' },
-    { l: 'dreamyard', t: 'Musharna sbuffa una nebbia che prende la forma dei sogni. Per questo chi aveva qualcosa da nascondere, qui, ha visto proprio la persona di cui aveva più paura.' },
-    { l: 'entralink', t: 'Zania voleva trasformare quel fumo in un ponte: addormentare un Pokémon in un mondo e svegliarne un altro nel tuo. Per qualche anno, attraverso internet, è successo davvero.' } ] },
-  { id: 'newyork', m: 9, titolo: 'La città vera sotto la città', sotto: 'Da dove viene Unima', passi: [
-    { l: 'skyarrow-bridge', t: 'Le regioni precedenti guardavano al Giappone. Unima guarda a New York e ai suoi dintorni: ponti sospesi, moli, metropolitana, grattacieli.' },
-    { l: 'castelia-city', t: 'Austropoli è la punta di Manhattan, vista da chi ci arriva a piedi la prima volta. Le persone non ti guardano: vanno di fretta. È una scelta precisa, e fa sentire piccoli.' },
-    { l: 'liberty-garden', t: 'Al largo un isolotto con un faro. A nord un quartiere di luci e palcoscenici. Un ponte mobile, un mercato, un aeroporto. E nel mezzo un deserto, che a New York non c’è: Unima è un sogno di quella città, non la sua fotografia.' } ] },
-  { id: 'vittoria', m: 9, titolo: 'Il faro e la vittoria', sotto: 'Il Pokémon numero zero', nascosta: true, passi: [
-    { l: 'liberty-garden', t: 'Nel Pokédex di Unima la numerazione non parte da uno. Parte da zero, e lo zero è Victini.' },
-    { l: 'liberty-garden', t: 'Si racconta che due secoli fa un uomo molto ricco comprò l’intera isola e nascose Victini nel sotterraneo del faro. Non per crudeltà: aveva paura di ciò che altri avrebbero fatto con un Pokémon che regala la vittoria.' },
-    { l: 'liberty-garden', t: 'È lo stesso dilemma di tutta la regione, in miniatura: proteggere qualcuno chiudendolo a chiave è ancora proteggerlo?' } ] },
-  { id: 'reggia', m: 10, titolo: 'Una reggia sotto la sabbia', sotto: 'Maschere, guardiani, sarcofagi', passi: [
-    { l: 'relic-castle', t: 'Dove ora c’è sabbia c’era una civiltà. Lo dicono i muri, e lo dicono i Pokémon che sono rimasti.' },
-    { l: 'relic-castle', t: 'Yamask porta con sé una maschera: era il suo volto quando era una persona. A volte la guarda e piange. È una delle idee più malinconiche mai nascoste in un Pokédex.' },
-    { l: 'desert-resort', t: 'Sigilyph sorvola ancora la stessa rotta, ripetendo la ronda per proteggere una città che non esiste più. Nessuno gli ha detto che può smettere.' } ] },
-  { id: 'ruota', m: 12, titolo: 'La ruota panoramica', sotto: 'Una confessione a trenta metri d’altezza', passi: [
-    { l: 'nimbasa-city', t: 'N adora la ruota: il movimento, la meccanica, la perfezione del cerchio. Ti invita a salire per cercare insieme chi stai inseguendo.' },
-    { l: 'nimbasa-city', t: 'In cima, dove non puoi scendere, ti dice chi è: il re del Team Plasma. Lo dice con dolcezza, come se fosse una buona notizia.' },
-    { l: 'nimbasa-city', t: 'Nota una cosa: non ti minaccia mai. Vuole convincerti. È un avversario che spera di avere torto, o almeno di trovare qualcuno capace di dimostrarglielo.' } ] },
-  { id: 'campana', m: 17, titolo: 'La torre che ricorda', sotto: 'Campane, candele, commiati', passi: [
-    { l: 'celestial-tower', t: 'Si sale tra file di lapidi. Qualcuno porta fiori, qualcuno si allena, qualcuno resta seduto. La morte, a Unima, ha un indirizzo.' },
-    { l: 'celestial-tower', t: 'La fiammella di Litwick sembra fare strada ai viandanti. In realtà si nutre della forza vitale di chi la segue. Eppure è adorabile: è questa la trappola.' },
-    { l: 'celestial-tower', t: 'In cima, la campana. Si dice che il suono riveli il carattere di chi la suona e che calmi gli spiriti. Suonala di notte, e poi torna di giorno. Non è lo stesso suono.' } ] },
-  { id: 'spade', m: 19, titolo: 'Tre contro un esercito', sotto: 'I moschettieri di Unima', passi: [
-    { l: 'mistralton-cave', t: 'Una guerra tra esseri umani incendiò una foresta. I Pokémon che la abitavano rimasero intrappolati nel fuoco.' },
-    { l: 'twist-mountain', t: 'Arrivarono in tre. Uno guidò la fuga con la sola presenza, uno sfondò i muri che bloccavano la strada, una deviò le fiamme rapida come il vento.' },
-    { l: 'pinwheel-forest', t: 'Da allora evitano le persone. Per questo devi trovare Cobalion per primo: solo quando lui ti accetta anche gli altri si lasciano avvicinare.' },
-    { l: 'pinwheel-forest', t: 'Si mormora di un quarto, un puledro rimasto orfano in quell’incendio e cresciuto da loro. Nel tuo gioco esiste, ma nessuna strada porta fin da lui.' } ] },
-  { id: 'fossile', m: 19, titolo: 'L’isola senza cartelli', sotto: 'Laboratorio P&P', nascosta: true, passi: [
-    { l: 'p2-laboratory', t: 'Lontano da tutto, il Team Plasma aveva un laboratorio. Uno scienziato riportò in vita un predatore vecchio di trecento milioni di anni e gli montò un cannone sulla schiena.' },
-    { l: 'p2-laboratory', t: 'N scoprì il progetto e ne ordinò la chiusura: per lui quella non era liberazione, era il contrario. Lo scienziato è rimasto lì, a finire il lavoro da solo.' },
-    { l: 'p2-laboratory', t: 'È uno dei pochi luoghi in cui vedi N dire di no ai suoi. Tienilo a mente, più avanti peserà.' } ] },
-  { id: 'eroi', m: 23, titolo: 'Due eroi, un solo drago', sotto: 'Verità e ideali', passi: [
-    { l: 'opelucid-city', t: 'All’inizio il drago era uno, e gli eroi due: fratelli gemelli. Insieme fondarono Unima.' },
-    { l: 'dragonspiral-tower', t: 'Poi litigarono. Il maggiore cercava la verità, il minore gli ideali. Il drago, che voleva bene a entrambi, si divise: Reshiram, bianco, seguì la verità; Zekrom, nero, seguì gli ideali.' },
-    { l: 'relic-castle', t: 'Nessuno dei due poteva vincere, perché nessuno dei due aveva torto. Smisero. Ma i figli ricominciarono, e i due draghi ridussero la regione in cenere prima di addormentarsi in due pietre.' },
-    { l: 'opelucid-city', t: 'Ora hai la Scurolite. Il drago degli ideali non sceglie chi ha ragione: sceglie chi è disposto a costruire un mondo che ancora non c’è.' } ] },
-  { id: 'nero', m: 27, titolo: 'Perché nella Bianca il drago è nero', sotto: 'L’inversione su cui poggia tutto', passi: [
-    { l: 'ns-castle', t: 'Giochi alla Versione Bianca e il tuo compagno è un drago nero. Non è uno scherzo da copertina: la storia parla di opposti che si contengono.' },
-    { l: 'ns-castle', t: 'I nomi lo sussurrano: in giapponese shiro è bianco, kuro è nero. Li senti dentro Reshiram e Zekrom.' },
-    { l: 'ns-castle', t: 'N porta la verità: i Pokémon soffrono, l’ha visto con i suoi occhi. Tu porti un ideale: che persone e Pokémon insieme siano migliori. Alla fine non vinci perché lui mente. Vinci perché la sua verità è incompleta.' } ] },
-  { id: 'cameretta', m: 27, titolo: 'La cameretta', sotto: 'La stanza più triste del castello', nascosta: true, passi: [
-    { l: 'ns-castle', t: 'Un trenino, un canestro, uno skateboard. Una stanza da bambino con la musica di un carillon che si inceppa. Alcuni giochi hanno segni di unghie.' },
-    { l: 'ns-castle', t: 'Qui è cresciuto N. Ghecis lo circondò solo di Pokémon feriti dalle persone, perché non ne conoscesse mai altri. Gli costruì attorno una verità su misura, poi gli mise una corona.' },
-    { l: 'ns-castle', t: 'Antea e Concordia, le due donne che ti curano nel castello, gli hanno voluto bene davvero. Lo sapevano. È il motivo per cui non ti chiedono di fermarti.' },
-    { l: 'ns-castle', t: 'Rileggi da qui tutto il gioco: ogni volta che N ti ha chiesto di ascoltare il tuo Pokémon, stava scoprendo che il mondo non era come glielo avevano raccontato.' } ] },
-  { id: 'saggi', m: 27, titolo: 'Dopo il castello', sotto: 'I Sette Saggi e il Trio Oscuro', passi: [
-    { l: 'nuvema-town', t: 'Bellocchio, della Polizia Internazionale, ti chiede di trovare i Saggi ancora in fuga. Sono sparsi nei luoghi che hai già visitato: rivederli adesso fa un altro effetto.' },
-    { l: 'cold-storage', t: 'Alcuni erano convinti della causa, altri volevano solo comandare. Ascoltali prima di farli arrestare: sono la confessione che Ghecis non farà mai.' },
-    { l: 'nimbasa-city', t: 'Il Trio Oscuro invece non risponde a nessuna legge. Devono la vita a Ghecis e la spendono per lui. Ti porteranno anche le sfere dei draghi: non per amicizia, per saldare un conto.' } ] },
-  { id: 'tempesta', m: 27, titolo: 'Vento, tuono, terra', sotto: 'Il tempio tra le risaie', passi: [
-    { l: 'route-7', t: 'Due spiriti dispettosi correvano nel cielo: uno portava uragani, l’altro fulmini. Dove passavano, i raccolti finivano a terra.' },
-    { l: 'abundant-shrine', t: 'Landorus scese a fermarli. Dove cammina, il terreno torna fertile: per questo i contadini gli hanno costruito un tempio e non una statua.' },
-    { l: 'abundant-shrine', t: 'Nella tua versione vaga solo Thundurus. Per vedere Landorus servono entrambi i litiganti, e quindi l’aiuto di chi gioca a Nero. Anche questa leggenda, a modo suo, parla di fare pace.' } ] },
-  { id: 'bianconero', m: 27, titolo: 'La città che non hai', sotto: 'Foresta Bianca e Città Nera', passi: [
-    { l: 'white-forest', t: 'Nella tua cartuccia, a est, c’è una foresta. In quella di un amico, nello stesso punto, una metropoli di mercanti e neon.' },
-    { l: 'white-forest', t: 'Lì si compra, qui si coltiva. Entrambe vivono di persone: se le trascuri si svuotano. Nessuna delle due è quella giusta.' },
-    { l: 'opelucid-city', t: 'Anche Boreduopoli cambia: pietra e legno per te, luce e metallo per loro. E a proposito di opposti: la palestra non ha lo stesso capo.' } ] },
-  { id: 'bambina', m: 27, titolo: 'La bambina sul ponte', sotto: 'Ponte Meraviglie', nascosta: true, passi: [
-    { l: 'marvelous-bridge', t: 'Attraversi il ponte e per un istante, a metà, c’è una bambina. Non parla. Al passo successivo non c’è più.' },
-    { l: 'marvelous-bridge', t: 'Chi vive nei dintorni ricorda una bambina che giocava lì con il suo Abra. Il gioco non spiega altro, e non mette nessuna freccia.' },
-    { l: 'marvelous-bridge', t: 'Fan e curiosi hanno unito i puntini in modi diversi. La cosa certa è che qualcuno ha programmato un fantasma, e non l’ha scritto da nessuna parte.' } ] },
-  { id: 'notte', m: 28, titolo: 'La notte di Fortebrezza', sotto: 'Le mura non servono contro le persone', passi: [
-    { l: 'lacunosa-town', t: 'A Fortebrezza, quando fa buio, si rientra. Il muro intorno al paese è antico e gli anziani non scherzano quando lo spiegano.' },
-    { l: 'giant-chasm', t: 'Qualcosa cadde dal cielo e aprì un cratere. Dentro viveva una creatura che di notte arrivava con il vento gelido e portava via persone e Pokémon.' },
-    { l: 'giant-chasm', t: 'Kyurem è Drago e Ghiaccio, ed è asimmetrico, come se gli mancasse qualcosa. In molti pensano che sia ciò che è rimasto del drago originale dopo che verità e ideali se ne sono andati.' },
-    { l: 'giant-chasm', t: 'Il gioco non lo conferma. Ma prova a pensarci mentre lo guardi: un corpo vuoto, che aspetta. Né bianco né nero.' } ] },
-  { id: 'abissi', m: 28, titolo: 'Quattro piani sott’acqua', sotto: 'Le iscrizioni delle Rovine degli Abissi', nascosta: true, passi: [
-    { l: 'abyssal-ruins', t: 'Sotto la baia c’è un edificio a gradoni, più stretto a ogni piano. Le pareti sono coperte da una scrittura che nessuno nel gioco sa leggere.' },
-    { l: 'abyssal-ruins', t: 'I giocatori l’hanno decifrata simbolo per simbolo. Alcuni testi sono al contrario, altri parlano di numeri primi. Quello che dicono non è una maledizione: è gratitudine verso un re e verso i Pokémon.' },
-    { l: 'abyssal-ruins', t: 'Ogni volta che fai troppi passi l’acqua ti riporta fuori. Il luogo ti lascia guardare, non restare.' } ] },
-  { id: 'resta', m: 30, titolo: 'Che cosa resta', sotto: 'L’ultima pagina', passi: [
-    { l: 'nuvema-town', t: 'Tre amici partono insieme. Uno vuole diventare forte e scopre di non sapere perché. Una scopre di non essere forte, e trova comunque la sua strada. L’altro sei tu.' },
-    { l: 'pokemon-league', t: 'Nardo aveva perso il suo primo compagno e aveva smesso di prendersi sul serio. N aveva avuto tutto tranne qualcuno con cui parlare. Il viaggio li ha cambiati almeno quanto ha cambiato te.' },
-    { l: 'nuvema-town', t: 'Verità o ideali? La risposta della regione è: prima ascolta. Poi parti lo stesso.' } ] },
+  { id: 'venti', m: 0, titolo: tr('A region made of clouds'), sotto: tr('Why the towns have these names'), passi: [
+    { l: 'nuvema-town', t: tr('Nuvema. There’s a nuvem in it, a cloud in Portuguese: the very first one, before it decides where to go. Whoever named the map gave almost every town a piece of sky.') },
+    { l: 'accumula-town', t: tr('Further on the clouds pile up. Hidden in the names are cumulus, stratus, nacreous clouds, castellanus, nimbus, cirrus.') },
+    { l: 'accumula-town', t: tr('Keep them in mind as you travel. The higher the road climbs, the higher the clouds: the last ones float above all others, made of nothing but ice.') } ] },
+  { id: 'ascolta', m: 1, titolo: tr('The boy who listens'), sotto: tr('First encounter in the square'), passi: [
+    { l: 'accumula-town', t: tr('In the square a man in a robe asks the crowd to free their Pokémon. He speaks well. That’s exactly the problem.') },
+    { l: 'accumula-town', t: tr('Then a boy comes up and says he can hear your partner’s voice. He doesn’t say it to amaze you: he seems amazed that you can’t.') },
+    { l: 'accumula-town', t: tr('Unova is the first region to ask the question out loud: what if catching were wrong? The game won’t answer you right away. Keep an eye on who asks the question, and on who uses it.') } ] },
+  { id: 'fumo', m: 4, titolo: tr('The smoke of dreams'), sotto: tr('Munna, Musharna and a stubborn scientist'), passi: [
+    { l: 'dreamyard', t: tr('The Dreamyard was a laboratory. Someone was looking for energy, then an accident, then nothing. What’s left are half-walls and Pokémon that feed on dreams.') },
+    { l: 'dreamyard', t: tr('Musharna puffs out a mist that takes the shape of dreams. That’s why, here, those with something to hide saw the very person they feared the most.') },
+    { l: 'entralink', t: tr('Fennel wanted to turn that smoke into a bridge: putting a Pokémon to sleep in one world and waking another in yours. For a few years, through the internet, it really happened.') } ] },
+  { id: 'newyork', m: 9, titolo: tr('The real city under the city'), sotto: tr('Where Unova comes from'), passi: [
+    { l: 'skyarrow-bridge', t: tr('Earlier regions looked to Japan. Unova looks to New York and its surroundings: suspension bridges, piers, the subway, skyscrapers.') },
+    { l: 'castelia-city', t: tr('Castelia City is the tip of Manhattan, seen by someone walking into it for the first time. People don’t look at you: they’re in a hurry. It’s a deliberate choice, and it makes you feel small.') },
+    { l: 'liberty-garden', t: tr('Offshore, an islet with a lighthouse. To the north, a district of lights and stages. A drawbridge, a market, an airport. And in the middle a desert, which New York doesn’t have: Unova is a dream of that city, not its photograph.') } ] },
+  { id: 'vittoria', m: 9, titolo: tr('The lighthouse and the victory'), sotto: tr('Pokémon number zero'), nascosta: true, passi: [
+    { l: 'liberty-garden', t: tr('In Unova’s Pokédex the numbering doesn’t start from one. It starts from zero, and zero is Victini.') },
+    { l: 'liberty-garden', t: tr('The story goes that two centuries ago a very rich man bought the whole island and hid Victini in the lighthouse basement. Not out of cruelty: he was afraid of what others would do with a Pokémon that grants victory.') },
+    { l: 'liberty-garden', t: tr('It’s the whole region’s dilemma, in miniature: is protecting someone by locking them up still protecting them?') } ] },
+  { id: 'reggia', m: 10, titolo: tr('A palace under the sand'), sotto: tr('Masks, guardians, sarcophagi'), passi: [
+    { l: 'relic-castle', t: tr('Where there’s sand now, there was a civilization. The walls say so, and so do the Pokémon that stayed.') },
+    { l: 'relic-castle', t: tr('Yamask carries a mask: it was its face when it was a person. Sometimes it looks at it and cries. It’s one of the saddest ideas ever hidden in a Pokédex.') },
+    { l: 'desert-resort', t: tr('Sigilyph still flies over the same route, repeating its patrol to protect a city that no longer exists. Nobody told it that it can stop.') } ] },
+  { id: 'ruota', m: 12, titolo: tr('The Ferris wheel'), sotto: tr('A confession a hundred feet up'), passi: [
+    { l: 'nimbasa-city', t: tr('N adores the wheel: the motion, the mechanics, the perfection of the circle. He invites you aboard to look together for whoever you’re chasing.') },
+    { l: 'nimbasa-city', t: tr('At the top, where you can’t get off, he tells you who he is: the king of Team Plasma. He says it gently, as if it were good news.') },
+    { l: 'nimbasa-city', t: tr('Notice one thing: he never threatens you. He wants to convince you. He’s an opponent who hopes he’s wrong, or at least hopes to find someone who can prove it.') } ] },
+  { id: 'campana', m: 17, titolo: tr('The tower that remembers'), sotto: tr('Bells, candles, farewells'), passi: [
+    { l: 'celestial-tower', t: tr('You climb between rows of gravestones. Some bring flowers, some train, some just sit. In Unova, death has an address.') },
+    { l: 'celestial-tower', t: tr('Litwick’s little flame seems to light the way for travelers. In truth it feeds on the life force of whoever follows it. And yet it’s adorable: that’s the trap.') },
+    { l: 'celestial-tower', t: tr('At the top, the bell. They say its sound reveals the character of whoever rings it, and that it calms spirits. Ring it at night, then come back by day. It isn’t the same sound.') } ] },
+  { id: 'spade', m: 19, titolo: tr('Three against an army'), sotto: tr('The musketeers of Unova'), passi: [
+    { l: 'mistralton-cave', t: tr('A war between humans set a forest on fire. The Pokémon who lived there were trapped in the flames.') },
+    { l: 'twist-mountain', t: tr('Three of them came. One led the escape by its presence alone, one broke through the walls that blocked the way, one turned the flames aside, swift as the wind.') },
+    { l: 'pinwheel-forest', t: tr('They have avoided people ever since. That’s why you must find Cobalion first: only when it accepts you will the others let you come near.') },
+    { l: 'pinwheel-forest', t: tr('There are whispers of a fourth, a colt orphaned in that fire and raised by them. It exists in your game, but no road leads to it.') } ] },
+  { id: 'fossile', m: 19, titolo: tr('The island with no signs'), sotto: tr('P2 Laboratory'), nascosta: true, passi: [
+    { l: 'p2-laboratory', t: tr('Far from everything, Team Plasma had a laboratory. A scientist brought a three-hundred-million-year-old predator back to life and mounted a cannon on its back.') },
+    { l: 'p2-laboratory', t: tr('N discovered the project and ordered it shut down: to him that wasn’t liberation, it was the opposite. The scientist stayed there, finishing the work alone.') },
+    { l: 'p2-laboratory', t: tr('It’s one of the few places where you see N say no to his own people. Keep it in mind, it will matter later.') } ] },
+  { id: 'eroi', m: 23, titolo: tr('Two heroes, a single dragon'), sotto: tr('Truth and ideals'), passi: [
+    { l: 'opelucid-city', t: tr('In the beginning there was one dragon and two heroes: twin brothers. Together they founded Unova.') },
+    { l: 'dragonspiral-tower', t: tr('Then they quarreled. The elder sought truth, the younger ideals. The dragon, who loved them both, split in two: Reshiram, white, followed truth; Zekrom, black, followed ideals.') },
+    { l: 'relic-castle', t: tr('Neither could win, because neither was wrong. They stopped. But their sons began again, and the two dragons reduced the region to ashes before falling asleep in two stones.') },
+    { l: 'opelucid-city', t: tr('Now you have the Dark Stone. The dragon of ideals doesn’t choose whoever is right: it chooses whoever is willing to build a world that isn’t there yet.') } ] },
+  { id: 'nero', m: 27, titolo: tr('Why White’s dragon is black'), sotto: tr('The reversal everything rests on'), passi: [
+    { l: 'ns-castle', t: tr('You’re playing Pokémon White and your partner is a black dragon. It isn’t a trick of the cover: the story is about opposites that contain each other.') },
+    { l: 'ns-castle', t: tr('The names whisper it: in Japanese shiro is white, kuro is black. You can hear them inside Reshiram and Zekrom.') },
+    { l: 'ns-castle', t: tr('N brings the truth: Pokémon suffer, he saw it with his own eyes. You bring an ideal: that people and Pokémon are better together. In the end you don’t win because he’s lying. You win because his truth is incomplete.') } ] },
+  { id: 'cameretta', m: 27, titolo: tr('The little bedroom'), sotto: tr('The saddest room in the castle'), nascosta: true, passi: [
+    { l: 'ns-castle', t: tr('A toy train, a basketball hoop, a skateboard. A child’s room with a music box tune that keeps getting stuck. Some of the toys have claw marks.') },
+    { l: 'ns-castle', t: tr('This is where N grew up. Ghetsis surrounded him only with Pokémon that people had hurt, so that he would never know any others. He built a made-to-measure truth around him, then put a crown on his head.') },
+    { l: 'ns-castle', t: tr('Anthea and Concordia, the two women who heal you in the castle, truly loved him. They knew. It’s the reason they don’t ask you to stop.') },
+    { l: 'ns-castle', t: tr('Read the whole game again from here: every time N asked you to listen to your Pokémon, he was discovering that the world wasn’t the way he’d been told.') } ] },
+  { id: 'saggi', m: 27, titolo: tr('After the castle'), sotto: tr('The Seven Sages and the Shadow Triad'), passi: [
+    { l: 'nuvema-town', t: tr('Looker, of the International Police, asks you to find the Sages still on the run. They’re scattered across places you’ve already visited: seeing them again now feels different.') },
+    { l: 'cold-storage', t: tr('Some believed in the cause, others only wanted to rule. Listen to them before you have them arrested: they’re the confession Ghetsis will never make.') },
+    { l: 'nimbasa-city', t: tr('The Shadow Triad, on the other hand, answer to no law. They owe their lives to Ghetsis and spend them for him. They’ll even bring you the dragons’ orbs: not out of friendship, but to settle a debt.') } ] },
+  { id: 'tempesta', m: 27, titolo: tr('Wind, thunder, earth'), sotto: tr('The shrine among the rice fields'), passi: [
+    { l: 'route-7', t: tr('Two mischievous spirits raced across the sky: one brought hurricanes, the other lightning. Wherever they passed, crops were flattened.') },
+    { l: 'abundant-shrine', t: tr('Landorus came down to stop them. Where it walks, the soil turns fertile again: that’s why the farmers built it a shrine and not a statue.') },
+    { l: 'abundant-shrine', t: tr('In your version only Thundurus roams. To see Landorus you need both of the quarreling pair, and so the help of someone who plays Black. This legend too, in its own way, is about making peace.') } ] },
+  { id: 'bianconero', m: 27, titolo: tr('The city you don’t have'), sotto: tr('White Forest and Black City'), passi: [
+    { l: 'white-forest', t: tr('In your version, to the east, there’s a forest. In a friend’s, on the very same spot, a metropolis of merchants and neon.') },
+    { l: 'white-forest', t: tr('There you buy, here you grow. Both live on people: neglect them and they empty out. Neither of the two is the right one.') },
+    { l: 'opelucid-city', t: tr('Opelucid City changes too: stone and wood for you, light and metal for them. And speaking of opposites: the Gym doesn’t have the same Leader.') } ] },
+  { id: 'bambina', m: 27, titolo: tr('The girl on the bridge'), sotto: tr('Marvelous Bridge'), nascosta: true, passi: [
+    { l: 'marvelous-bridge', t: tr('You cross the bridge and for an instant, halfway, there’s a girl. She doesn’t speak. One step later she’s gone.') },
+    { l: 'marvelous-bridge', t: tr('People who live nearby remember a girl who used to play there with her Abra. The game explains nothing else, and points no arrow at it.') },
+    { l: 'marvelous-bridge', t: tr('Fans and the curious have joined the dots in different ways. What’s certain is that someone programmed a ghost, and never wrote it down anywhere.') } ] },
+  { id: 'notte', m: 28, titolo: tr('Lacunosa’s night'), sotto: tr('The walls aren’t there to stop people'), passi: [
+    { l: 'lacunosa-town', t: tr('In Lacunosa Town, when it gets dark, you go home. The wall around the town is ancient, and the elders aren’t joking when they explain it.') },
+    { l: 'giant-chasm', t: tr('Something fell from the sky and opened a crater. In it lived a creature that came at night with the freezing wind and carried off people and Pokémon.') },
+    { l: 'giant-chasm', t: tr('Kyurem is Dragon and Ice, and it’s asymmetrical, as if something were missing. Many think it’s what remained of the original dragon after truth and ideals left it.') },
+    { l: 'giant-chasm', t: tr('The game doesn’t confirm it. But try thinking about it while you look at it: an empty body, waiting. Neither white nor black.') } ] },
+  { id: 'abissi', m: 28, titolo: tr('Four floors under the sea'), sotto: tr('The inscriptions of the Abyssal Ruins'), nascosta: true, passi: [
+    { l: 'abyssal-ruins', t: tr('Under the bay there’s a stepped building, narrower on every floor. Its walls are covered in a script nobody in the game can read.') },
+    { l: 'abyssal-ruins', t: tr('Players deciphered it symbol by symbol. Some texts are reversed, others speak of prime numbers. What they say isn’t a curse: it’s gratitude to a king and to Pokémon.') },
+    { l: 'abyssal-ruins', t: tr('Every time you take too many steps, the water carries you out. The place lets you look, not stay.') } ] },
+  { id: 'resta', m: 30, titolo: tr('What remains'), sotto: tr('The last page'), passi: [
+    { l: 'nuvema-town', t: tr('Three friends set out together. One wants to become strong and discovers he doesn’t know why. One discovers she isn’t strong, and finds her way all the same. The other is you.') },
+    { l: 'pokemon-league', t: tr('Alder had lost his first partner and had stopped taking himself seriously. N had been given everything except someone to talk to. The journey changed them at least as much as it changed you.') },
+    { l: 'nuvema-town', t: tr('Truth or ideals? The region’s answer is: listen first. Then set out anyway.') } ] },
 ]
 
 // Fogli nascosti nel plastico: si trovano esplorando la mappa.
 export interface Foglio { id: string; l: string; dx: number; dy: number; t: string }
 export const FOGLI: Foglio[] = [
-  { id: 'f1', l: 'nuvema-town', dx: 4, dy: 1, t: 'Le stagioni cambiano ogni mese vero. In un anno Unima vive tre primavere, tre estati, tre autunni e tre inverni.' },
-  { id: 'f2', l: 'accumula-town', dx: -5, dy: 1, t: 'Fino ai titoli di coda incontrerai solo Pokémon mai visti prima: 156 specie nuove, nessuna vecchia conoscenza. È successo solo a Unima.' },
-  { id: 'f3', l: 'striaton-city', dx: -5, dy: -3, t: 'Nei percorsi la musica ha uno strumento in più quando cammini. Fermati un attimo: la batteria si ferma con te.' },
-  { id: 'f4', l: 'wellspring-cave', dx: 3, dy: -3, t: 'Quando un tuo Pokémon sta per cedere, il classico allarme diventa un vero brano musicale. Qui la paura ha il ritmo.' },
-  { id: 'f5', l: 'pinwheel-forest', dx: -4, dy: 4, t: 'Da questa regione in poi le MT non si consumano più. Prima di Unima ogni disco si usava una volta sola.' },
-  { id: 'f6', l: 'castelia-city', dx: 5, dy: 4, t: 'Tre ballerini si allenano in giro per Austropoli. Rimettili insieme: ti ringrazieranno con qualcosa di concreto.' },
-  { id: 'f7', l: 'desert-resort', dx: -4, dy: 5, t: 'Cinquant’anni fa qualcosa si schiantò nel deserto. Dicono che un Pokémon sia arrivato così. Nessuno ha mai detto quale.' },
-  { id: 'f8', l: 'nimbasa-city', dx: 5, dy: 2, t: 'Quando a un capopalestra resta un solo Pokémon, la musica cambia. Non è agitazione: è il tema della tua vittoria, che comincia prima.' },
-  { id: 'f9', l: 'driftveil-city', dx: -6, dy: 1, t: 'Bianco privilegia le lotte a rotazione, Nero le triple. Stessa regione, due modi diversi di stare in campo.' },
-  { id: 'f10', l: 'chargestone-cave', dx: 4, dy: -2, t: 'Klink comparve in questa cava all’improvviso, circa un secolo fa. Prima, nei registri, non c’è una riga.' },
-  { id: 'f11', l: 'celestial-tower', dx: 4, dy: 2, t: 'Certi giganti d’argilla portano un sigillo sul petto. Chi li ha studiati consiglia di non toglierlo.' },
-  { id: 'f12', l: 'icirrus-city', dx: -5, dy: 2, t: 'D’inverno la neve copre porte e recinti e apre strade nuove. Se il tuo DS segna aprile, agosto o dicembre, torna qui.' },
-  { id: 'f13', l: 'opelucid-city', dx: 5, dy: 1, t: 'Nel cuore di ogni vecchio dojo c’è una frase su chi cade. Qui la frase è una sola: chiedi al tuo drago.' },
-  { id: 'f14', l: 'route-18', dx: -4, dy: -3, t: 'Quando la cenere oscurò il cielo, si dice che un insetto di fuoco abbia preso il posto del sole.' },
-  { id: 'f15', l: 'ns-castle', dx: 4, dy: 3, t: 'N è solo l’iniziale. Il nome completo richiama un’armonia naturale: qualcuno l’ha scelto come si sceglie un titolo, non un nome.' },
-  { id: 'f16', l: 'undella-town', dx: -4, dy: -4, t: 'D’estate le ville si riempiono di allenatori ricchi e fortissimi. Nelle altre stagioni restano solo le onde.' },
-  { id: 'f17', l: 'white-forest', dx: 4, dy: 4, t: 'La foresta cresce con le persone. Un bosco che ha bisogno di vicini di casa: in quale altra regione l’hai visto?' },
-  { id: 'f18', l: 'giant-chasm', dx: 5, dy: -1, t: 'Bianco, nero, e in mezzo il ghiaccio. Tre draghi, un solo posto vuoto.' },
+  { id: 'f1', l: 'nuvema-town', dx: 4, dy: 1, t: tr('The seasons change every real month. In a year Unova lives three springs, three summers, three autumns and three winters.') },
+  { id: 'f2', l: 'accumula-town', dx: -5, dy: 1, t: tr('Until the credits you’ll only meet Pokémon never seen before: 156 new species, no old acquaintances. It only ever happened in Unova.') },
+  { id: 'f3', l: 'striaton-city', dx: -5, dy: -3, t: tr('On the routes the music has one more instrument while you walk. Stop for a moment: the drums stop with you.') },
+  { id: 'f4', l: 'wellspring-cave', dx: 3, dy: -3, t: tr('When one of your Pokémon is about to give in, the classic alarm becomes a real piece of music. Here, fear has rhythm.') },
+  { id: 'f5', l: 'pinwheel-forest', dx: -4, dy: 4, t: tr('From this region on, TMs are no longer used up. Before Unova, every disc worked only once.') },
+  { id: 'f6', l: 'castelia-city', dx: 5, dy: 4, t: tr('Three dancers practice around Castelia City. Bring them back together: they’ll thank you with something concrete.') },
+  { id: 'f7', l: 'desert-resort', dx: -4, dy: 5, t: tr('Fifty years ago something crashed in the desert. They say a Pokémon arrived that way. Nobody ever said which.') },
+  { id: 'f8', l: 'nimbasa-city', dx: 5, dy: 2, t: tr('When a Gym Leader is down to a single Pokémon, the music changes. It isn’t tension: it’s your victory theme, starting early.') },
+  { id: 'f9', l: 'driftveil-city', dx: -6, dy: 1, t: tr('White favors rotation battles, Black triple ones. Same region, two different ways to take the field.') },
+  { id: 'f10', l: 'chargestone-cave', dx: 4, dy: -2, t: tr('Klink suddenly appeared in this cave about a century ago. Before that, the records don’t have a single line.') },
+  { id: 'f11', l: 'celestial-tower', dx: 4, dy: 2, t: tr('Certain clay giants wear a seal on their chest. Those who studied them advise against removing it.') },
+  { id: 'f12', l: 'icirrus-city', dx: -5, dy: 2, t: tr('In winter the snow covers doors and fences and opens new ways. If your DS says April, August or December, come back here.') },
+  { id: 'f13', l: 'opelucid-city', dx: 5, dy: 1, t: tr('At the heart of every old dojo there’s a saying about those who fall. Here there’s only one: ask your dragon.') },
+  { id: 'f14', l: 'route-18', dx: -4, dy: -3, t: tr('When ash darkened the sky, they say an insect of fire took the place of the sun.') },
+  { id: 'f15', l: 'ns-castle', dx: 4, dy: 3, t: tr('N is only the initial. The full name recalls a natural harmony: someone chose it the way you choose a title, not a name.') },
+  { id: 'f16', l: 'undella-town', dx: -4, dy: -4, t: tr('In summer the villas fill with rich and very strong Trainers. In the other seasons only the waves remain.') },
+  { id: 'f17', l: 'white-forest', dx: 4, dy: 4, t: tr('The forest grows with people. A wood that needs neighbors: in what other region have you seen that?') },
+  { id: 'f18', l: 'giant-chasm', dx: 5, dy: -1, t: tr('White, black, and ice in between. Three dragons, a single empty place.') },
 ]

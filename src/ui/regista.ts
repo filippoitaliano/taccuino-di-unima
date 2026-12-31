@@ -2,7 +2,7 @@
 // Tre regole: non chiudere mai ciò che ha aperto chi gioca, non insistere se chi gioca ha chiuso, e fermarsi del tutto se gli automatismi sono spenti.
 import { create } from 'zustand'
 import { luogo } from '../data/luoghi'
-import type { Sfida } from '../data/sfide'
+import { capoPalestra, type Sfida } from '../data/sfide'
 import { puo, useAuto } from '../lib/auto'
 import { arrivo, ascolta, scordaCoda } from '../lib/aralia'
 import { chiSfida, vive } from '../lib/consigli'
@@ -44,7 +44,7 @@ function scena(d: Diretta) {
     const n = L.suo[0], selvatico = !!n && (L.solo || !!L.coppia) && !useRegia.getState().posto && vive(n.id, d.luogo, cielo().stagione, s.m, n.liv), riprende = Date.now() - fermo < 60000 && dovera === d.mappa && !selvatico // chi sfida manda in campo un altro dopo una pausa lunga
     dovera = d.mappa; vivaDa = campo(L); clearTimeout(velo); useRegia.setState({ svelato: riprende, ...(!riprende && { consigli: false }) }); if (!riprende) velo = setTimeout(svela, selvatico ? SBUCA : PRESENTA)
     const rivale = n && !selvatico ? chiSfida(n, d.luogo, s.m, s.starter) : null; useRegia.setState({ zona: null, selvatico, rivale })
-    const q = useRegia.getState().posto, capo = !!rivale?.premio?.startsWith('Medaglia'); if (capo && q && !q.certo && q.tipo !== 'palestra') impara(d.mappa, 'palestra') // dove c'è chi comanda, è la palestra
+    const q = useRegia.getState().posto, capo = capoPalestra(rivale); if (capo && q && !q.certo && q.tipo !== 'palestra') impara(d.mappa, 'palestra') // dove c'è chi comanda, è la palestra
     if (capo && d.luogo) segna(chiaveP(s.partita, d.luogo), c => ({ ...c, capo: true, battuto: false })); if (riprende && contata && d.luogo) segna(chiaveP(s.partita, d.luogo), c => ({ ...c, vinti: Math.max(0, c.vinti - 1) })); contata = false // non era finita: era solo una pausa
   }
   if (L && d.partita!.squadra.some(c => !c.uovo) && d.partita!.squadra.every(c => c.uovo || !c.ps)) stremati = true
@@ -58,7 +58,7 @@ function scena(d: Diretta) {
   entra()
 }
 /** Una sfida vinta in palestra contro chi non la comanda va nel conto. */
-function contaVinta(d: Diretta) { const { posto, rivale, selvatico } = useRegia.getState(), sq = d.partita?.squadra.filter(c => !c.uovo) ?? []; if (posto?.tipo !== 'palestra' || selvatico || !finale || finale.vivi || !sq.some(c => c.ps > 0)) return false; const k = chiaveP(useStato.getState().partita, posto.loc); if (rivale) { if (rivale.premio?.startsWith('Medaglia')) segna(k, c => ({ ...c, battuto: true })); return false } segna(k, c => ({ ...c, vinti: c.vinti + 1 })); return true }
+function contaVinta(d: Diretta) { const { posto, rivale, selvatico } = useRegia.getState(), sq = d.partita?.squadra.filter(c => !c.uovo) ?? []; if (posto?.tipo !== 'palestra' || selvatico || !finale || finale.vivi || !sq.some(c => c.ps > 0)) return false; const k = chiaveP(useStato.getState().partita, posto.loc); if (rivale) { if (capoPalestra(rivale)) segna(k, c => ({ ...c, battuto: true })); return false } segna(k, c => ({ ...c, vinti: c.vinti + 1 })); return true }
 const campo = (l: NonNullable<Diretta['lotta']>) => [...l.mio, ...l.suo].map(x => x.id + ':' + x.ps).join()
 /** Se la scena non si congeda da sola, ci si pensa qui. */
 function torna(tra: number) { clearTimeout(ritorno); ritorno = setTimeout(() => (useRegia.getState().occupata ? torna(2000) : chiudi()), tra) }

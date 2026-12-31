@@ -1,4 +1,5 @@
 // Il diario che si scrive da solo: confronta due momenti della partita vera e annota che cosa è cambiato.
+import { tr } from '../i18n'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { luogo } from '../data/luoghi'
@@ -58,17 +59,17 @@ const chi = (f: Fatto) => (f.nome && f.id && f.nome !== specie(f.id).n ? `${f.no
 export function racconta(f: Fatto): string {
   const dove = f.l ? luogo(f.l).n : null
   switch (f.k) {
-    case 'inizio': return dove ? `Hai ripreso il viaggio da ${dove}.` : 'Hai ripreso il viaggio.'
-    case 'luogo': return dove ? (/^Percorso/.test(dove) ? `Sul ${dove}.` : `Arrivo: ${dove}.`) : 'In cammino.'
-    case 'compagno': return `${chi(f)} viaggia con te, dal livello ${f.n}.`
-    case 'cromatico': return `${chi(f)} è cromatico. Un colore che capita una volta su ottomila.`
-    case 'dex': return `${chi(f)} è entrato nel Pokédex.`
-    case 'livello': return `${chi(f)} è salito al livello ${f.n}.`
-    case 'evolve': return `${specie(f.da!).n} si è evoluto: ora è ${specie(f.id!).n}.`
-    case 'ko': return `${chi(f)} è andato al tappeto.`
-    case 'medaglia': return `Medaglia ${TIPO_MEDAGLIA_NOMI[f.n!]}, conquistata.`
-    case 'incontro': return `Hai incontrato ${chi(f)}.`
-    case 'cura': return 'Squadra rimessa in forze.'
+    case 'inizio': return dove ? tr('You picked up the journey again from {0}.', dove) : tr('You picked up the journey again.')
+    case 'luogo': return dove ? (luogo(f.l!).k === 'percorso' ? tr('On {0}.', dove) : tr('Arrived: {0}.', dove)) : tr('On the road.')
+    case 'compagno': return tr('{0} travels with you, from level {1}.', chi(f), f.n)
+    case 'cromatico': return tr('{0} is shiny. A color that turns up one time in eight thousand.', chi(f))
+    case 'dex': return tr('{0} has joined the Pokédex.', chi(f))
+    case 'livello': return tr('{0} grew to level {1}.', chi(f), f.n)
+    case 'evolve': return tr('{0} evolved: now it’s {1}.', specie(f.da!).n, specie(f.id!).n)
+    case 'ko': return tr('{0} fainted.', chi(f))
+    case 'medaglia': return tr('{0} Badge, won.', TIPO_MEDAGLIA_NOMI[f.n!])
+    case 'incontro': return tr('You met {0}.', chi(f))
+    case 'cura': return tr('Team back in full strength.')
   }
 }
 export const minuti = (s: Pick<Sessione, 'dal' | 'al'>) => Math.max(1, Math.round((s.al - s.dal) / 60e3))

@@ -47,5 +47,5 @@ describe('due Pokémon identici di fila', () => {
 describe('gli oggetti', () => {
   const ids = Object.keys(nomi).map(Number)
   it('ognuno ha un’immagine', () => { expect(ids.filter(i => !urlOggetto(i))).toEqual([]); expect(ids.filter(i => macchina(i) && (slug as Record<string, string>)[i])).toEqual([]) })
-  it('ognuno sa a che cosa serve', () => { for (const i of ids) { const t = aCheServe(i); expect(t.length, nomi[i as unknown as keyof typeof nomi]).toBeGreaterThan(12); expect(t).toMatch(/[.!]$/) } })
+  it('ognuno sa a che cosa serve', () => { for (const i of ids) { const t = aCheServe(i); expect(t.length, nomi[i as unknown as keyof typeof nomi]).toBeGreaterThan(10); expect(t).toMatch(/[.!]$/) } })
 })

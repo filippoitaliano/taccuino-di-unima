@@ -1,53 +1,54 @@
 // Squadre consigliate per finire la storia. Tutte catturabili in Bianco senza scambi né eventi.
 // [specie finale, fermata da cui prenderlo, dove, perché]
+import { tr } from '../i18n'
 export interface Consiglio { nome: string; idea: string; membri: [number, number, string, string][] }
 export const CONSIGLI: Record<'erba' | 'fuoco' | 'acqua', Consiglio[]> = {
   erba: [
-    { nome: 'Radici e lame', idea: 'Serperior regge e logora, gli altri colpiscono dove lui non arriva.', membri: [
-      [497, 0, 'Iniziale', 'Lento a fare danni, durissimo da abbattere. Con Parassiseme decide le lotte lunghe.'],
-      [508, 0, 'Percorso 1, da Lillipup', 'Il più affidabile dei primi: Prepotenza e colpi Normali fino alla Lega.'],
-      [523, 3, 'Percorso 3, da Blitzle', 'Risolve la sesta palestra e corre più di quasi tutti.'],
-      [553, 10, 'Deserto della Quiete, da Sandile', 'Blocca la quarta palestra e spazza Antemia e Catlina.'],
-      [555, 10, 'Deserto della Quiete, da Darumaka', 'Il Fuoco che ti manca. Forzabruta fa paura.'],
-      [614, 18, 'Monte Vite, da Cubchoo (d’inverno anche Percorso 7)', 'Ghiaccio fisico per Iris e per i draghi finali.'] ] },
-    { nome: 'Passo felpato', idea: 'Velocità e colpi speciali. Fragile ma elettrizzante.', membri: [
-      [497, 0, 'Iniziale', 'L’unico della squadra che sa incassare.'],
-      [521, 3, 'Percorso 3 o Bosco Girandola, da Pidove', 'Volo sempre con te e buoni attacchi fisici.'],
-      [579, 12, 'Percorso 5 o 16, da Solosis', 'Esclusivo di Bianco. Lento, ma il suo attacco speciale è enorme.'],
-      [609, 16, 'Torre Cielo, da Litwick', 'Fuoco e Spettro: serve una Neropietra, vale ogni sforzo.'],
-      [596, 15, 'Cava Pietrelettrica, da Joltik', 'Elettro per Anemone, Coleottero per Mirton e Catlina.'],
-      [537, 6, 'Bosco Girandola, da Tympole', 'Acqua e Terra: una sola debolezza.'] ] },
+    { nome: tr('Roots and blades'), idea: tr('Serperior holds and wears down, the others strike where it can’t reach.'), membri: [
+      [497, 0, tr('Starter'), tr('Slow to do damage, incredibly hard to bring down. With Leech Seed it decides long battles.')],
+      [508, 0, tr('Route 1, from Lillipup'), tr('The most reliable of the early ones: Intimidate and Normal hits all the way to the League.')],
+      [523, 3, tr('Route 3, from Blitzle'), tr('Solves the sixth Gym and outruns almost everyone.')],
+      [553, 10, tr('Desert Resort, from Sandile'), tr('Blocks the fourth Gym and sweeps Shauntal and Caitlin.')],
+      [555, 10, tr('Desert Resort, from Darumaka'), tr('The Fire type you’re missing. Sheer Force is scary.')],
+      [614, 18, tr('Twist Mountain, from Cubchoo (in winter also Route 7)'), tr('Physical Ice for Iris and the final dragons.')] ] },
+    { nome: tr('Velvet paws'), idea: tr('Speed and special hits. Fragile but thrilling.'), membri: [
+      [497, 0, tr('Starter'), tr('The only one on the team that can take a hit.')],
+      [521, 3, tr('Route 3 or Pinwheel Forest, from Pidove'), tr('Fly always with you, and good physical attacks.')],
+      [579, 12, tr('Route 5 or 16, from Solosis'), tr('Exclusive to White. Slow, but its Special Attack is enormous.')],
+      [609, 16, tr('Celestial Tower, from Litwick'), tr('Fire and Ghost: it needs a Dusk Stone, and it’s worth every effort.')],
+      [596, 15, tr('Chargestone Cave, from Joltik'), tr('Electric for Skyla, Bug for Grimsley and Caitlin.')],
+      [537, 6, tr('Pinwheel Forest, from Tympole'), tr('Water and Ground: a single weakness.')] ] },
   ],
   fuoco: [
-    { nome: 'Fuoco e fatica', idea: 'Emboar apre le porte a spallate: nella prima metà del gioco quasi nessuno gli resiste.', membri: [
-      [500, 0, 'Iniziale', 'Lotta dal livello 17: seconda e terza palestra diventano semplici.'],
-      [537, 6, 'Bosco Girandola, da Tympole', 'Copre Terra, Acqua e Roccia, i tre problemi di Emboar.'],
-      [521, 3, 'Percorso 3 o Bosco Girandola, da Pidove', 'Volo, e risposta a Marzio.'],
-      [553, 10, 'Deserto della Quiete, da Sandile', 'Immune a Elettro e Psichico: due stanze gratuite.'],
-      [598, 15, 'Cava Pietrelettrica, da Ferroseed', 'Un muro d’acciaio: guarda i draghi e non si muove.'],
-      [604, 15, 'Cava Pietrelettrica, da Tynamo (raro)', 'Nessuna debolezza. Tynamo parte debolissimo: abbi pazienza.'] ] },
-    { nome: 'Peso massimo', idea: 'Attacco fisico, colpi secchi, poche sottigliezze.', membri: [
-      [500, 0, 'Iniziale', 'Il martello.'],
-      [523, 3, 'Percorso 3, da Blitzle', 'La velocità che agli altri manca.'],
-      [530, 4, 'Polvere nelle grotte, da Drilbur', 'Forse il miglior Pokémon dell’avventura: cercalo nella Falda Sotterranea.'],
-      [569, 13, 'Percorso 5 o 16, da Trubbish', 'Assorbe colpi speciali e avvelena.'],
-      [628, 24, 'Percorso 10, Rufflet', 'Esclusivo di Bianco. Evolve al 54: è un investimento per dopo la Lega.'],
-      [612, 19, 'Cava Ponentopoli, da Axew', 'Il drago della squadra, con un Attacco spaventoso.'] ] },
+    { nome: tr('Fire and toil'), idea: tr('Emboar opens doors with its shoulder: in the first half of the game almost nobody can resist it.'), membri: [
+      [500, 0, tr('Starter'), tr('Fighting from level 17: the second and third Gyms become simple.')],
+      [537, 6, tr('Pinwheel Forest, from Tympole'), tr('Covers Ground, Water and Rock, Emboar’s three problems.')],
+      [521, 3, tr('Route 3 or Pinwheel Forest, from Pidove'), tr('Fly, and an answer to Marshal.')],
+      [553, 10, tr('Desert Resort, from Sandile'), tr('Immune to Electric and Psychic: two free rooms.')],
+      [598, 15, tr('Chargestone Cave, from Ferroseed'), tr('A wall of steel: it looks at dragons and doesn’t budge.')],
+      [604, 15, tr('Chargestone Cave, from Tynamo (rare)'), tr('No weaknesses. Tynamo starts out very weak: be patient.')] ] },
+    { nome: tr('Heavyweights'), idea: tr('Physical attack, clean hits, few subtleties.'), membri: [
+      [500, 0, tr('Starter'), tr('The hammer.')],
+      [523, 3, tr('Route 3, from Blitzle'), tr('The speed the others lack.')],
+      [530, 4, tr('Dust in caves, from Drilbur'), tr('Perhaps the best Pokémon of the adventure: look for it in Wellspring Cave.')],
+      [569, 13, tr('Route 5 or 16, from Trubbish'), tr('Absorbs special hits and poisons.')],
+      [628, 24, tr('Route 10, Rufflet'), tr('Exclusive to White. It evolves at 54: an investment for after the League.')],
+      [612, 19, tr('Mistralton Cave, from Axew'), tr('The team’s dragon, with a frightening Attack.')] ] },
   ],
   acqua: [
-    { nome: 'Marea', idea: 'Samurott fa di tutto un po’; gli altri si specializzano.', membri: [
-      [503, 0, 'Iniziale', 'Fisico o speciale: scegli le mosse che mancano agli altri.'],
-      [508, 0, 'Percorso 1, da Lillipup', 'Compagno solido dall’inizio alla fine.'],
-      [555, 10, 'Deserto della Quiete, da Darumaka', 'Brucia Artemisio in ritardo, Silvestro in orario.'],
-      [530, 4, 'Polvere nelle grotte, da Drilbur', 'Annulla Invertivolt e regge la Lega.'],
-      [549, 7, 'Bosco Girandola, da Petilil', 'In Bianco vive nell’erba del bosco. Con Eledanza diventa inarrestabile.'],
-      [604, 15, 'Cava Pietrelettrica, da Tynamo (raro)', 'Elettro senza debolezze.'] ] },
-    { nome: 'Correnti fredde', idea: 'Controllo e precisione: pensata per arrivare forte alle ultime tre sfide.', membri: [
-      [503, 0, 'Iniziale', 'Con Geloraggio, dopo i titoli di coda, copre anche i draghi.'],
-      [542, 7, 'Bosco Girandola, da Sewaddle', 'Veloce, evolve per amicizia: portalo sempre con te.'],
-      [560, 10, 'Percorso 4 o deserto, da Scraggy', 'Buio e Lotta: perfetto contro Catlina e Mirton.'],
-      [584, 14, 'Deposito Frigo, da Vanillite', 'Ghiaccio speciale già pronto per Iris.'],
-      [609, 16, 'Torre Cielo, da Litwick', 'Il cannone speciale.'],
-      [598, 15, 'Cava Pietrelettrica, da Ferroseed', 'L’ancora che tiene ferma la squadra.'] ] },
+    { nome: tr('Tide'), idea: tr('Samurott does a bit of everything; the others specialize.'), membri: [
+      [503, 0, tr('Starter'), tr('Physical or special: choose the moves the others lack.')],
+      [508, 0, tr('Route 1, from Lillipup'), tr('A solid partner from beginning to end.')],
+      [555, 10, tr('Desert Resort, from Darumaka'), tr('Burns Burgh a little late, Brycen right on time.')],
+      [530, 4, tr('Dust in caves, from Drilbur'), tr('Cancels Volt Switch and holds up in the League.')],
+      [549, 7, tr('Pinwheel Forest, from Petilil'), tr('In White it lives in the forest grass. With Quiver Dance it becomes unstoppable.')],
+      [604, 15, tr('Chargestone Cave, from Tynamo (rare)'), tr('Electric with no weaknesses.')] ] },
+    { nome: tr('Cold currents'), idea: tr('Control and precision: designed to reach the last three challenges in top shape.'), membri: [
+      [503, 0, tr('Starter'), tr('With Ice Beam, after the credits, it covers dragons too.')],
+      [542, 7, tr('Pinwheel Forest, from Sewaddle'), tr('Fast, evolves through friendship: always keep it with you.')],
+      [560, 10, tr('Route 4 or the desert, from Scraggy'), tr('Dark and Fighting: perfect against Caitlin and Grimsley.')],
+      [584, 14, tr('Cold Storage, from Vanillite'), tr('Special Ice all ready for Iris.')],
+      [609, 16, tr('Celestial Tower, from Litwick'), tr('The special cannon.')],
+      [598, 15, tr('Chargestone Cave, from Ferroseed'), tr('The anchor that keeps the team steady.')] ] },
   ],
 }

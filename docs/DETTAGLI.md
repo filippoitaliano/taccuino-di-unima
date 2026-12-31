@@ -1,6 +1,6 @@
 # Taccuino di Unima, nel dettaglio
 
-Tutto quello che c'è dentro, come si pubblica e dove stanno le cose. Per cominciare basta il [README](../README.md).
+Tutto quello che c'è dentro, come si pubblica e dove stanno le cose. Per cominciare basta il [README](../README.it.md).
 
 ## Cosa c'è dentro
 

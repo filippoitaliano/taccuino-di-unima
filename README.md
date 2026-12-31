@@ -1,82 +1,86 @@
-![Taccuino di Unima: il plastico della regione e un 3DS collegato alla mappa](docs/copertina.jpg)
+![Taccuino di Unima: a 3D model of the region, with a 3DS linked to the map](docs/copertina.jpg)
 
 # Taccuino di Unima
 
-**Un compagno di viaggio per Pokémon Bianco che ti segue in diretta dal 3DS.** Giochi sulla console, e sul telefono o sul computer una mappa 3D si muove con te: dove sei, la squadra, le lotte.
+**A travel companion for Pokémon White that follows your game live from a 3DS.** You play on the console, and a 3D map on your phone or computer moves with you: where you are, your team, your battles.
 
-[**Apri il taccuino**](https://animaletti.onrender.com) · [Collega il 3DS](mod3ds/LEGGIMI.md) · [Tutti i dettagli](docs/DETTAGLI.md) · [English](README.en.md)
+[**Open the app**](https://animaletti.onrender.com) · [3DS setup guide (Italian)](mod3ds/LEGGIMI.md) · [Italiano](README.it.md)
 
 | | |
 | --- | --- |
-| ![La pagina Dal 3DS, con la squadra e i PS veri](docs/diretta.jpg) | ![Una lotta due contro due, vista dal taccuino](docs/lotta.jpg) |
-| **In diretta.** Luogo, squadra e PS arrivano dalla partita vera. | **Le lotte, come in un cartone.** Ogni entrata e ogni colpo hanno la loro scena. |
+| ![The live page, with the team and its real HP](docs/diretta.jpg) | ![A two-on-two battle, seen from the app](docs/lotta.jpg) |
+| **Live.** Location, team and HP come from the real game. | **Battles, cartoon style.** Every entrance and hit gets its own shot. |
 
-## Cosa fa
+The app, the code comments and the detailed docs are in Italian. "Unima" is the Italian name of Unova.
 
-- **Plastico 3D di Unima**, con ore, stagioni e meteo. Il tuo personaggio ci cammina sopra.
-- **Niente spoiler.** Dici a che punto sei e vedi solo quello. Un test rilegge tutti i testi e fallisce se uno anticipa qualcosa.
-- **Si muove da solo.** Lotte, catture, livelli ed evoluzioni si aprono mentre giochi. Si spegne con un tocco.
-- **Pokédex, squadra, sfide, leggende e un'enciclopedia** da accendere stella per stella.
-- **Va bene anche senza 3DS:** apri il file `.sav`, oppure segna tu dove sei arrivato.
+## How the 3DS talks to a website
 
-![Levantopoli di sera](docs/citta.jpg)
-
-## Come parla con il 3DS
-
-Un gioco per DS del 2010 non sa collegarsi a un sito di oggi. Qui un piccolo modulo gira accanto al gioco, legge la partita dalla memoria e la manda fuori da solo, senza un computer in mezzo.
+A 2010 DS game can't connect to a modern website. Here a small module runs next to the game, reads its state from memory and sends it out on its own, with no computer in between.
 
 ```mermaid
 flowchart LR
-  G["Pokémon Bianco<br>su 3DS"] -->|legge la memoria| M["Modulo ARM7<br>mod3ds/"]
-  M -->|WebSocket su TLS 1.3| S["Servizio della diretta<br>ponte/servizio.ts"]
-  M -.->|UDP, se in casa c'è un computer| P["Ponte di casa<br>ponte/ponte.ts"]
-  S -->|EventSource| T["Taccuino<br>nel browser"]
+  G["Pokémon White<br>on a 3DS"] -->|reads memory| M["ARM7 module<br>mod3ds/"]
+  M -->|WebSocket over TLS 1.3| S["Live service<br>ponte/servizio.ts"]
+  M -.->|UDP, if a home computer is listening| P["Home bridge<br>ponte/ponte.ts"]
+  S -->|EventSource| T["App<br>in the browser"]
   P -.->|EventSource| T
 ```
 
-- **Una linea cifrata scritta da zero.** DNS, TCP, TLS 1.3 e WebSocket stanno in un solo file C, [`linea.h`](mod3ds/modulo/linea.h), e girano sul processore che intanto si occupa dell'audio e dei tasti del gioco.
-- **Legge soltanto.** Il modulo non scrive nella memoria del gioco né nel salvataggio.
-- **Si prova senza console.** Il modulo vero gira su un PC con una memoria finta, e in un emulatore ARM7. A ogni modifica GitHub lo fa collegare al servizio vero.
+- **An encrypted connection written from scratch.** DNS, TCP, TLS 1.3 and WebSocket live in one C file, [`linea.h`](mod3ds/modulo/linea.h), on the processor that is also handling the game's sound and buttons.
+- **Read-only.** The module never writes to the game's memory or to the save file.
+- **Testable without a console.** The real module runs on a PC against fake DS memory, and in an ARM7 emulator. On every change, GitHub Actions connects it to the real service.
 
-Il Wi-Fi WPA2 e l'avvio del gioco sono merito di [gen4-modern-wifi](https://github.com/jsillick/gen4-modern-wifi) e [nds-bootstrap](https://github.com/jsillick/nds-bootstrap).
+WPA2 Wi-Fi and game loading come from [gen4-modern-wifi](https://github.com/jsillick/gen4-modern-wifi) and [nds-bootstrap](https://github.com/jsillick/nds-bootstrap).
 
 > [!WARNING]
-> È sperimentale: finora ha girato su un solo 3DS, con l'edizione italiana. Prima di provare fai una copia del salvataggio. Il modulo non controlla il certificato del server: la [guida](mod3ds/LEGGIMI.md) spiega che cosa viaggia e chi può vederlo.
+> This is experimental: so far it has run on a single 3DS, with the Italian edition. Back up your save first. The module does not verify the server's certificate, so someone controlling your network could impersonate the server. Only game data is sent, including your trainer name and ID.
 
-## Provalo sul computer
+## Also in the box
 
-Serve Node.js 24.
+- **No spoilers.** You say how far you are and see only that. A test reads every text and fails if one gives something away.
+- **It reacts as you play.** Battles, catches, level-ups and evolutions open by themselves, and one tap turns that off.
+- **Pokédex, team builder, challenges, legends and an encyclopedia.**
+- **Works without a 3DS too:** open a `.sav` file, or set your progress by hand.
+
+## Try it
+
+You need Node.js 24.
 
 ```bash
 git clone https://github.com/filippoitaliano/taccuino-di-unima
 cd taccuino-di-unima
 npm install
-npm run gioca      # poi apri http://localhost:5173
-npm run finto3ds   # in un altro terminale: un 3DS finto che gioca da solo
+npm run gioca      # then open http://localhost:5173
+npm run finto3ds   # in another terminal: a fake 3DS that plays by itself
 ```
 
-Con `npm run dev` lavori sul codice, con `npm test` lanci tutte le prove.
+`npm run dev` is for working on the code, `npm test` runs every test.
 
-## Pubblica il tuo
+To host your own, change the names and addresses in [`render.yaml`](render.yaml), then build the SD card files for your service:
 
-Il sito è statico e va su qualsiasi hosting. Il servizio della diretta è un processo Node. [`render.yaml`](render.yaml) li descrive entrambi per Render: cambia i nomi e gli indirizzi con i tuoi, poi costruisci la scheda SD per il tuo servizio come dice la [guida](mod3ds/LEGGIMI.md). Il servizio di questo progetto è gratuito e piccolo: va bene per una prova, non per tanta gente.
+```bash
+docker build -t taccuino-3ds mod3ds
+docker run --rm -e DIRETTA=your-service.onrender.com -v "$PWD":/t taccuino-3ds
+```
 
-## Dove stanno le cose
+This project's own live service is small and free: fine for a try, not for a crowd.
 
-| Cartella | Cosa c'è |
+## Where things are
+
+| Folder | What's inside |
 | --- | --- |
-| `src/world` | Il plastico, le città, gli interni e le scene di lotta, in three.js |
-| `src/lib` | La partita: lettura del `.sav`, diretta, salvataggi, consigli |
-| `src/data` | Luoghi, racconti, enciclopedia e dati di quinta generazione |
-| `ponte` | Chi riceve la partita dal 3DS e la passa al browser |
-| `mod3ds` | Il modulo per la console, le modifiche al loader e le loro prove |
+| `src/world` | The 3D model, towns, interiors and battle scenes, in three.js |
+| `src/lib` | The game state: `.sav` reader, live feed, saves, advice |
+| `src/data` | Places, stories, encyclopedia and fifth-generation data |
+| `ponte` ("bridge") | Receives the game from the 3DS and passes it to the browser |
+| `mod3ds` | The console module, the loader patches and their tests |
 
-Codice, commenti e app sono in italiano.
+A few names you'll meet everywhere: `taccuino` = notebook, `diretta` = live feed, `lotta` = battle, `squadra` = team, `luogo` = place, `fermata` = story milestone, `prove` = tests.
 
-## Licenza e diritti
+## License
 
-[GPL-3.0](LICENSE). Fonti e ringraziamenti sono in [LICENZE.md](LICENZE.md).
+[GPL-3.0](LICENSE). Sources and credits are in [LICENZE.md](LICENZE.md).
 
-Progetto amatoriale, senza scopo di lucro e **non affiliato a Nintendo, Game Freak, Creatures o The Pokémon Company**, a cui appartengono Pokémon e i relativi nomi. Il repository non contiene il gioco, né sue immagini, musiche o testi: plastico, disegni, musica e racconti sono originali. Se lo scegli, il tuo browser carica gli sprite da PokéAPI.
+A non-profit fan project, **not affiliated with Nintendo, Game Freak, Creatures or The Pokémon Company**, who own Pokémon and its names. This repository contains neither the game nor its images, music or text: the 3D model, drawings, music and stories are original. If you opt in, your browser loads sprites from PokéAPI.
 
-Fatto per tornare bambini, insieme a [Claude Code](https://claude.com/claude-code).
+Made with [Claude Code](https://claude.com/claude-code).

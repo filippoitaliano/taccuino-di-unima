@@ -1,6 +1,6 @@
-# Costruisce i file per la scheda SD del 3DS quando cambia la mod, o a mano da Actions, «File per il 3DS», Run workflow.
-# Il risultato si scarica in fondo alla pagina dell'esecuzione: «scheda-SD». Il sito non passa di qui: lo pubblica Render (render.yaml).
-name: File per il 3DS
+# Builds the files for the 3DS SD card when the mod changes, or by hand from Actions, "3DS files", Run workflow.
+# The result is at the bottom of the run's page: "sd-card". The site doesn't go through here: Render publishes it (render.yaml).
+name: 3DS files
 on:
   workflow_dispatch:
   push:
@@ -8,10 +8,10 @@ on:
     paths:
       - mod3ds/**
       - "!mod3ds/**.md"
-      - ponte/**
-      - src/lib/pezzi.ts
+      - bridge/**
+      - src/lib/pieces.ts
       - src/lib/gen5.ts
-      - src/lib/diretta.ts
+      - src/lib/live.ts
       - .github/workflows/mod-3ds.yml
 permissions:
   contents: read
@@ -19,8 +19,8 @@ concurrency:
   group: mod-3ds
   cancel-in-progress: true
 jobs:
-  prove:
-    name: Prove del modulo e del ponte
+  tests:
+    name: Module and bridge tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -31,36 +31,36 @@ jobs:
           cache: npm
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-multilib
       - run: npm ci
-      - name: Il vero modulo su una memoria finta
-        run: npx vitest run src/prove/ponte.test.ts src/prove/gen5.test.ts
+      - name: The real module on a fake memory
+        run: npx vitest run src/tests/bridge.test.ts src/tests/gen5.test.ts
         env:
-          BANCO: 1
-      - name: Il modulo si collega da solo a un servizio cifrato
-        run: sudo env "PATH=$PATH" BANCO=1 npx vitest run src/prove/linea.test.ts
-      - name: Le aggiunte al nucleo Wi-Fi
-        run: mod3ds/prove/nucleo.sh
-  dal-vero:
-    name: Contro il servizio vero
-    needs: prove
+          BENCH: 1
+      - name: The module connects by itself to an encrypted service
+        run: sudo env "PATH=$PATH" BENCH=1 npx vitest run src/tests/line.test.ts
+      - name: What we add to the Wi-Fi core
+        run: mod3ds/tests/core.sh
+  live:
+    name: Against the real service
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-multilib
-      - run: mod3ds/prove/dal_vero.sh
-  costruisci:
-    name: Scheda SD
-    needs: prove
+      - run: mod3ds/tests/live.sh
+  build:
+    name: SD card
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Ambiente
-        run: docker build -t taccuino-3ds mod3ds
-      - name: Compila
-        run: docker run --rm -v "$PWD":/t taccuino-3ds
+      - name: Environment
+        run: docker build -t notebook-3ds mod3ds
+      - name: Build
+        run: docker run --rm -v "$PWD":/t notebook-3ds
       - uses: actions/upload-artifact@v7
         with:
-          name: scheda-SD
+          name: sd-card
           path: mod3ds/SD
           if-no-files-found: error

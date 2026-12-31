@@ -1,7 +1,8 @@
-// Quanto il taccuino può fare da solo mentre si gioca sul 3DS. Tutto acceso, finché non lo si spegne in Opzioni.
+// How much the notebook may do by itself while playing on the 3DS. Everything on, until it is switched off in Options.
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { stored } from './stored'
 
-export interface Auto { /** l'interruttore generale */ acceso: boolean; /** entra nelle lotte, nell'erba e negli edifici */ scene: boolean; /** mostra oggetti, catture, livelli */ annunci: boolean; /** la mappa segue chi gioca */ mappa: boolean; /** la Professoressa passa a raccontare qualcosa */ aralia: boolean; /** le lotte con primi piani, stacchi e parole a tessere */ anime: boolean }
-export const useAuto = create<Auto>()(persist((): Auto => ({ acceso: true, scene: true, annunci: true, mappa: true, aralia: true, anime: true }), { name: 'taccuino-di-unima-auto', version: 1 }))
-export const puo = (k: 'scene' | 'annunci' | 'mappa' | 'aralia') => { const a = useAuto.getState(); return a.acceso && a[k] }
+export interface Auto { /** the main switch */ on: boolean; /** steps into battles, tall grass and buildings */ scenes: boolean; /** shows items, catches, levels */ announcements: boolean; /** the map follows the player */ map: boolean; /** the Professor drops by to tell something */ juniper: boolean; /** battles with close-ups, cuts and tiled words */ anime: boolean }
+export const useAuto = create<Auto>()(persist((): Auto => ({ on: true, scenes: true, announcements: true, map: true, juniper: true, anime: true }), { name: 'taccuino-di-unima-auto', version: 1, storage: stored() }))
+export const can = (k: 'scenes' | 'announcements' | 'map' | 'juniper') => { const a = useAuto.getState(); return a.on && a[k] }

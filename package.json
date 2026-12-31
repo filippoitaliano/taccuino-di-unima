@@ -7,11 +7,15 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "gioca": "vite build && vite preview --host --port 5173 --strictPort",
-    "finto3ds": "node ponte/finto3ds.mjs",
-    "diretta": "node ponte/servizio.ts",
+    "play": "vite build && vite preview --host --port 5173 --strictPort",
+    "fake3ds": "node bridge/fake3ds.mjs",
+    "live": "node bridge/service.ts",
     "test": "vitest run",
-    "test:sito": "vitest run --exclude src/prove/ponte.test.ts"
+    "test:site": "vitest run --exclude src/tests/bridge.test.ts",
+    "gioca": "npm run play",
+    "finto3ds": "npm run fake3ds --",
+    "diretta": "npm run live",
+    "test:sito": "npm run test:site"
   },
   "dependencies": {
     "@fontsource-variable/alegreya": "^5.3.1",

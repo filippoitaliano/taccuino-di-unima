@@ -28,7 +28,7 @@ flowchart LR
   P -.->|EventSource| T
 ```
 
-- **An encrypted connection written from scratch.** DNS, TCP, TLS 1.3 and WebSocket live in one C file, [`linea.h`](mod3ds/module/line.h), on the processor that is also handling the game's sound and buttons.
+- **An encrypted connection written from scratch.** DNS, TCP, TLS 1.3 and WebSocket live in one C file, [`line.h`](mod3ds/module/line.h), on the processor that is also handling the game's sound and buttons.
 - **Read-only.** The module never writes to the game's memory or to the save file.
 - **Testable without a console.** The real module runs on a PC against fake DS memory, and in an ARM7 emulator. On every change, GitHub Actions connects it to the real service.
 

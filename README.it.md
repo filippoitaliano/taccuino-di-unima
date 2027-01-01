@@ -36,7 +36,7 @@ flowchart LR
   P -.->|EventSource| T
 ```
 
-- **Una linea cifrata scritta da zero.** DNS, TCP, TLS 1.3 e WebSocket stanno in un solo file C, [`linea.h`](mod3ds/module/line.h), e girano sul processore che intanto si occupa dell'audio e dei tasti del gioco.
+- **Una linea cifrata scritta da zero.** DNS, TCP, TLS 1.3 e WebSocket stanno in un solo file C, [`line.h`](mod3ds/module/line.h), e girano sul processore che intanto si occupa dell'audio e dei tasti del gioco.
 - **Legge soltanto.** Il modulo non scrive nella memoria del gioco né nel salvataggio.
 - **Si prova senza console.** Il modulo vero gira su un PC con una memoria finta, e in un emulatore ARM7. A ogni modifica GitHub lo fa collegare al servizio vero.
 

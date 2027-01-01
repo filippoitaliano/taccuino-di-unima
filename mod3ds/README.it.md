@@ -4,6 +4,8 @@ Un modulo gira accanto a Pokémon Bianco sul 3DS e manda la partita al sito del 
 
 **È sperimentale.** Finora ha girato su un solo 3DS vero, con l'edizione italiana (in fondo c'è l'elenco di cosa è stato provato). Fai prima la copia del salvataggio.
 
+*Homebrew non ufficiale, non affiliato né approvato da Nintendo: usalo a tuo rischio. Vedi il [disclaimer](../README.it.md#disclaimer).*
+
 [English guide](README.md)
 
 ## Funziona per te?

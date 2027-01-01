@@ -4,6 +4,8 @@
 
 **A travel companion for Pokémon White that follows your game live from a 3DS.** You play on the console, and a 3D map on your phone or computer moves with you: where you are, your team, your battles.
 
+> **Unofficial fan project.** Not affiliated with, sponsored or approved by Nintendo, Creatures, GAME FREAK or The Pokémon Company. No game, no ROMs, no Nintendo services: see the [disclaimer](#disclaimer).
+
 [**Open the app**](https://animaletti.onrender.com) · [Connect your 3DS](mod3ds/README.md) · [All the details](docs/DETAILS.md) · [Italiano](README.it.md)
 
 | | |
@@ -81,6 +83,13 @@ Code and comments are in English. The save format and a few identifiers stay in 
 
 [GPL-3.0](LICENSE). Sources and credits are in [LICENSES.md](LICENSES.md).
 
-A non-profit fan project, **not affiliated with Nintendo, Game Freak, Creatures or The Pokémon Company**, who own Pokémon and its names. This repository contains neither the game nor its images, music or text: the 3D model, drawings, music and stories are original. If you opt in, your browser loads sprites from PokéAPI.
+## Disclaimer
+
+This is a free, non-commercial fan project. It is **not affiliated with, sponsored or approved by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company**, who own Pokémon, its characters and its names. They are mentioned only to say what the companion is for.
+
+- **What it is:** a companion for people who already have Pokémon White, a Nintendo DS game from 2010. It does not replace the game.
+- **What it doesn't contain:** the game, ROMs, or its images, music or story text. The 3D model, drawings, music and stories are original.
+- **What it doesn't use:** any Nintendo API, server or account. Game data comes from [PokéAPI](https://pokeapi.co), an independent community project. If you opt in, your browser also loads sprites and Pokédex entries from there; they belong to their owners.
+- **The 3DS module** is homebrew. It only reads the game running on your own console, and never changes the game or the save. Installing it is your choice and at your own risk.
 
 Made with [Claude Code](https://claude.com/claude-code).

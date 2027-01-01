@@ -16,7 +16,7 @@ Taccuino di Unima is free software under [GPL-3.0](LICENSE). No warranty.
 
 ## Trademarks
 
-A non-profit fan project, not affiliated with Nintendo, Game Freak, Creatures or The Pokémon Company, who own Pokémon and its names. The license covers the code and drawings in this repository, not their trademarks and characters.
+A non-profit fan project, not affiliated with, sponsored or approved by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company, who own Pokémon and its names. The license covers the code and drawings in this repository, not their trademarks and characters.
 
 ## PokéAPI
 

@@ -4,6 +4,8 @@
 
 **Un compagno di viaggio per Pokémon Bianco che ti segue in diretta dal 3DS.** Giochi sulla console, e sul telefono o sul computer una mappa 3D si muove con te: dove sei, la squadra, le lotte.
 
+> **Progetto non ufficiale di appassionati.** Non è affiliato, sponsorizzato né approvato da Nintendo, Creatures, GAME FREAK o The Pokémon Company. Niente gioco, niente ROM, nessun servizio di Nintendo: vedi il [disclaimer](#disclaimer).
+
 [**Apri il taccuino**](https://animaletti.onrender.com) · [Collega il 3DS](mod3ds/README.it.md) · [Tutti i dettagli](docs/DETAILS.it.md) · [English](README.md)
 
 | | |
@@ -73,10 +75,17 @@ Il sito è statico e va su qualsiasi hosting. Il servizio della diretta è un pr
 
 L'app è in italiano e in inglese, il codice in inglese. Che cosa resta in italiano e perché è spiegato nei [dettagli](docs/DETAILS.it.md#due-lingue).
 
-## Licenza e diritti
+## Licenza
 
 [GPL-3.0](LICENSE). Fonti e ringraziamenti sono in [LICENSES.md](LICENSES.md).
 
-Progetto amatoriale, senza scopo di lucro e **non affiliato a Nintendo, Game Freak, Creatures o The Pokémon Company**, a cui appartengono Pokémon e i relativi nomi. Il repository non contiene il gioco, né sue immagini, musiche o testi: plastico, disegni, musica e racconti sono originali. Se lo scegli, il tuo browser carica gli sprite da PokéAPI.
+## Disclaimer
+
+È un progetto di appassionati, gratuito e senza scopo di lucro. **Non è affiliato, sponsorizzato né approvato da Nintendo, Creatures Inc., GAME FREAK inc. o The Pokémon Company**, a cui appartengono Pokémon, i personaggi e i relativi nomi. Sono citati solo per dire a che cosa serve il taccuino.
+
+- **Che cos'è:** un compagno per chi ha già Pokémon Bianco, un gioco per Nintendo DS del 2010. Non sostituisce il gioco.
+- **Che cosa non contiene:** il gioco, ROM, né sue immagini, musiche o testi della storia. Plastico, disegni, musica e racconti sono originali.
+- **Che cosa non usa:** API, server o account di Nintendo. I dati di gioco vengono da [PokéAPI](https://pokeapi.co), un progetto indipendente della comunità. Se lo scegli, da lì il tuo browser carica anche gli sprite e le voci del Pokédex, che restano dei loro proprietari.
+- **Il modulo per il 3DS** è homebrew. Legge soltanto la partita in corso sulla tua console e non modifica né il gioco né il salvataggio. Installarlo è una tua scelta, a tuo rischio.
 
 Fatto per tornare bambini, insieme a [Claude Code](https://claude.com/claude-code).

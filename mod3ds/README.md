@@ -4,6 +4,8 @@ A module runs next to Pokémon White on the 3DS and sends the game to the notebo
 
 **This is experimental.** So far it has run on a single real 3DS, with the Italian edition (what has been tested is listed at the bottom). Back up your save first.
 
+*Unofficial homebrew, not affiliated with or approved by Nintendo: use it at your own risk. See the [disclaimer](../README.md#disclaimer).*
+
 [Guida in italiano](README.it.md)
 
 ## Will it work for you?

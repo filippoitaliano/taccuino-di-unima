@@ -20,7 +20,7 @@ Se vuoi solo aggiornare il taccuino ogni tanto, non serve niente di tutto questo
 
 ## 1. Scarica i file per la scheda SD
 
-Apri le [Releases](https://github.com/filippoitaliano/taccuino-di-unima/releases) e, nella più recente, scarica **`sd-card.zip`**: non serve un account. Dentro ci sono la cartella `_nds` e un foglio con le istruzioni brevi.
+Apri le [Releases](https://github.com/filippoitaliano/taccuino-di-unima/releases) e, nella più recente, apri *Assets* in fondo e scarica **`sd-card.zip`**: non serve un account. Dentro ci sono la cartella `_nds` e un foglio con le istruzioni brevi.
 
 Accanto trovi `sd-card-sources.zip`, con i sorgenti, e `SHA256SUMS.txt`, per controllare che i file siano arrivati interi. Per giocare non servono.
 

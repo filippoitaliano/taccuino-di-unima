@@ -3,7 +3,7 @@ Files for the 3DS SD card: they send your Pokémon White game live to [Taccuino 
 > [!WARNING]
 > **Experimental.** So far this has run on a single real 3DS, with the Italian edition. **Back up your `.sav` first.** No warranty: use it at your own risk.
 
-**Download `sd-card.zip`**, copy its `_nds` folder to the SD card, then follow the [guide](https://github.com/filippoitaliano/taccuino-di-unima/blob/main/mod3ds/README.md). It also says how to go back to how it was.
+**Download `sd-card.zip`** from *Assets* below, copy its `_nds` folder to the SD card, then follow the [guide](https://github.com/filippoitaliano/taccuino-di-unima/blob/main/mod3ds/README.md). It also says how to go back to how it was.
 
 - **You need** a 3DS with TWiLight Menu++, your own copy of Pokémon White as a `.nds` file, and WPA2, 2.4 GHz Wi-Fi. It doesn't work with the cartridge in the slot.
 - **It only reads:** the module never writes to the game's memory or to the save.
@@ -12,7 +12,7 @@ Files for the 3DS SD card: they send your Pokémon White game live to [Taccuino 
 
 ---
 
-**In italiano.** Scarica `sd-card.zip`, copia la cartella `_nds` sulla scheda SD e segui la [guida](https://github.com/filippoitaliano/taccuino-di-unima/blob/main/mod3ds/README.it.md). È sperimentale: **fai prima una copia del tuo `.sav`**. Il modulo legge soltanto, e manda la partita al piccolo servizio gratuito di questo progetto: nella guida c'è scritto cosa manda e chi può vederla.
+**In italiano.** Scarica `sd-card.zip` da *Assets*, qui sotto, copia la cartella `_nds` sulla scheda SD e segui la [guida](https://github.com/filippoitaliano/taccuino-di-unima/blob/main/mod3ds/README.it.md). È sperimentale: **fai prima una copia del tuo `.sav`**. Il modulo legge soltanto, e manda la partita al piccolo servizio gratuito di questo progetto: nella guida c'è scritto cosa manda e chi può vederla.
 
 ---
 

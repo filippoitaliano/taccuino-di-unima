@@ -1,0 +1,35 @@
+# Everything in Docker, with nothing to install on the computer:
+#   docker compose up --build                     the site, on http://127.0.0.1:5173
+#   docker compose run --rm --build prove         all the tests, including the 3DS module on a fake memory
+#   docker compose run --rm scheda-sd             the files for the SD card, in mod3ds/SD
+#   docker compose run --rm --build prove-arm     the compiled module, in a processor emulator (after scheda-sd)
+#   docker compose run --rm --build prove-nucleo  the additions to the Wi-Fi core (downloads its sources from GitHub)
+services:
+  sito:
+    build: { context: ., target: sito }
+    ports: ["127.0.0.1:${SITO_HOST_PORT:-5173}:5173"]
+
+  # No network: the tests can't reach the real service. The fake network card (TUN) needs NET_ADMIN.
+  prove: &prove
+    profiles: [prove]
+    build: { context: ., target: prove }
+    network_mode: none
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+
+  prove-arm:
+    <<: *prove
+    volumes: ["./mod3ds/SD:/app/mod3ds/SD:ro"]
+    command: >-
+      bash -euc 'gunzip -c src/tests/samples/white.sav.gz > /tmp/white.sav;
+      python3 mod3ds/tests/arm.py mod3ds/SD/_nds/gen4-modern-wifi-tunnel-3ds.bin /tmp/white.sav'
+
+  prove-nucleo:
+    profiles: [prove]
+    build: { context: ., target: prove }
+    command: [bash, mod3ds/tests/core.sh]
+
+  scheda-sd:
+    profiles: [prove]
+    build: { context: mod3ds }
+    volumes: [".:/t"]

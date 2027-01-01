@@ -79,9 +79,22 @@ This project's own live service is small and free: fine for a try, not for a cro
 
 Code and comments are in English. The save format and a few identifiers stay in Italian on purpose, so that old saves keep opening: see [the details](docs/DETAILS.md#two-languages).
 
+## Thanks
+
+This notebook exists because others shared their work first.
+
+- **[jsillick](https://github.com/jsillick)** wrote [gen4-modern-wifi](https://github.com/jsillick/gen4-modern-wifi), which brings WPA2 Wi-Fi to DS games and lets small modules run next to them, and the [nds-bootstrap](https://github.com/jsillick/nds-bootstrap) branch that loads it. Our 3DS module plugs into both.
+- **[Rocket Robz](https://github.com/RocketRobz), [ahezard](https://github.com/ahezard) and the [nds-bootstrap](https://github.com/DS-Homebrew/nds-bootstrap) contributors** made the loader itself, and the DS-Homebrew team makes [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu).
+- **[Real96](https://github.com/Real96/PokeLua)** and **[Brian0255](https://github.com/Brian0255/NDS-Ironmon-Tracker)** published the memory addresses that tell us where you are and who you're battling.
+- **[kwsch and the PKHeX contributors](https://github.com/kwsch/PKHeX)** documented the save format.
+- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** provides the game data and, if you opt in, the sprites.
+- **[devkitPro](https://devkitpro.org)** makes the tools that build for the console.
+
+They are not involved in this project and don't endorse it: if something breaks, tell us, not them. The full list, with licenses, is in [LICENSES.md](LICENSES.md).
+
 ## License
 
-[GPL-3.0](LICENSE). Sources and credits are in [LICENSES.md](LICENSES.md).
+[GPL-3.0](LICENSE). What each part is released under is in [LICENSES.md](LICENSES.md).
 
 ## Disclaimer
 

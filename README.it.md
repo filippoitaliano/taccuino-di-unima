@@ -75,9 +75,22 @@ Il sito è statico e va su qualsiasi hosting. Il servizio della diretta è un pr
 
 L'app è in italiano e in inglese, il codice in inglese. Che cosa resta in italiano e perché è spiegato nei [dettagli](docs/DETAILS.it.md#due-lingue).
 
+## Grazie a
+
+Questo taccuino esiste perché altri hanno condiviso il loro lavoro per primi.
+
+- **[jsillick](https://github.com/jsillick)** ha scritto [gen4-modern-wifi](https://github.com/jsillick/gen4-modern-wifi), che porta il Wi-Fi WPA2 nei giochi DS e permette a piccoli moduli di girarci accanto, e il ramo di [nds-bootstrap](https://github.com/jsillick/nds-bootstrap) che lo carica. Il nostro modulo per il 3DS si innesta su entrambi.
+- **[Rocket Robz](https://github.com/RocketRobz), [ahezard](https://github.com/ahezard) e chi contribuisce a [nds-bootstrap](https://github.com/DS-Homebrew/nds-bootstrap)** hanno creato il programma che avvia i giochi, e il gruppo DS-Homebrew realizza [TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu).
+- **[Real96](https://github.com/Real96/PokeLua)** e **[Brian0255](https://github.com/Brian0255/NDS-Ironmon-Tracker)** hanno pubblicato gli indirizzi di memoria che ci dicono dove sei e con chi lotti.
+- **[kwsch e chi contribuisce a PKHeX](https://github.com/kwsch/PKHeX)** hanno documentato il formato dei salvataggi.
+- **[PokéAPI](https://github.com/PokeAPI/pokeapi)** fornisce i dati di gioco e, se lo scegli, gli sprite.
+- **[devkitPro](https://devkitpro.org)** realizza gli strumenti con cui si compila per la console.
+
+Non partecipano a questo progetto e non lo sostengono: se qualcosa non va, scrivilo a noi, non a loro. L'elenco completo, con le licenze, è in [LICENSES.md](LICENSES.md).
+
 ## Licenza
 
-[GPL-3.0](LICENSE). Fonti e ringraziamenti sono in [LICENSES.md](LICENSES.md).
+[GPL-3.0](LICENSE). Le licenze di ogni parte sono in [LICENSES.md](LICENSES.md).
 
 ## Disclaimer
 

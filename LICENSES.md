@@ -14,6 +14,15 @@ Taccuino di Unima is free software under [GPL-3.0](LICENSE). No warranty.
 | three.js, React, zustand, ws, d3-contour, gifuct-js | The libraries | MIT or ISC |
 | Archivo and Alegreya | The typefaces | SIL Open Font License 1.1 |
 
+### Who they build on in turn
+
+- **nds-bootstrap** was started by [ahezard](https://github.com/ahezard) and is led by [Rocket Robz](https://github.com/RocketRobz) at [DS-Homebrew](https://github.com/DS-Homebrew/nds-bootstrap), with many [contributors](https://github.com/DS-Homebrew/nds-bootstrap#credits).
+- **gen4-modern-wifi** credits Max Thomas (DSiWifi), [adlerjohn](https://github.com/adlerjohn) (gen4-wpa) and [profi200](https://github.com/profi200) (libn3ds). Some of its files are under MIT or Apache-2.0: the texts are in its `LICENSES` folder, included in the released sources.
+- **PokeLua** and **NDS-Ironmon-Tracker** name the researchers and projects they started from in their own READMEs.
+- The console files are built with [devkitPro](https://devkitpro.org)'s devkitARM and libnds.
+
+None of them is involved in this project or endorses it.
+
 ## Trademarks
 
 A non-profit fan project, not affiliated with, sponsored or approved by Nintendo, Creatures Inc., GAME FREAK inc. or The Pokémon Company, who own Pokémon and its names. The license covers the code and drawings in this repository, not their trademarks and characters.

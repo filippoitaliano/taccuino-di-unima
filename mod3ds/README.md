@@ -20,7 +20,7 @@ If you only want to update the notebook now and then, you need none of this: cop
 
 ## 1. Get the files for the SD card
 
-Open [Releases](https://github.com/filippoitaliano/taccuino-di-unima/releases) go to the latest one, open *Assets* at the bottom and download **`sd-card.zip`**: you don't need an account. Inside are the `_nds` folder and a short instruction sheet.
+Open [Releases](https://github.com/filippoitaliano/taccuino-di-unima/releases), go to the latest one, open *Assets* at the bottom and download **`sd-card.zip`**: you don't need an account. Inside are the `_nds` folder and a short instruction sheet.
 
 Next to it are `sd-card-sources.zip`, with the sources, and `SHA256SUMS.txt`, to check that the files arrived whole. You don't need them to play.
 

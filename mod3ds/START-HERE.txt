@@ -1,0 +1,30 @@
+TACCUINO DI UNIMA - FILES FOR THE 3DS SD CARD (EXPERIMENTAL)
+
+Unofficial fan project, not affiliated with or approved by Nintendo. Free software
+under GPL-3.0, with no warranty: use it at your own risk.
+
+1. Copy your save (.sav) to the computer first.
+2. If the card already has _nds/nds-bootstrap-nightly.nds, put a copy away.
+3. Copy the _nds folder to the SD card and merge it with the one already there.
+4. In TWiLight Menu++, in the settings of Pokemon White only: nds-bootstrap "Nightly", "DS mode".
+5. Open https://animaletti.onrender.com, section "From the 3DS", then start the game.
+
+If the game doesn't start, set nds-bootstrap back to "Release".
+While you play, the module sends the game to that site: what it sends and who can see it is in the guide.
+Guide: https://github.com/filippoitaliano/taccuino-di-unima/blob/main/mod3ds/README.md
+
+
+TACCUINO DI UNIMA - FILE PER LA SCHEDA SD DEL 3DS (SPERIMENTALE)
+
+Progetto non ufficiale di appassionati, non affiliato ne' approvato da Nintendo. Software libero
+con licenza GPL-3.0, senza garanzie: usalo a tuo rischio.
+
+1. Prima copia il tuo salvataggio (.sav) sul computer.
+2. Se sulla scheda c'e' gia' _nds/nds-bootstrap-nightly.nds, mettine da parte una copia.
+3. Copia la cartella _nds sulla scheda SD e uniscila a quella che c'e' gia'.
+4. In TWiLight Menu++, solo nelle impostazioni di Pokemon Bianco: nds-bootstrap "Nightly", "modalita' DS".
+5. Apri https://animaletti.onrender.com, sezione "Dal 3DS", poi avvia il gioco.
+
+Se il gioco non parte, rimetti nds-bootstrap su "Release".
+Mentre giochi, il modulo manda la partita a quel sito: cosa manda e chi puo' vederla e' scritto nella guida.
+Guida: https://github.com/filippoitaliano/taccuino-di-unima/blob/main/mod3ds/README.it.md

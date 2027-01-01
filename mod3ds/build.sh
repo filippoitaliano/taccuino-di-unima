@@ -12,6 +12,10 @@ fetch() { rm -rf "$WORK/$1"; git init -q "$WORK/$1"; git -C "$WORK/$1" fetch -q 
 [ -x "$CC" ] || { echo "devkitARM is missing from $DEVKITARM"; exit 1; }
 mkdir -p "$WORK"; rm -rf "$SD"; mkdir -p "$SD/_nds"
 fetch core "$CORE" "$CORE_V"; fetch loader "$LOADER" "$LOADER_V"
+# The GPL asks for the sources next to the files: package.sh puts these in the release.
+rm -rf "$HERE/sources"; mkdir -p "$HERE/sources"
+git -C "$WORK/core" archive --format=tar.gz --prefix=gen4-modern-wifi/ -o "$HERE/sources/gen4-modern-wifi-${CORE_V:0:10}.tar.gz" HEAD
+git -C "$WORK/loader" archive --format=tar.gz --prefix=nds-bootstrap/ -o "$HERE/sources/nds-bootstrap-${LOADER_V:0:10}.tar.gz" HEAD
 
 git -C "$WORK/core" apply "$HERE/patch/core.patch"; git -C "$WORK/loader" apply "$HERE/patch/nds-bootstrap.patch"
 

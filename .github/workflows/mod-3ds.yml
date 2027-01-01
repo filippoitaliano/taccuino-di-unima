@@ -1,10 +1,17 @@
 # Builds the files for the 3DS SD card when the mod changes, or by hand from Actions, "3DS files", Run workflow.
-# The result is at the bottom of the run's page: "sd-card". The site doesn't go through here: Render publishes it (render.yaml).
+# The result is at the bottom of the run's page: "sd-card".
+# To publish a release: Run workflow and write a version, or push a tag such as 3ds-v0.1.0. The notes are in mod3ds/RELEASE.md.
+# The site doesn't go through here: Render publishes it (render.yaml).
 name: 3DS files
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.2.0. Leave empty to only build."
+        type: string
   push:
     branches: [main]
+    tags: ["3ds-v*"]
     paths:
       - mod3ds/**
       - "!mod3ds/**.md"
@@ -16,8 +23,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mod-3ds
-  cancel-in-progress: true
+  group: mod-3ds-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && !inputs.version }}
 jobs:
   tests:
     name: Module and bridge tests
@@ -59,8 +66,36 @@ jobs:
         run: docker build -t notebook-3ds mod3ds
       - name: Build
         run: docker run --rm -v "$PWD":/t notebook-3ds
+      - name: Packages
+        run: mod3ds/package.sh "$RUNNER_TEMP/packages"
       - uses: actions/upload-artifact@v7
         with:
           name: sd-card
           path: mod3ds/SD
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+  release:
+    name: Release
+    if: github.ref_type == 'tag' || inputs.version
+    needs: [build, live]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          TAG="${VERSION:+3ds-v$VERSION}"; TAG="${TAG:-$GITHUB_REF_NAME}"
+          [[ "$TAG" =~ ^3ds-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $TAG"; exit 1; }
+          gh run download "$GITHUB_RUN_ID" -n packages -D packages
+          (cd packages && sha256sum -c SHA256SUMS.txt)
+          gh release create "$TAG" packages/* --target "$GITHUB_SHA" --prerelease --title "3DS files ${TAG#3ds-v} (experimental)" --notes-file mod3ds/RELEASE.md

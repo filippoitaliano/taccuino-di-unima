@@ -18,11 +18,13 @@ A module runs next to Pokémon White on the 3DS and sends the game to the notebo
 
 If you only want to update the notebook now and then, you need none of this: copy the .sav file from the SD card and open it in "Saves".
 
-## 1. Build the files for the SD card
+## 1. Get the files for the SD card
 
-**From GitHub**, without installing anything (you need an account): in the repository open *Actions*, choose *3DS files* and open the latest run with a green tick. Download `sd-card` at the bottom of the page. The files expire after 90 days: if they are gone, press *Run workflow* and wait for the tick.
+Open [Releases](https://github.com/filippoitaliano/taccuino-di-unima/releases) and download **`sd-card.zip`** from the latest one: you don't need an account. Inside are the `_nds` folder and a short instruction sheet.
 
-**Or on your computer**, with Docker, from the project folder:
+Next to it are `sd-card-sources.zip`, with the sources, and `SHA256SUMS.txt`, to check that the files arrived whole. You don't need them to play.
+
+**Would you rather build them yourself?** You can, with Docker, from the project folder:
 
 ```bash
 docker build -t taccuino-3ds mod3ds

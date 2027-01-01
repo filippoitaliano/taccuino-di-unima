@@ -6,7 +6,7 @@
 
 > **Unofficial fan project.** Not affiliated with, sponsored or approved by Nintendo, Creatures, GAME FREAK or The Pokémon Company. No game, no ROMs, no Nintendo services: see the [disclaimer](#disclaimer).
 
-[**Open the app**](https://animaletti.onrender.com) · [Connect your 3DS](mod3ds/README.md) · [All the details](docs/DETAILS.md) · [Italiano](README.it.md)
+[**Open the app**](https://animaletti.onrender.com) · [Connect your 3DS](mod3ds/README.md) · [3DS files](https://github.com/filippoitaliano/taccuino-di-unima/releases) · [All the details](docs/DETAILS.md) · [Italiano](README.it.md)
 
 | | |
 | --- | --- |

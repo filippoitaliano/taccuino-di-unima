@@ -18,11 +18,13 @@ Un modulo gira accanto a Pokémon Bianco sul 3DS e manda la partita al sito del 
 
 Se vuoi solo aggiornare il taccuino ogni tanto, non serve niente di tutto questo: copia il file .sav dalla scheda SD e aprilo in «Salvataggi».
 
-## 1. Costruisci i file per la scheda SD
+## 1. Scarica i file per la scheda SD
 
-**Da GitHub**, senza installare niente (serve un account): nel repository apri *Actions*, scegli *3DS files* e apri l'esecuzione più recente con la spunta verde. In fondo alla pagina scarica `sd-card`. I file scadono dopo 90 giorni: se non ci sono più, premi *Run workflow* e aspetta la spunta.
+Apri le [Releases](https://github.com/filippoitaliano/taccuino-di-unima/releases) e, nella più recente, scarica **`sd-card.zip`**: non serve un account. Dentro ci sono la cartella `_nds` e un foglio con le istruzioni brevi.
 
-**Oppure sul computer**, con Docker, dalla cartella del progetto:
+Accanto trovi `sd-card-sources.zip`, con i sorgenti, e `SHA256SUMS.txt`, per controllare che i file siano arrivati interi. Per giocare non servono.
+
+**Preferisci compilarli sul computer?** Si fa, con Docker, dalla cartella del progetto:
 
 ```bash
 docker build -t taccuino-3ds mod3ds

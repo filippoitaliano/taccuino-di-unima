@@ -6,7 +6,7 @@
 
 > **Progetto non ufficiale di appassionati.** Non è affiliato, sponsorizzato né approvato da Nintendo, Creatures, GAME FREAK o The Pokémon Company. Niente gioco, niente ROM, nessun servizio di Nintendo: vedi il [disclaimer](#disclaimer).
 
-[**Apri il taccuino**](https://animaletti.onrender.com) · [Collega il 3DS](mod3ds/README.it.md) · [Tutti i dettagli](docs/DETAILS.it.md) · [English](README.md)
+[**Apri il taccuino**](https://animaletti.onrender.com) · [Collega il 3DS](mod3ds/README.it.md) · [File per il 3DS](https://github.com/filippoitaliano/taccuino-di-unima/releases) · [Tutti i dettagli](docs/DETAILS.it.md) · [English](README.md)
 
 | | |
 | --- | --- |

@@ -55,7 +55,7 @@ npm test         # includes the automatic spoiler check
 
 - **Site, on Render.** `render.yaml` describes the `animaletti` site: at every push to `main` Render runs the checks again (`npm run test:site`), builds and publishes. The first time, connect it from Render's dashboard with *New*, *Blueprint*, choosing this repository. The address is public, but it asks search engines not to list it.
 - **Live feed from the 3DS, on Render.** `animaletti-diretta` is a small free service (`bridge/service.ts`): the 3DS connects to it by itself and the site listens. It restarts only when its own code changes. Its address is written in `render.yaml` and in `mod3ds/module/line.h`: if it changes, the SD card must be built again.
-- **3DS files, on GitHub Actions.** `.github/workflows/mod-3ds.yml` starts when the mod changes, or by hand. It tests the module, then builds everything and leaves `sd-card` to download.
+- **3DS files, on GitHub Actions.** `.github/workflows/mod-3ds.yml` starts when the mod changes, or by hand. It tests the module, then builds everything and leaves `sd-card` to download. To publish a [release](https://github.com/filippoitaliano/taccuino-di-unima/releases), choose *Run workflow* and write a version, or push a tag such as `3ds-v0.1.0`: it comes out only if every test passes, with the notes in `mod3ds/RELEASE.md`.
 
 The site's saves and those of `localhost` are separate; move them with "Download everything".
 

@@ -50,7 +50,7 @@ npm test         # include il controllo automatico degli spoiler
 ## Rilascio
 
 - **Sito, su Render.** `render.yaml` descrive il sito `animaletti`, nel progetto Animaletti: a ogni push su `main` Render rifà i controlli (`npm run test:site`), costruisce e pubblica. La prima volta si collega dal pannello di Render con *New*, *Blueprint*, scegliendo questo repository. L'indirizzo è pubblico, ma chiede ai motori di ricerca di non elencarlo.
-- **File per il 3DS, su GitHub Actions.** `.github/workflows/mod-3ds.yml` parte quando cambia la mod, oppure a mano. Prova il modulo, poi compila tutto e lascia `sd-card` da scaricare.
+- **File per il 3DS, su GitHub Actions.** `.github/workflows/mod-3ds.yml` parte quando cambia la mod, oppure a mano. Prova il modulo, poi compila tutto e lascia `sd-card` da scaricare. Per pubblicare una [Release](https://github.com/filippoitaliano/taccuino-di-unima/releases) scegli *Run workflow* e scrivi una versione, oppure carica un tag come `3ds-v0.1.0`: esce solo se passano tutte le prove, con le note di `mod3ds/RELEASE.md`.
 
 - **Diretta dal 3DS, su Render.** `animaletti-diretta` è un piccolo servizio gratuito (`bridge/service.ts`): il 3DS ci si collega da solo e il sito ascolta. Riparte solo quando cambia il suo codice. Il suo indirizzo è scritto in `render.yaml` e in `mod3ds/module/line.h`: se cambia, va rifatta la scheda SD.
 
